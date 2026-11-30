@@ -5,7 +5,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const FILES = ["site.json", "requests.json", "users.json"];
+const FILES = ["site.json", "requests.json", "users.json", "pricechecks.json"];
 const KEEP_DAYS = 14;
 const pad = n => String(n).padStart(2, "0");
 const stamp = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;

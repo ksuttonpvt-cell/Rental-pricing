@@ -411,3 +411,23 @@ table.plain th, table.plain td { text-align: left; padding: 8px; border-bottom: 
 .visit-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
 .visit-card h3 { font-size: 17px; margin-bottom: 6px; }
 .visit-card p { margin: 0 0 4px; white-space: pre-line; }
+
+/* Price check (staff) */
+.pc-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.pc-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 4px; background: var(--bg); }
+.pc-card b { font-family: var(--font-display); font-size: 19px; }
+.pc-card span { font-size: 14px; }
+.pc-avg { font-size: 17px !important; font-weight: 700; }
+.pc-good { color: var(--ok); font-weight: 700; }
+.pc-bad { color: var(--danger); font-weight: 700; }
+.pc-same { color: var(--muted); font-weight: 700; }
+.pc-stale { color: var(--danger) !important; }
+.pc-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.pc-form .field { margin: 0; }
+.pc-wide { grid-column: 1 / -1; }
+.pc-ours { background: var(--accent-soft); border-radius: 10px; padding: 10px 14px; font-size: 15px; }
+.pc-ours:empty { display: none; }
+.pc-table td { vertical-align: top; }
+.pc-table td.money { font-weight: 700; white-space: nowrap; }
+@media (max-width: 760px) { .pc-form { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 480px) { .pc-form { grid-template-columns: 1fr; } }

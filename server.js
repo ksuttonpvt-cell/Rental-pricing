@@ -31,6 +31,7 @@ const FILES = {
   site: path.join(DATA_DIR, "site.json"),
   users: path.join(DATA_DIR, "users.json"),
   requests: path.join(DATA_DIR, "requests.json"),
+  pricechecks: path.join(DATA_DIR, "pricechecks.json"),
   sessions: path.join(DATA_DIR, "sessions.json"),
 };
 
@@ -159,6 +160,8 @@ if (site && site.settings && site.settings.terms === "Taxes and applicable fees 
 }
 let users = readJson(FILES.users, []);
 let requests = readJson(FILES.requests, []);
+// Staff price checks: competitor quotes typed in by staff, compared with our own total.
+let pricechecks = readJson(FILES.pricechecks, { competitors: ["Enterprise", "Hertz", "Budget"], checks: [] });
 
 // Logins made with add-staff-login.bat while the site is running are picked up on the next sign-in.
 let usersMtime = 0;
@@ -544,6 +547,45 @@ async function handle(req, res) {
       return json(res, 200, { ok: true });
     }
     /* ----- Server tab (admins only) ----- */
+    /* ----- Price check (staff) ----- */
+    if (p === "/api/pricechecks" && m === "GET") {
+      if (needUser()) return;
+      return json(res, 200, pricechecks);
+    }
+    if (p === "/api/pricechecks" && m === "POST") {
+      if (needUser()) return;
+      const b = await readBody(req, 5000);
+      const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ""));
+      const company = str(b.company, 40);
+      const f = Rates.findItem(Rates.staffView(site), String(b.itemId || ""));
+      const total = num(b.theirTotal, 0, 100000);
+      if (!company) return json(res, 400, { error: "bad", message: "Pick the company you checked." });
+      if (!f) return json(res, 400, { error: "bad", message: "Pick which of our vehicles it compares to." });
+      if (!isDate(b.start) || !isDate(b.end)) return json(res, 400, { error: "bad", message: "Enter the pick-up and return dates you priced." });
+      if (!(total > 0)) return json(res, 400, { error: "bad", message: "Enter their total, with taxes and fees." });
+      const days = Rates.daysBetween(b.start, b.end);
+      const ours = Rates.priceFor(f.item, days, Rates.settingsOf(site)).total;
+      const check = {
+        id: crypto.randomBytes(6).toString("hex"), at: new Date().toISOString(), by: user,
+        checkedOn: isDate(b.checkedOn) ? b.checkedOn : new Date().toISOString().slice(0, 10),
+        company, itemId: f.item.id, itemName: f.item.name, theirVehicle: str(b.theirVehicle, 100),
+        start: b.start, end: b.end, days, theirTotal: total, ourTotal: ours,
+        extras: str(b.extras, 200), link: /^https:\/\//.test(str(b.link, 500)) ? str(b.link, 500) : "",
+      };
+      pricechecks.checks.unshift(check);
+      pricechecks.checks = pricechecks.checks.slice(0, 2000);
+      if (!pricechecks.competitors.includes(company)) pricechecks.competitors.push(company);
+      await writeJson(FILES.pricechecks, pricechecks);
+      return json(res, 200, { ok: true, check });
+    }
+    const pcm = p.match(/^\/api\/pricechecks\/([a-f0-9]{12})$/);
+    if (pcm && m === "DELETE") {
+      if (needUser()) return;
+      pricechecks.checks = pricechecks.checks.filter(c => c.id !== pcm[1]);
+      await writeJson(FILES.pricechecks, pricechecks);
+      return json(res, 200, { ok: true });
+    }
+
     if (p === "/api/logos" && m === "GET") {
       if (needUser()) return;
       let files = [];
@@ -607,7 +649,7 @@ async function handle(req, res) {
         console.log(`${user} made a backup (${name}).`);
         return json(res, 200, { ok: true, name });
       }
-      const bm = what.match(/^backups\/([0-9_a-z-]+)\/(site\.json|requests\.json|users\.json)$/);
+      const bm = what.match(/^backups\/([0-9_a-z-]+)\/(site\.json|requests\.json|users\.json|pricechecks\.json)$/);
       if (bm && m === "GET") {
         const file = backups.filePath(bm[1], bm[2]);
         if (!file) return json(res, 404, { error: "not_found" });
@@ -620,6 +662,7 @@ async function handle(req, res) {
           if (data["site.json"]) site = data["site.json"];
           if (data["users.json"]) users = data["users.json"];
           if (data["requests.json"]) requests = data["requests.json"];
+          if (data["pricechecks.json"]) pricechecks = data["pricechecks.json"];
           console.warn(`${user} restored backup ${rm2[1]}.`);
           return json(res, 200, { ok: true });
         } catch (e) { return json(res, 400, { error: "restore_failed", message: e.message }); }

@@ -38,6 +38,7 @@
   <div class="tabs" role="tablist">
     <button role="tab" data-tab="quotes" aria-selected="true">Quotes</button>
     <button role="tab" data-tab="requests" aria-selected="false">Requests <span class="badge" id="req-badge" hidden></span></button>
+    <button role="tab" data-tab="pricecheck" aria-selected="false">Price check</button>
     <button role="tab" data-tab="prices" aria-selected="false">Prices</button>
     <button role="tab" data-tab="design" aria-selected="false">Design</button>
     <button role="tab" data-tab="business" aria-selected="false">Business info</button>
@@ -87,6 +88,39 @@
       <button class="btn small" id="reload-req" type="button">Refresh</button>
     </div>
     <div class="req-list" id="req-list"></div>
+  </section>
+
+  <!-- Price check -->
+  <section data-panel="pricecheck" hidden>
+    <div class="panel">
+      <h2>Price check</h2>
+      <p class="intro">Get a quote on a competitor's website for the same kind of vehicle and dates, then type in their total. It's compared with what we'd charge for the same days. Staff only; visitors never see this.</p>
+      <div class="pc-summary" id="pc-summary"></div>
+    </div>
+
+    <div class="panel">
+      <h2 style="font-size:22px">Add a price check</h2>
+      <p class="intro">Use their <b>total with taxes and fees</b>, without optional extras like damage waivers. Note any extras below.</p>
+      <form id="pc-form" class="pc-form" novalidate>
+        <div class="field"><label for="pc-company">Company</label><select id="pc-company"></select></div>
+        <div class="field"><label for="pc-item">Compare with our</label><select id="pc-item"></select></div>
+        <div class="field"><label for="pc-vehicle">Their vehicle <span class="hint">(as listed)</span></label><input id="pc-vehicle" maxlength="100" placeholder="e.g. Compact SUV, Nissan Kicks or similar"></div>
+        <div class="field"><label for="pc-start">Pick-up</label><input id="pc-start" type="date"></div>
+        <div class="field"><label for="pc-end">Return</label><input id="pc-end" type="date"></div>
+        <div class="field"><label for="pc-total">Their total ($, with taxes and fees)</label><input id="pc-total" type="number" min="0" step="0.01" placeholder="0.00"></div>
+        <div class="field"><label for="pc-checked">Date you checked</label><input id="pc-checked" type="date"></div>
+        <div class="field"><label for="pc-extras">Extras or notes <span class="hint">(optional)</span></label><input id="pc-extras" maxlength="200" placeholder="e.g. damage waiver $34.99/day extra"></div>
+        <div class="field pc-wide"><label for="pc-link">Link to their quote <span class="hint">(optional)</span></label><input id="pc-link" type="url" maxlength="500" placeholder="https://"></div>
+        <div class="pc-ours pc-wide" id="pc-ours" aria-live="polite"></div>
+        <div class="actions pc-wide"><button class="btn primary" type="submit">Save price check</button><span id="pc-out" role="status"></span></div>
+      </form>
+    </div>
+
+    <div class="panel">
+      <div class="section-head" style="margin-bottom:10px"><h2 style="font-size:22px">All price checks</h2>
+        <div class="actions"><label for="pc-filter" class="label">Show</label><select id="pc-filter" style="width:auto"></select></div></div>
+      <div class="table-wrap"><table class="plain pc-table" id="pc-table"></table></div>
+    </div>
   </section>
 
   <!-- Prices -->

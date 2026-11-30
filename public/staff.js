@@ -68,6 +68,7 @@
     document.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", x === t));
     document.querySelectorAll("[data-panel]").forEach(p => p.hidden = p.dataset.panel !== t.dataset.tab);
     if (t.dataset.tab === "requests") loadRequests();
+    if (t.dataset.tab === "pricecheck") openPriceCheck();
     if (t.dataset.tab === "accounts" && me.admin) loadUsers();
     if (t.dataset.tab === "server") openServerTab();
     if (t.dataset.tab === "design") openDesign();
@@ -767,7 +768,7 @@
       const kindName = k => ({ nightly: "Nightly", manual: "Back up now", "before-restore": "Before a restore" }[k] || k);
       $("bk-table").innerHTML = `<thead><tr><th>Made</th><th>Kind</th><th>Download</th><th></th></tr></thead><tbody>${backups.length ? backups.map(b => `<tr>
         <td>${R.esc(when(b.at))}</td><td>${R.esc(kindName(b.kind))}</td>
-        <td>${b.files.map(f => `<a href="/api/server/backups/${encodeURIComponent(b.name)}/${encodeURIComponent(f)}">${R.esc({ "site.json": "Prices", "requests.json": "Requests", "users.json": "Logins" }[f] || f)}</a>`).join(" · ")}</td>
+        <td>${b.files.map(f => `<a href="/api/server/backups/${encodeURIComponent(b.name)}/${encodeURIComponent(f)}">${R.esc({ "site.json": "Prices", "requests.json": "Requests", "users.json": "Logins", "pricechecks.json": "Price checks" }[f] || f)}</a>`).join(" · ")}</td>
         <td><button class="btn small" type="button" data-restore="${R.esc(b.name)}">Restore</button></td></tr>`).join("") : `<tr><td colspan="4" class="muted">No backups yet. The first nightly one is made at 12:30 AM.</td></tr>`}</tbody>`;
     } catch {}
   }
@@ -924,6 +925,101 @@
       renderPartners(); renderPriceEditor();
     } catch (err) { say($("d-msg"), err.message); }
     finally { $("d-save").disabled = false; }
+  });
+
+  /* Price check: competitor quotes vs. our total for the same vehicle and days */
+  let pc = { competitors: [], checks: [] };
+  const today = () => { const t = new Date(); return new Date(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate())).toISOString().slice(0, 10); };
+  const addDays = (iso, n) => R.isoDate(new Date(R.parseDate(iso).getTime() + n * 86400000));
+  const diffHtml = (ours, theirs) => {
+    const d = R.round2(theirs - ours);
+    if (Math.abs(d) < 0.01) return `<span class="pc-same">Same</span>`;
+    return d > 0 ? `<span class="pc-good">We're ${R.fmt(d)} less</span>` : `<span class="pc-bad">We're ${R.fmt(-d)} more</span>`;
+  };
+  async function openPriceCheck() {
+    try { pc = await api("/api/pricechecks"); } catch { return; }
+    const view = R.staffView(site);
+    const keepItem = $("pc-item").value;
+    $("pc-item").innerHTML = (view.sections || []).filter(s => (s.items || []).length).map(sec =>
+      `<optgroup label="${R.esc(sec.title)}">${sec.items.map(it => `<option value="${R.esc(it.id)}">${R.esc(it.name)} – ${R.fmt(R.rates(it, R.settingsOf(site)).daily)}/day</option>`).join("")}</optgroup>`).join("");
+    if (keepItem) $("pc-item").value = keepItem;
+    const keepCo = $("pc-company").value;
+    $("pc-company").innerHTML = pc.competitors.map(c => `<option>${R.esc(c)}</option>`).join("") + `<option value="__other">Other company…</option>`;
+    if (keepCo && keepCo !== "__other") $("pc-company").value = keepCo;
+    if (!$("pc-start").value) { $("pc-start").value = addDays(today(), 7); $("pc-end").value = addDays(today(), 10); }
+    if (!$("pc-checked").value) $("pc-checked").value = today();
+    const keepF = $("pc-filter").value;
+    $("pc-filter").innerHTML = `<option value="">All companies</option>` + pc.competitors.map(c => `<option>${R.esc(c)}</option>`).join("");
+    $("pc-filter").value = keepF;
+    showOurs(); drawPcSummary(); drawPcTable();
+  }
+  function showOurs() {
+    const f = R.findItem(R.staffView(site), $("pc-item").value);
+    if (!f || !$("pc-start").value || !$("pc-end").value) { $("pc-ours").textContent = ""; return; }
+    const days = R.daysBetween($("pc-start").value, $("pc-end").value);
+    const ours = R.priceFor(f.item, days, R.settingsOf(site)).total;
+    const theirs = Number($("pc-total").value);
+    $("pc-ours").innerHTML = `Our total for <b>${R.esc(f.item.name)}</b>, ${R.esc(R.lenName(days))}: <b class="money">${R.fmt(ours)}</b> with taxes and fees${theirs > 0 ? ` · ${diffHtml(ours, theirs)}` : ""}`;
+  }
+  ["pc-item", "pc-start", "pc-end", "pc-total"].forEach(id => $(id).addEventListener("input", showOurs));
+  $("pc-company").addEventListener("change", () => {
+    if ($("pc-company").value !== "__other") return;
+    const name = (window.prompt ? window.prompt("Company name") : "") || "";
+    if (name.trim()) { pc.competitors.push(name.trim()); const o = new Option(name.trim(), name.trim()); $("pc-company").add(o, $("pc-company").options.length - 1); $("pc-company").value = name.trim(); }
+    else $("pc-company").selectedIndex = 0;
+  });
+  $("pc-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    try {
+      await api("/api/pricechecks", { method: "POST", body: {
+        company: $("pc-company").value, itemId: $("pc-item").value, theirVehicle: $("pc-vehicle").value.trim(),
+        start: $("pc-start").value, end: $("pc-end").value, theirTotal: Number($("pc-total").value),
+        checkedOn: $("pc-checked").value, extras: $("pc-extras").value.trim(), link: $("pc-link").value.trim() } });
+      say($("pc-out"), "Saved.", true);
+      ["pc-vehicle", "pc-total", "pc-extras", "pc-link"].forEach(id => $(id).value = "");
+      openPriceCheck();
+    } catch (err) { say($("pc-out"), err.message); }
+  });
+  function drawPcSummary() {
+    const checks = pc.checks;
+    if (!checks.length) { $("pc-summary").innerHTML = `<div class="empty">No price checks yet. Add one below. Checking each company once a week for the same dates works well.</div>`; return; }
+    const cutoff = addDays(today(), -30);
+    $("pc-summary").innerHTML = pc.competitors.map(co => {
+      const all = checks.filter(c => c.company === co);
+      const recent = all.filter(c => c.checkedOn >= cutoff);
+      const last = all[0];
+      if (!all.length) return `<div class="pc-card"><b>${R.esc(co)}</b><span class="muted">Not checked yet</span></div>`;
+      const use = recent.length ? recent : all;
+      const avg = R.round2(use.reduce((s, c) => s + (c.theirTotal - c.ourTotal), 0) / use.length);
+      const cheaper = use.filter(c => c.theirTotal > c.ourTotal).length;
+      const age = Math.round((R.parseDate(today()) - R.parseDate(last.checkedOn)) / 86400000);
+      return `<div class="pc-card">
+        <b>${R.esc(co)}</b>
+        <span class="pc-avg ${avg >= 0 ? "pc-good" : "pc-bad"}">${avg >= 0 ? `We average ${R.fmt(avg)} less` : `We average ${R.fmt(-avg)} more`}</span>
+        <span class="muted">${recent.length ? "Last 30 days" : "All checks"}: we're cheaper in ${cheaper} of ${use.length}</span>
+        <span class="muted ${age > 7 ? "pc-stale" : ""}">Last checked ${age === 0 ? "today" : age === 1 ? "yesterday" : age + " days ago"}${age > 7 ? " · time for a new check" : ""}</span>
+      </div>`;
+    }).join("");
+  }
+  function drawPcTable() {
+    const f = $("pc-filter").value;
+    const rows = pc.checks.filter(c => !f || c.company === f);
+    $("pc-table").innerHTML = `<thead><tr><th>Checked</th><th>Company</th><th>Vehicle</th><th>Dates</th><th>Theirs</th><th>Ours</th><th>Difference</th><th></th></tr></thead><tbody>${rows.length ? rows.map(c => `<tr>
+      <td>${R.esc(R.niceDate(c.checkedOn).replace(/^\w+, /, ""))}<br><span class="muted">${R.esc(c.by)}</span></td>
+      <td>${R.esc(c.company)}${c.link ? `<br><a href="${R.esc(c.link)}" target="_blank" rel="noopener">their quote</a>` : ""}</td>
+      <td>${R.esc(c.theirVehicle || "—")}<br><span class="muted">vs our ${R.esc(c.itemName)}</span>${c.extras ? `<br><span class="muted">${R.esc(c.extras)}</span>` : ""}</td>
+      <td>${R.esc(R.niceDate(c.start).replace(/^\w+, /, "").replace(/, \d{4}$/, ""))} – ${R.esc(R.niceDate(c.end).replace(/^\w+, /, "").replace(/, \d{4}$/, ""))}<br><span class="muted">${R.esc(R.plural(c.days, "day"))}</span></td>
+      <td class="money">${R.fmt(c.theirTotal)}</td>
+      <td class="money">${R.fmt(c.ourTotal)}</td>
+      <td>${diffHtml(c.ourTotal, c.theirTotal)}</td>
+      <td><button class="btn small danger" type="button" data-pc-del="${R.esc(c.id)}">Delete</button></td>
+    </tr>`).join("") : `<tr><td colspan="8" class="muted">Nothing yet.</td></tr>`}</tbody>`;
+  }
+  $("pc-filter").addEventListener("change", drawPcTable);
+  $("pc-table").addEventListener("click", async e => {
+    const b = e.target.closest("[data-pc-del]"); if (!b) return;
+    if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Click again"; return; }
+    try { await api(`/api/pricechecks/${b.dataset.pcDel}`, { method: "DELETE" }); openPriceCheck(); } catch (err) { alertInline(err.message); }
   });
 
   /* Boot */
