@@ -1059,8 +1059,8 @@
     $("d-page-note").textContent = dSlug ? "Locations in this category use this design too." : "Your main visitor page.";
     $("d-badge").value = t.words.badge || ""; $("d-headline").value = t.words.headline || ""; $("d-sub").value = t.words.sub || "";
     $("d-badge").placeholder = dSlug ? "" : (R.settingsOf(dSite).tagline || "Car, SUV & truck rentals");
-    $("d-headline").placeholder = dSlug ? "" : "Rental Rates";
-    $("d-sub").placeholder = dSlug ? "" : "See every price and special, then build your own estimate...";
+    $("d-headline").placeholder = dSlug ? "" : "Explore Colorado in a Toyota";
+    $("d-sub").placeholder = dSlug ? "" : "Cars, SUVs, and trucks for your next adventure, business trip, or while your vehicle is in the shop.";
     $("d-photo").innerHTML = pickHtml(t.getPhoto(), "photo");
     $("d-bg").innerHTML = pickHtml(d.bg, "bg");
     $("d-side").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.side === d.photoSide));
