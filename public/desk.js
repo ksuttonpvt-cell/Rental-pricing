@@ -55,13 +55,23 @@
   $("d-advisor-next").addEventListener("click", () => { s.advisor = $("d-advisor").value.trim(); show(nextOf("reason")); });
 
   // Prices: the partner's page; at the dealership, service rentals use the Service page's prices.
-  const source = () => slug || (s.reason === "service" && R.partnerOf(site, "service") ? "service" : "");
+  const source = () => slug || (s.reason === "service" ? R.servicePageOf(site) : "");
+  // Lowest daily price on a price page ("" = main page), for "From $x/day".
+  const fromPrice = src => {
+    const v = R.pageView(site, src), set = R.settingsOf(v);
+    const d = (v.sections || []).flatMap(x => x.items || []).map(it => R.rates(it, set).daily).filter(n => n > 0);
+    return d.length ? R.fmt(Math.min(...d)) : "";
+  };
   const view = () => R.pageView(site, source());
   const settings = () => R.settingsOf(view());
 
   /* ---------- vehicle ---------- */
   function drawCars() {
     const v = view(), set = settings();
+    // At the dealership: switch between leisure and service prices right on this screen.
+    const canSwitch = atDealer && K.showReason && !!R.servicePageOf(site);
+    $("d-pricefor").hidden = !canSwitch;
+    $("d-pricefor").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.pricefor === (s.reason === "service" ? "service" : "leisure")));
     $("d-cars").innerHTML = (v.sections || []).flatMap(sec => (sec.items || []).map(it => {
       const photo = R.itemPhoto(it);
       return `<button type="button" class="d-car ${s.item === it.id ? "on" : ""}" data-item="${R.esc(it.id)}">
@@ -70,6 +80,12 @@
         <b>${R.esc(it.name)}</b><span>${R.fmt(R.rates(it, set).daily)}${t("perDay")}</span></button>`;
     })).join("");
   }
+  $("d-pricefor").addEventListener("click", e => {
+    const b = e.target.closest("[data-pricefor]"); if (!b) return;
+    s.reason = b.dataset.pricefor; s.item = null;
+    document.querySelectorAll("[data-reason]").forEach(x => x.setAttribute("aria-pressed", x.dataset.reason === s.reason));
+    drawCars();
+  });
   $("d-cars").addEventListener("click", e => { const b = e.target.closest("[data-item]"); if (!b) return; s.item = b.dataset.item; show("dates"); });
 
   /* ---------- dates ---------- */
@@ -247,6 +263,11 @@
     $("d-bro-btn").hidden = !K.showBrochure;
     $("d-ride-shuttle-sub").textContent = t("rideShuttleSub", { miles });
     $("d-ride-here").hidden = !atDealer;
+    if (atDealer) {
+      const sp = R.servicePageOf(site);
+      $("d-from-leisure").textContent = fromPrice("") ? t("fromPrice", { price: fromPrice("") }) : "";
+      $("d-from-service").textContent = sp && fromPrice(sp) ? t("fromPrice", { price: fromPrice(sp) }) : "";
+    }
     for (const id of ["d-call-1", "d-call-2"]) { const a = $(id); a.hidden = !tel || !K.showCall; if (tel) { a.href = "tel:" + tel.replace(/[^\d+]/g, ""); a.textContent = "📞 " + t("call", { phone: tel }); } }
     $("d-match-note").textContent = st.priceMatchNote || "";
     if (current === "car") drawCars();

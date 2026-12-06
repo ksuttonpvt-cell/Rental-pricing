@@ -200,6 +200,7 @@
       perkMiles: "No mileage fee", perkShuttle: "Free shuttle within {miles} miles (we call to arrange it)", perkTaxes: "Prices include taxes and fees",
       reasonTitle: "What brings you in today?", leisure: "Leisure", leisureSub: "A trip, a visit, or just need a car",
       service: "Service rental", serviceSub: "My vehicle is being serviced or repaired",
+      fromPrice: "From {price}/day", priceLeisure: "Leisure prices", priceService: "Service rental prices",
       advisorLabel: "Your service advisor's name", next: "Next", back: "← Back",
       carTitle: "What would you like to drive?", perDay: "/day", special: "Special",
       datesTitle: "When do you need it?", pickUp: "Pick up", return: "Return",
@@ -237,6 +238,7 @@
       perkMiles: "Sin cargo por millaje", perkShuttle: "Transporte gratis dentro de {miles} millas (lo coordinamos por teléfono)", perkTaxes: "Precios con impuestos y cargos incluidos",
       reasonTitle: "¿Qué le trae hoy?", leisure: "Paseo o viaje", leisureSub: "Un viaje, una visita o solo necesita un auto",
       service: "Renta por servicio", serviceSub: "Mi vehículo está en servicio o reparación",
+      fromPrice: "Desde {price}/día", priceLeisure: "Precios de paseo", priceService: "Precios de renta por servicio",
       advisorLabel: "Nombre de su asesor de servicio", next: "Siguiente", back: "← Atrás",
       carTitle: "¿Qué le gustaría manejar?", perDay: "/día", special: "Especial",
       datesTitle: "¿Cuándo lo necesita?", pickUp: "Recoger", return: "Devolver",
@@ -272,7 +274,7 @@
   const DESK_GROUPS = [
     { id: "welcome", label: "Welcome screen", keys: ["welcomeTitle", "welcomeSub", "getPrice", "askQuestion", "call", "perkMiles", "perkShuttle", "perkTaxes"] },
     { id: "brochure", label: "Brochure on your phone", keys: ["brochureBtn", "brochureTitle", "brochureSub"] },
-    { id: "reason", label: "Leisure or service (dealership)", keys: ["reasonTitle", "leisure", "leisureSub", "service", "serviceSub", "advisorLabel"] },
+    { id: "reason", label: "Leisure or service (dealership)", keys: ["reasonTitle", "leisure", "leisureSub", "service", "serviceSub", "fromPrice", "advisorLabel", "priceLeisure", "priceService"] },
     { id: "car", label: "Vehicle and dates", keys: ["carTitle", "perDay", "special", "datesTitle", "pickUp", "return", "totalNote", "maxDays"] },
     { id: "ride", label: "Getting here (shuttle)", keys: ["rideTitle", "rideShuttle", "rideShuttleSub", "rideOwn", "rideOwnSub", "rideHere", "rideHereSub", "pickupLabel", "shuttleWarn"] },
     { id: "match", label: "Lower price (price match)", keys: ["matchTitle", "matchNo", "matchYes", "matchCompany", "other", "otherPh", "matchTotal", "matchProof", "matchProofBtn", "matchProofDone", "matchFine", "errCompany", "errTotal", "errPhoto"] },
@@ -289,8 +291,19 @@
     showReason: true, showRide: true, showMatch: true, showQuestion: true, showCall: true, showBrochure: true,
     showPerks: true, perkMiles: true, perkShuttle: true, perkTaxes: true, showHelper: true, showEmail: true,
     resetDone: 30, resetIdle: 90,
+    servicePage: "",      // partner page whose prices service rentals use; "" = find the page with "service" in its name
     words: { en: {}, es: {} },
   };
+  // The price page service rentals use at the dealership kiosk: the one chosen in Website → Kiosk,
+  // or else the category whose link or name says "service" (for example service-rental).
+  function servicePageOf(site) {
+    const cats = (site && site.partners) || [];
+    const chosen = kioskOf(site).servicePage;
+    if (chosen && cats.some(c => c.slug === chosen)) return chosen;
+    const own = c => (c.sections || []).some(s => (s.items || []).length);
+    const hit = cats.find(c => /service/i.test(c.slug + " " + c.label) && own(c)) || cats.find(c => /service/i.test(c.slug + " " + c.label));
+    return hit ? hit.slug : "";
+  }
   function kioskOf(site) {
     const k = Object.assign({}, DEFAULT_KIOSK, (site && site.settings && site.settings.kiosk) || {});
     k.words = { en: Object.assign({}, k.words && k.words.en), es: Object.assign({}, k.words && k.words.es) };
@@ -515,7 +528,7 @@
     { name: "National", url: "https://www.nationalcar.com" },
   ];
 
-  const api = { DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

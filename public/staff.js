@@ -1217,6 +1217,12 @@
       return `<label class="k-switch ${parent ? "sub" : ""}" ${parent && !k[parent] ? "data-off" : ""}><input type="checkbox" data-kswitch="${key}" ${k[key] ? "checked" : ""} ${parent && !k[parent] ? "disabled" : ""}><span class="tog" aria-hidden="true"></span><span><b>${R.esc(label)}</b>${note ? `<small>${R.esc(note)}</small>` : ""}</span></label>`;
     }).join("");
     $("k-reset-done").value = String(k.resetDone); $("k-reset-idle").value = String(k.resetIdle);
+    const cats = (site.partners || []).filter(c => (c.sections || []).some(x => (x.items || []).length));
+    const auto = R.servicePageOf(Object.assign({}, site, { settings: Object.assign({}, site.settings, { kiosk: Object.assign({}, k, { servicePage: "" }) }) }));
+    const autoCat = cats.find(c => c.slug === auto);
+    $("k-service-page").innerHTML = `<option value="">Automatic${autoCat ? ` (${R.esc(autoCat.label)})` : " (none found)"}</option>` + cats.map(c => `<option value="${R.esc(c.slug)}">${R.esc(c.label)}</option>`).join("");
+    $("k-service-page").value = cats.some(c => c.slug === k.servicePage) ? k.servicePage : "";
+    $("k-service-note").textContent = "When someone taps \u201cService rental\u201d at your dealership kiosk, they see this page's prices.";
     drawKioskWords();
     $("k-open").href = kDeskUrl();
   }
@@ -1276,6 +1282,7 @@
   kp.addEventListener("change", e => {
     const el = e.target;
     if (el.dataset.kswitch) { kDraft[el.dataset.kswitch] = el.checked; kEdited(); drawKiosk(); }
+    else if (el.id === "k-service-page") { kDraft.servicePage = el.value; kEdited(); }
     else if (el.id === "k-reset-done" || el.id === "k-reset-idle") { kDraft[el.id === "k-reset-done" ? "resetDone" : "resetIdle"] = Number(el.value); kEdited(); }
     else if (el.id === "k-group") drawKioskWords();
     else if (el.id === "k-where") { kWhere = el.value; $("k-open").href = kDeskUrl(); kPush(true); }

@@ -380,6 +380,7 @@ function cleanKiosk(k) {
     layout: pick(k.layout, ["top", "side", "none"]), photo: photoOf(k.photo),
     accent: /^#[0-9a-f]{6}$/i.test(String(k.accent || "")) ? String(k.accent).toLowerCase() : "",
     theme: pick(k.theme, ["light", "dark"]), size: pick(k.size, ["normal", "large"]),
+    servicePage: str(k.servicePage, 40).toLowerCase().replace(/[^a-z0-9-]/g, ""),
     resetDone: Math.round(num(k.resetDone, 10, 300)) || D.resetDone, resetIdle: Math.round(num(k.resetIdle, 30, 900)) || D.resetIdle,
     words: { en: {}, es: {} },
   };

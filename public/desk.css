@@ -62,6 +62,12 @@ button, input, textarea { font: inherit; color: inherit; }
 .d-choice[aria-pressed="true"] { border-color: var(--d-brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--d-brand) 18%, transparent); }
 
 .d-cars { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.d-from { font-style: normal; font-weight: 800; font-size: 18px; color: var(--d-brand); margin-top: 6px; }
+.d-from:empty { display: none; }
+.d-pricefor { display: inline-flex; justify-self: start; border: 2px solid var(--d-line); border-radius: 999px; padding: 4px; gap: 4px; background: var(--d-card); }
+.d-pricefor button { border: 0; background: transparent; border-radius: 999px; padding: 10px 18px; min-height: 48px; font-weight: 700; font-size: 16px; cursor: pointer; color: var(--d-ink); }
+.d-pricefor button[aria-pressed="true"] { background: var(--d-brand); color: #fff; }
+.d-pricefor button:focus-visible { outline: 3px solid var(--d-brand); outline-offset: 2px; }
 .d-car { position: relative; display: grid; gap: 2px; text-align: left; padding: 8px 8px 12px; border-radius: 16px; border: 2px solid var(--d-line); background: var(--d-card); cursor: pointer; }
 .d-car img, .d-car .d-car-blank { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 10px; display: grid; place-items: center; background: #eef1f4; font-size: 40px; margin-bottom: 6px; }
 .d-car b { font-size: 18px; padding: 0 4px; }

@@ -40,8 +40,8 @@
     <section class="d-screen" data-screen="reason" hidden>
       <h2 data-t="reasonTitle"></h2>
       <div class="d-choices two">
-        <button type="button" class="d-choice" data-reason="leisure"><span class="d-ico" aria-hidden="true">🏔️</span><b data-t="leisure"></b><span data-t="leisureSub"></span></button>
-        <button type="button" class="d-choice" data-reason="service"><span class="d-ico" aria-hidden="true">🔧</span><b data-t="service"></b><span data-t="serviceSub"></span></button>
+        <button type="button" class="d-choice" data-reason="leisure"><span class="d-ico" aria-hidden="true">🏔️</span><b data-t="leisure"></b><span data-t="leisureSub"></span><em class="d-from" id="d-from-leisure"></em></button>
+        <button type="button" class="d-choice" data-reason="service"><span class="d-ico" aria-hidden="true">🔧</span><b data-t="service"></b><span data-t="serviceSub"></span><em class="d-from" id="d-from-service"></em></button>
       </div>
       <div class="d-field" id="d-advisor-wrap" hidden>
         <label for="d-advisor" data-t="advisorLabel"></label>
@@ -54,6 +54,10 @@
     <!-- Vehicle -->
     <section class="d-screen" data-screen="car" hidden>
       <h2 data-t="carTitle"></h2>
+      <div class="d-pricefor" id="d-pricefor" role="group" hidden>
+        <button type="button" data-pricefor="leisure" data-t="priceLeisure"></button>
+        <button type="button" data-pricefor="service" data-t="priceService"></button>
+      </div>
       <div class="d-cars" id="d-cars"></div>
       <button type="button" class="d-back" data-back data-t="back"></button>
     </section>
