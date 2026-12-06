@@ -35,8 +35,8 @@
       businessName: "", tagline: "", phone: "", email: "", address: "", hours: "", mapUrl: "",
       weeklyDiscount: 30, fuelPerGallon: 10, terms: "", contact: "",
       directPhone: "", roadsidePhone: "(800) 599-6766",
-      // Link to the rental software's form, so customers can fill in their details ahead of time.
-      startUrl: "https://hyperdrivepro.com/smartlink/qr/1afe185c69aa21952fc6ab10", startLabel: "Start your rental",
+      // Link to the rental software's own booking form. Blank: "Start your rental" opens our "I'm ready to rent" form.
+      startUrl: "", startLabel: "Start your rental",
       // Shown in the estimator with links to other rental companies. Blank turns price matching off.
       priceMatchNote: "Found a lower price at another rental company? Send it to us and we'll match it.",
       // Shuttle ride to come pick up the rental.

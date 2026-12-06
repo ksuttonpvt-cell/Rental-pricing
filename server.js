@@ -152,6 +152,14 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     console.log("Page backgrounds restored on the main and Service pages.");
   }
 }
+// One time: moved from HyperDrive to Dealerware, so "Start your rental" opens our own
+// "I'm ready to rent" form instead of the old HyperDrive link.
+if (site && site.settings && /^https:\/\/hyperdrivepro\.com\//.test(site.settings.startUrl || "")) {
+  site.settings.startUrl = "";
+  site.version = (site.version || 0) + 1;
+  fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+  console.log("Start your rental: HyperDrive link removed (now on Dealerware); the button opens the ready-to-rent form.");
+}
 // One time: the old starting fine print said taxes were extra; estimates now include them.
 if (site && site.settings && site.settings.terms === "Taxes and applicable fees are extra. The final quote depends on the vehicle and rental dates.") {
   site.settings.terms = "Estimates include taxes and fees. The final amount depends on the vehicle, rental dates and any extra charges.";
