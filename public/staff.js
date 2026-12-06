@@ -838,7 +838,7 @@
       kpi("Canceled", T.canceled, ""),
       kpi("Rental days", T.rentalDays, "completed rentals only"),
       kpi("Confirmed revenue", R.fmt(T.revenue), T.completed ? `${R.fmt(R.round2(T.revenue / T.completed))} per rental` : "from contracts"),
-      kpi("Shuttle requests", T.shuttle, `free ride, within ${Number(R.settingsOf(site).shuttleMiles) || 15} miles`),
+      kpi("Shuttle requests", T.shuttle, R.settingsOf(site).shuttleOn === false ? "shuttle is switched off" : `free ride, within ${Number(R.settingsOf(site).shuttleMiles) || 15} miles`),
     ].join("");
     $("rp-top").innerHTML = rep.top.length ? rep.top.map((r, i) => `<div class="top-card">
         <span class="rank">${i + 1}</span>
