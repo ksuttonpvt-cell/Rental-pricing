@@ -6,92 +6,173 @@
 <title>Rentals Control</title>
 <style>
   :root {
-    --bg: #f3f4f6; --card: #fff; --ink: #15171a; --muted: #5f6672; --line: #e2e4e8;
-    --green: #0f8a3c; --green-bg: #e3f5ea; --red: #c8102e; --red-bg: #fde8eb; --amber: #b26a00; --amber-bg: #fff1e0;
+    --bg: #f3f4f6; --side: #fff; --card: #fff; --ink: #15171a; --muted: #5f6672; --line: #e2e4e8; --hover: #f0f1f4;
+    --green: #0f8a3c; --green-bg: #e3f5ea; --red: #c8102e; --red-bg: #fde8eb; --amber: #b26a00; --amber-bg: #fff1e0; --blue: #1d5fd1;
     --btn: #15171a; --btn-ink: #fff; --ghost: #fff;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #0e1013; --card: #171a1f; --ink: #e9ebef; --muted: #9aa1ad; --line: #2a2f37;
-      --green: #4fd283; --green-bg: #15301f; --red: #ff6b6b; --red-bg: #3a1519; --amber: #ffb454; --amber-bg: #3a2a12;
+    :root { --bg: #0e1013; --side: #13161a; --card: #171a1f; --ink: #e9ebef; --muted: #9aa1ad; --line: #2a2f37; --hover: #1f232a;
+      --green: #4fd283; --green-bg: #15301f; --red: #ff6b6b; --red-bg: #3a1519; --amber: #ffb454; --amber-bg: #3a2a12; --blue: #8fb4ff;
       --btn: #e9ebef; --btn-ink: #15171a; --ghost: #1f232a; }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
-  header { background: #111; color: #fff; padding: .7rem 1rem; display: flex; align-items: center; gap: .7rem; }
-  header b { font-size: 1.05rem; } header span { color: #b8bec8; font-size: .85rem; }
-  main { padding: 1rem; display: grid; gap: 1rem; max-width: 1100px; margin: 0 auto; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; display: grid; grid-template-columns: 220px 1fr; grid-template-rows: auto 1fr; }
+  header { grid-column: 1 / -1; background: #111; color: #fff; padding: .6rem 1rem; display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+  header b { font-size: 1.05rem; } header .sub { color: #b8bec8; font-size: .82rem; }
+  .pill { display: inline-flex; align-items: center; gap: .45rem; border-radius: 999px; padding: .2rem .7rem; font-size: .82rem; font-weight: 600; background: #23272e; color: #e9ebef; }
+  .pill .dot { width: 9px; height: 9px; border-radius: 50%; background: #9aa1ad; }
+  .pill.ok .dot { background: #4fd283; } .pill.bad .dot { background: #ff6b6b; } .pill.busy .dot { background: #ffb454; }
+  header .right { margin-left: auto; display: flex; gap: .5rem; align-items: center; }
+  nav { background: var(--side); border-right: 1px solid var(--line); padding: .8rem .6rem; display: flex; flex-direction: column; gap: .15rem; overflow: auto; }
+  nav button { all: unset; display: flex; align-items: center; gap: .6rem; padding: .55rem .7rem; border-radius: 8px; cursor: pointer; font-weight: 600; color: var(--ink); }
+  nav button:hover { background: var(--hover); }
+  nav button.on { background: var(--btn); color: var(--btn-ink); }
+  nav button:focus-visible { outline: 2px solid var(--blue); }
+  nav .ico { width: 1.3rem; text-align: center; }
+  nav .count { margin-left: auto; font-size: .75rem; border-radius: 999px; padding: 0 .45rem; min-width: 1.4rem; text-align: center; }
+  nav .count.err { background: var(--red); color: #fff; } nav .count.warn { background: var(--amber); color: #111; }
+  nav .sep { border-top: 1px solid var(--line); margin: .5rem .3rem; }
+  main { padding: 1rem 1.2rem 2rem; overflow: auto; min-width: 0; }
+  section.view { display: none; max-width: 1100px; margin: 0 auto; gap: 1rem; }
+  section.view.on { display: grid; grid-template-columns: minmax(0, 1fr); }
+  h1.title { margin: 0 0 .1rem; font-size: 1.35rem; } p.lead { margin: 0 0 .3rem; color: var(--muted); }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1rem; }
+  .card h2 { margin: 0 0 .5rem; font-size: 1.05rem; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
   .status { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
   .big { display: flex; align-items: center; gap: .7rem; }
   .light { width: 18px; height: 18px; border-radius: 50%; background: var(--muted); flex: none; }
   .ok .light { background: var(--green); box-shadow: 0 0 0 5px var(--green-bg); }
   .bad .light { background: var(--red); box-shadow: 0 0 0 5px var(--red-bg); }
   .busy .light { background: var(--amber); box-shadow: 0 0 0 5px var(--amber-bg); }
-  .big h1 { margin: 0; font-size: 1.4rem; }
+  .big h3 { margin: 0; font-size: 1.2rem; }
   .muted { color: var(--muted); } .small { font-size: .85rem; }
   .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
   button, .btn { font: inherit; font-weight: 600; border-radius: 8px; padding: .55rem .95rem; border: 1px solid var(--line); background: var(--ghost); color: var(--ink); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: .35rem; min-height: 40px; }
+  button:hover, .btn:hover { border-color: var(--muted); }
   button.primary { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
   button.go { background: var(--green); color: #fff; border-color: var(--green); }
   button.stop { color: var(--red); }
+  button.danger { background: var(--red); color: #fff; border-color: var(--red); }
   button:disabled { opacity: .45; cursor: default; }
+  .quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .6rem; }
+  .quick .btn, .quick button { justify-content: flex-start; min-height: 52px; }
   .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem; margin-top: .9rem; }
   .facts div { border-top: 1px solid var(--line); padding-top: .5rem; }
   .facts b { display: block; font-size: 1.05rem; }
-  .tools { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: space-between; align-items: center; margin-bottom: .5rem; }
+  .power { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+  .power .card { display: flex; flex-direction: column; gap: .5rem; }
+  .power .card p { margin: 0; flex: 1; }
+  .power .card.warn { border-color: var(--amber); } .power .card.serious { border-color: var(--red); }
+  .tools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .6rem; }
+  .tools .grow { flex: 1; }
+  .chips { display: flex; gap: .35rem; flex-wrap: wrap; }
   .chips button { min-height: 32px; padding: .3rem .7rem; font-size: .85rem; }
   .chips button.on { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
-  input[type=password], select { font: inherit; padding: .5rem .7rem; border-radius: 8px; border: 1px solid var(--line); background: var(--ghost); color: var(--ink); }
-  input[type=password] { width: 100%; }
-  ol.steps { margin: .4rem 0 .8rem; padding-left: 1.2rem; } ol.steps li { margin: .2rem 0; }
-  details summary { cursor: pointer; font-weight: 600; margin-top: .6rem; }
-  input[type=search] { font: inherit; padding: .45rem .7rem; border-radius: 8px; border: 1px solid var(--line); background: var(--ghost); color: var(--ink); min-width: 220px; }
-  .log { font: 12px/1.45 ui-monospace, Consolas, monospace; background: #0f1115; color: #d7dae0; border-radius: 8px; padding: .6rem .7rem; height: 52vh; min-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+  input[type=search] { font: inherit; padding: .5rem .7rem; border-radius: 8px; border: 1px solid var(--line); background: var(--ghost); color: var(--ink); min-width: 220px; }
+  .log { font: 12px/1.5 ui-monospace, Consolas, monospace; background: #0f1115; color: #d7dae0; border-radius: 8px; padding: .6rem .7rem; height: 62vh; min-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
   .log time { color: #8a909c; } .log .lvl { font-weight: 700; }
   .log .warn .lvl { color: #ffb454; } .log .error { color: #ff9b9b; } .log .error .lvl { color: #ff6b6b; } .log .control { color: #9cc4ff; }
   .msg { margin-top: .6rem; font-size: .9rem; }
-  h2 { margin: 0; font-size: 1.05rem; }
+  .linklike { all: unset; color: var(--blue); cursor: pointer; font-weight: 600; font-size: .85rem; }
+  .offline { display: none; background: var(--red-bg); color: var(--red); border: 1px solid var(--red); border-radius: 10px; padding: .7rem 1rem; font-weight: 600; }
+  .lost .offline { display: block; }
+  @media (max-width: 760px) {
+    body { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr; }
+    nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: .4rem; }
+    nav button { white-space: nowrap; } nav .sep { display: none; }
+    main { padding: .8rem 16px 2rem; }
+    input[type=search] { min-width: 0; flex: 1; }
+  }
 </style>
 </head>
 <body>
-<header><b>🚗 Rentals Control</b><span>This PC only · keeps working even when the website is stopped</span></header>
+<header>
+  <b>🚗 Rentals Control</b><span class="sub">This PC only</span>
+  <span class="pill" id="pSite"><span class="dot"></span><span>Website…</span></span>
+  <span class="pill" id="pNet"><span class="dot"></span><span>Internet…</span></span>
+  <div class="right"><span class="sub" id="hVersion"></span></div>
+</header>
+<nav aria-label="Sections">
+  <button data-go="overview" class="on"><span class="ico">🏠</span>Overview</button>
+  <button data-go="log"><span class="ico">📜</span>Live log<span class="count" id="nProb" hidden></span></button>
+  <button data-go="files"><span class="ico">📁</span>Folders &amp; files</button>
+  <div class="sep"></div>
+  <button data-go="power"><span class="ico">⏻</span>Power</button>
+</nav>
 <main>
-  <section class="card">
-    <div class="status">
-      <div class="big" id="big"><span class="light"></span><div><h1 id="stateText">Checking…</h1><div class="small muted" id="stateNote"></div></div></div>
-      <div class="actions">
-        <button class="go" id="bStart">▶ Start</button>
-        <button class="primary" id="bRestart">⟳ Restart</button>
-        <button class="stop" id="bStop">■ Stop</button>
+  <div class="offline" id="offline" role="alert">Rentals Control isn't answering. If start-rentals.bat was closed, start it again; after an update it comes back by itself in a few seconds.</div>
+
+  <!-- ===== Overview ===== -->
+  <section class="view on" id="v-overview">
+    <div><h1 class="title">Overview</h1><p class="lead">How the rental website is doing on this PC.</p></div>
+    <div class="tiles">
+      <div class="card">
+        <div class="status">
+          <div class="big" id="big"><span class="light"></span><div><h3 id="stateText">Checking…</h3><div class="small muted" id="stateNote"></div></div></div>
+          <div class="actions"><button class="go" id="bStart">▶ Start</button><button class="primary" id="bRestart">⟳ Restart</button></div>
+        </div>
+      </div>
+      <div class="card" id="cf">
+        <div class="status">
+          <div class="big" id="cfBig"><span class="light"></span><div><h3 id="cfText">Public web address</h3><div class="small muted" id="cfNote"></div></div></div>
+          <a class="btn" id="cfOpen" target="_blank" rel="noopener" hidden>🌐 Open</a>
+        </div>
       </div>
     </div>
-    <div class="facts" id="facts"></div>
-    <div class="actions" style="margin-top:.9rem">
-      <a class="btn" id="openSite" target="_blank" rel="noopener" href="http://localhost:{{SITE_PORT}}">🌐 Open the website</a>
-      <a class="btn" target="_blank" rel="noopener" href="http://localhost:{{SITE_PORT}}/staff">📊 Staff side (Server tab)</a>
-      <button data-open="open-logs">📄 Log files folder</button>
-      <button data-open="open-backups">💾 Backups folder</button>
-      <button data-open="open-app">📁 App folder</button>
-      <button id="bQuit" class="stop" style="margin-left:auto">⏻ Turn off completely</button>
-    </div>
-    <div class="msg" id="msg" role="status"></div>
-  </section>
-
-  <section class="card" id="cf">
-    <div class="status">
-      <div class="big" id="cfBig"><span class="light"></span><div><h1 id="cfText" style="font-size:1.2rem">Public web address</h1><div class="small muted" id="cfNote"></div></div></div>
-      <a class="btn" id="cfOpen" target="_blank" rel="noopener" hidden>🌐 Open public site</a>
+    <div class="card">
+      <h2>Quick actions</h2>
+      <div class="quick">
+        <a class="btn" id="openSite" target="_blank" rel="noopener" href="http://localhost:{{SITE_PORT}}">🌐 Open the website</a>
+        <a class="btn" target="_blank" rel="noopener" href="http://localhost:{{SITE_PORT}}/staff">📊 Staff side</a>
+        <button data-go="log">📜 Live log</button>
+        <button data-open="open-backups">💾 Backups</button>
+        <button data-go="power">⏻ Stop or turn off…</button>
+      </div>
+      <div class="msg" id="msg" role="status"></div>
+      <div class="facts" id="facts"></div>
     </div>
   </section>
 
-  <section class="card">
-    <div class="tools">
-      <h2>Live log</h2>
-      <div class="chips actions" id="levels"><button data-level="" class="on">All</button><button data-level="warn">Warnings &amp; errors</button><button data-level="error">Errors only</button></div>
-      <input type="search" id="q" placeholder="Search the log…">
+  <!-- ===== Live log ===== -->
+  <section class="view" id="v-log">
+    <div><h1 class="title">Live log</h1><p class="lead">Everything the website and Rentals Control write down, newest at the bottom.</p></div>
+    <div class="card">
+      <div class="tools">
+        <div class="chips" id="levels"><button data-level="" class="on">All</button><button data-level="warn">Warnings &amp; errors</button><button data-level="error">Errors only</button></div>
+        <span class="grow"></span>
+        <input type="search" id="q" placeholder="Search the log…" aria-label="Search the log">
+      </div>
+      <div class="log" id="log" role="log" aria-live="polite"></div>
     </div>
-    <div class="log" id="log" role="log" aria-live="polite"></div>
-    <div class="small muted" id="files" style="margin-top:.5rem"></div>
+  </section>
+
+  <!-- ===== Folders & files ===== -->
+  <section class="view" id="v-files">
+    <div><h1 class="title">Folders &amp; files</h1><p class="lead">Opens the folder on this PC in File Explorer.</p></div>
+    <div class="card">
+      <div class="quick">
+        <button data-open="open-logs">📄 Log files</button>
+        <button data-open="open-backups">💾 Backups</button>
+        <button data-open="open-app">📁 App folder</button>
+      </div>
+      <div class="msg" id="fMsg" role="status"></div>
+      <p class="small muted" id="files" style="margin:.8rem 0 0"></p>
+      <p class="small muted" id="dataDir" style="margin:.4rem 0 0;word-break:break-all"></p>
+    </div>
+  </section>
+
+  <!-- ===== Power ===== -->
+  <section class="view" id="v-power">
+    <div><h1 class="title">Power</h1><p class="lead">From gentlest to strongest. Nobody can use the website while it's stopped.</p></div>
+    <div class="power">
+      <div class="card"><h2>⟳ Restart the website</h2><p class="small muted">Stops it and starts it again (a few seconds). Fixes most hiccups.</p><button class="primary" id="pRestart">Restart</button></div>
+      <div class="card"><h2>▶ Start the website</h2><p class="small muted">Runs it again after it was stopped.</p><button class="go" id="pStart">Start</button></div>
+      <div class="card warn"><h2>■ Stop the website</h2><p class="small muted">Shuts it down and keeps it off until you press Start. Rentals Control stays on.</p><button class="stop" id="bStop">Stop</button></div>
+      <div class="card serious"><h2>⏻ Turn everything off</h2><p class="small muted">Stops the website and Rentals Control. To run it all again, start <b>start-rentals.bat</b>.</p><button class="danger" id="bQuit">Turn off</button></div>
+    </div>
+    <div class="msg" id="powMsg" role="status"></div>
   </section>
 </main>
 <script>
@@ -105,6 +186,19 @@
     const r = await fetch(`/api/${action}`, { method: 'POST', headers: { 'X-Rentals-Control': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'That did not work.');
   }
+  // ---------- sections ----------
+  function go(name) {
+    if (!document.getElementById(`v-${name}`)) name = 'overview';
+    document.querySelectorAll('section.view').forEach((v) => v.classList.toggle('on', v.id === `v-${name}`));
+    document.querySelectorAll('nav [data-go]').forEach((b) => b.classList.toggle('on', b.dataset.go === name));
+    if (location.hash !== `#${name}`) history.replaceState(null, '', `#${name}`);
+    if (name === 'log') { const box = $('#log'); box.scrollTop = box.scrollHeight; }
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) { e.preventDefault(); go(b.dataset.go); } });
+  window.addEventListener('hashchange', () => go(location.hash.slice(1)));
+  go(location.hash.slice(1));
+  const pill = (el, cls, text) => { el.className = `pill ${cls}`; el.lastElementChild.textContent = text; };
+
   const LABEL = {
     running: ['ok', 'Website is running'], starting: ['busy', 'Starting…'], stopping: ['busy', 'Stopping…'],
     stopped: ['bad', 'Website is stopped'], waiting: ['bad', 'Website crashed, restarting soon'],
@@ -112,11 +206,12 @@
   let lost = false;
   async function status() {
     let s;
-    try { s = await (await fetch('/api/status', { cache: 'no-store' })).json(); lost = false; } catch {
-      lost = true;
+    try { s = await (await fetch('/api/status', { cache: 'no-store' })).json(); lost = false; document.body.classList.remove('lost'); } catch {
+      lost = true; document.body.classList.add('lost');
+      pill($('#pSite'), 'bad', 'Rentals Control is off'); pill($('#pNet'), '', 'Internet: unknown');
       $('#big').className = 'big bad'; $('#stateText').textContent = 'Rentals Control is off';
       $('#stateNote').textContent = 'start-rentals.bat is not running. Start it to run the website and this window.';
-      for (const b of ['#bStart', '#bStop', '#bRestart', '#bQuit']) $(b).disabled = true;
+      for (const b of ['#bStart', '#bStop', '#bRestart', '#bQuit', '#pStart', '#pRestart']) $(b).disabled = true;
       return;
     }
     let [cls, text] = LABEL[s.state] || ['busy', s.state];
@@ -127,13 +222,20 @@
     $('#bStop').disabled = ['stopped', 'stopping'].includes(s.state);
     $('#bRestart').disabled = ['stopping', 'starting'].includes(s.state);
     $('#bQuit').disabled = false;
+    $('#pStart').disabled = $('#bStart').disabled; $('#pRestart').disabled = $('#bRestart').disabled;
+    pill($('#pSite'), cls, text);
+    const nErr = s.log_counts.error, nWarn = s.log_counts.warn, n = $('#nProb');
+    n.hidden = !(nErr + nWarn); n.textContent = nErr || nWarn; n.className = `count ${nErr ? 'err' : 'warn'}`;
+    n.title = `${nErr} error(s), ${nWarn} warning(s) in the last hour`;
     const v = s.version;
+    $('#hVersion').textContent = v ? (v.app ? `v${v.app}` : v.hash) : '';
+    $('#dataDir').textContent = s.data_dir ? `Data folder (prices, logins, requests): ${s.data_dir}` : '';
     $('#facts').innerHTML = [
       ['Version', v ? `${v.app ? `v${esc(v.app)}` : esc(v.hash)} <span class="small muted">· ${when(v.date)}</span>` : 'Unknown', v ? `${v.app ? `Build ${esc(v.hash)} · ` : ''}${esc(v.subject)}` : ''],
       ['Restarts', s.restarts, s.last_exit ? `Last stop ${when(s.last_exit.at)} (${esc(s.last_exit.signal || 'code ' + s.last_exit.code)})` : 'None since Rentals Control started'],
       ['Problems in the last hour', `${s.log_counts.error} error${s.log_counts.error === 1 ? '' : 's'}`, `${s.log_counts.warn} warning${s.log_counts.warn === 1 ? '' : 's'}`],
       ['Rentals Control running for', ago(s.control_started), `Process ${s.pid || '—'}`],
-      ['Data folder (prices, logins, requests)', `<span style="font-size:.9rem;word-break:break-all">${esc(s.data_dir)}</span>`, s.data_info ? `Prices last saved: ${s.data_info.saved ? when(s.data_info.saved) : 'never (starting prices)'}` : ''],
+      ['Prices last saved', s.data_info ? (s.data_info.saved ? when(s.data_info.saved) : 'Never') : '—', s.data_info && !s.data_info.saved ? 'Still the starting prices' : 'From the staff side'],
     ].map(([k, b, n]) => `<div><span class="small muted">${k}</span><b>${b}</b><span class="small muted">${n}</span></div>`).join('');
     online(s);
     $('#files').innerHTML = s.log_files.length ? `Log files are in ${esc(s.logs_dir)} (kept 14 days): ${s.log_files.map((f) => esc(f.day)).join(' · ')}` : '';
@@ -147,16 +249,20 @@
       else if (s.online.ok === false) { cls = 'bad'; text = 'Not reachable from the internet'; note = `${s.public_url} didn't answer. Check that Cloudflare is connected (Shuttle Control shows it) and that the hostname points to localhost:{{SITE_PORT}}.`; }
       else { text = 'Checking the public address…'; note = s.public_url; }
     }
+    pill($('#pNet'), cls, cls === 'ok' ? 'Reachable online' : cls === 'bad' ? 'Not reachable online' : 'Internet: not checked');
     $('#cfBig').className = `big ${cls}`; $('#cfText').textContent = text; $('#cfNote').textContent = note;
   }
 
-  const act = (action, ask) => async () => {
+  const msgFor = (el) => { const v = el && el.closest('section.view'); return v ? v.querySelector('.msg') : $('#msg'); };
+  const act = (action, ask, done) => async (e) => {
     if (ask && !confirm(ask)) return;
-    $('#msg').textContent = '';
-    try { await post(action); setTimeout(status, 400); } catch (e) { $('#msg').textContent = `⚠️ ${e.message}`; }
+    const m = msgFor(e && e.currentTarget); m.textContent = '';
+    try { await post(action); if (done) m.textContent = done; setTimeout(status, 400); } catch (err) { m.textContent = `⚠️ ${err.message}`; }
   };
   $('#bStart').onclick = act('start');
   $('#bRestart').onclick = act('restart');
+  $('#pStart').onclick = act('start', null, 'Starting…');
+  $('#pRestart').onclick = act('restart', null, 'Restarting…');
   $('#bStop').onclick = act('stop', 'Stop the rental website? Visitors and staff can\'t use it until you press Start.');
   $('#bQuit').onclick = act('quit', 'Turn everything off? The website and this window stop. To run it again, start start-rentals.bat.');
   document.querySelectorAll('[data-open]').forEach((b) => { b.onclick = act(b.dataset.open); });
