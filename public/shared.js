@@ -37,6 +37,8 @@
       directPhone: "", roadsidePhone: "(800) 599-6766",
       // Link to the rental software's form, so customers can fill in their details ahead of time.
       startUrl: "https://hyperdrivepro.com/smartlink/qr/1afe185c69aa21952fc6ab10", startLabel: "Start your rental",
+      // Shown in the estimator with links to other rental companies. Blank turns price matching off.
+      priceMatchNote: "Found a lower price at another rental company? Send it to us and we'll match it.",
       // Shuttle ride to come pick up the rental.
       shuttleUrl: "https://corwinshuttleservice.com/request", shuttleMiles: 15,
       // Taxes and fees, worked out like page 1 of the rental agreement.
@@ -323,13 +325,21 @@
     if (terms.length) { L.push("", "GOOD TO KNOW BEFORE YOU RENT"); terms.forEach(t => L.push("  - " + t)); }
     if (st.terms) L.push("", st.terms);
     if (st.startUrl) L.push("", "READY TO RENT?", `  ${st.startLabel || "Start your rental"} ahead of time, so pick-up is quick:`, `  ${st.startUrl}`);
+    if (st.priceMatchNote) L.push("", "PRICE MATCH", `  ${st.priceMatchNote}`);
     if (st.shuttleUrl && st.shuttleOn !== false) L.push("", `NEED A RIDE TO PICK UP YOUR RENTAL?`, `  Request a free shuttle ride${Number(st.shuttleMiles) ? ` (within ${Number(st.shuttleMiles)} miles)` : ""}:`, `  ${st.shuttleUrl}`);
     const contact = [st.contact, st.businessName, st.phone && `Main: ${st.phone}`, st.directPhone && `Direct: ${st.directPhone}`, st.address].filter(Boolean);
     if (contact.length) L.push("", ...contact);
     return L.join("\n");
   }
 
-  const api = { round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  // Other rental companies customers can compare with (price match).
+  const RIVALS = [
+    { name: "Enterprise", url: "https://www.enterprise.com" }, { name: "Hertz", url: "https://www.hertz.com" },
+    { name: "Budget", url: "https://www.budget.com" }, { name: "Avis", url: "https://www.avis.com" },
+    { name: "National", url: "https://www.nationalcar.com" },
+  ];
+
+  const api = { RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

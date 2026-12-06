@@ -90,7 +90,7 @@
   <!-- Requests -->
   <section data-panel="requests" class="panel" hidden>
     <h2>Quote requests</h2>
-    <p class="intro">Requests visitors sent from the website. Totals are worked out with the prices at the time they sent it.</p>
+    <p class="intro">Requests visitors sent from the website. Totals are worked out with the prices at the time they sent it. <b>Ready to rent</b> means they want to go ahead; <b>Price match</b> shows the lower price they found, with their screenshot as proof.</p>
     <div class="actions" style="margin-bottom:12px">
       <label class="check" style="margin:0"><input type="checkbox" id="show-done"> Show finished requests</label>
       <button class="btn small" id="reload-req" type="button">Refresh</button>
@@ -196,10 +196,11 @@
         <div class="field"><label for="b-phone">Phone</label><input id="b-phone" data-s="phone" maxlength="40"></div>
         <div class="field"><label for="b-directPhone">Direct line <span class="hint">(optional)</span></label><input id="b-directPhone" data-s="directPhone" maxlength="40"></div>
         <div class="field"><label for="b-roadsidePhone">24-hour roadside assistance</label><input id="b-roadsidePhone" data-s="roadsidePhone" maxlength="40"></div>
-        <div class="field"><label for="b-startUrl">"Start your rental" link <span class="hint">(your rental software's form; blank hides the button)</span></label><input id="b-startUrl" data-s="startUrl" type="url" maxlength="500" placeholder="https://"></div>
+        <div class="field"><label for="b-startUrl">"Start your rental" link <span class="hint">(your rental software's form; leave blank and the button opens our "I'm ready to rent" form instead)</span></label><input id="b-startUrl" data-s="startUrl" type="url" maxlength="500" placeholder="https://"></div>
         <div class="field"><label for="b-shuttleUrl">Shuttle ride link <span class="hint">(blank hides it)</span></label><input id="b-shuttleUrl" data-s="shuttleUrl" type="url" maxlength="500" placeholder="https://"></div>
         <div class="field"><label for="b-shuttleMiles">Shuttle distance limit (miles)</label><input id="b-shuttleMiles" data-s="shuttleMiles" type="number" min="0" step="1"></div>
         <div class="field"><label for="b-startLabel">Button wording</label><input id="b-startLabel" data-s="startLabel" maxlength="40" placeholder="Start your rental"></div>
+        <div class="field"><label for="b-priceMatchNote">Price match message <span class="hint">(shown in the estimator with links to Enterprise, Hertz, Budget, Avis and National; blank turns price matching off)</span></label><textarea id="b-priceMatchNote" data-s="priceMatchNote" rows="2" maxlength="300"></textarea></div>
         <div class="field"><label for="b-email">Email</label><input id="b-email" data-s="email" type="email" maxlength="120"></div>
         <div class="field"><label for="b-address">Address</label><textarea id="b-address" data-s="address" rows="2" maxlength="300"></textarea></div>
         <div class="field"><label for="b-hours">Hours <span class="hint">(one line each, or split with |)</span></label><textarea id="b-hours" data-s="hours" rows="3" maxlength="400"></textarea></div>

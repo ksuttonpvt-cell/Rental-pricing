@@ -198,10 +198,19 @@
     }));
 
     $("terms").textContent = st.terms || "";
-    if (/^https:\/\//.test(st.startUrl || "")) {
-      for (const id of ["start-link", "top-start"]) { $(id).href = st.startUrl; $(id).textContent = st.startLabel || "Start your rental"; $(id).hidden = false; }
+    // "Start your rental": the rental software's own form when there is a link,
+    // otherwise our request form set to "I'm ready to rent".
+    const ownStart = !/^https:\/\//.test(st.startUrl || "");
+    if (!ownStart || st.requestsOn !== false) {
+      for (const id of ["start-link", "top-start"]) {
+        const a = $(id); a.textContent = st.startLabel || "Start your rental"; a.hidden = false;
+        if (ownStart) { a.href = "#req-form"; a.removeAttribute("target"); a.onclick = e => { e.preventDefault(); goReady(); }; }
+        else a.href = st.startUrl;
+      }
+      if (ownStart) $("start-box").querySelector("p").textContent = "Tell us you're ready and we'll reach out to confirm and get your paperwork started, so pick-up is quick.";
       $("start-box").hidden = false;
     }
+    setupPriceMatch(st);
     if (st.shuttleOn !== false && /^https:\/\//.test(st.shuttleUrl || "")) {
       const miles = Number(st.shuttleMiles);
       $("shuttle-note").textContent = `Our free shuttle can bring you to pick it up${miles ? ` if you're within ${miles} miles` : ""}.`;
@@ -241,6 +250,10 @@
     if (!$("qq-end").value) $("qq-end").value = R.isoDate(new Date(start.getTime() + 3 * day));
     $("qq-start").min = R.isoDate(new Date(start.getTime() - day));
     if (/^https:\/\//.test(st.startUrl || "")) { $("qq-start-link").href = st.startUrl; $("qq-start-link").textContent = st.startLabel || "Start your rental"; $("qq-start-link").hidden = false; }
+    else if (st.requestsOn !== false) {
+      const a = $("qq-start-link"); a.href = "#req-form"; a.removeAttribute("target"); a.textContent = st.startLabel || "Start your rental"; a.hidden = false;
+      a.onclick = e => { e.preventDefault(); builder.quoteDates(sel.value, $("qq-start").value, $("qq-end").value); goReady(); };
+    }
     const update = () => {
       const f = R.findItem(view, sel.value); if (!f) return;
       const a = $("qq-start").value, b = $("qq-end").value;
@@ -259,6 +272,59 @@
     update();
   }
 
+  const smooth = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  // Request form: "Just a quote" or "I'm ready to rent".
+  function setKind() {
+    const ready = $("r-ready").checked;
+    $("r-title").textContent = ready ? "Ready to rent" : "Request this quote";
+    $("r-intro").textContent = ready ? "Send us your details and we'll reach out to confirm and get your paperwork started." : "Send us these options and we'll get back to you to confirm.";
+    $("r-send").textContent = ready ? "Send: I'm ready to rent" : "Send request";
+  }
+  document.querySelectorAll('input[name="r-kind"]').forEach(r => r.addEventListener("change", setKind));
+  function goReady() {
+    $("r-ready").checked = true; setKind();
+    $("req-form").scrollIntoView({ behavior: smooth(), block: "start" });
+    setTimeout(() => $("r-name").focus({ preventScroll: true }), 400);
+  }
+
+  /* Price match: links to other companies, and the "I found a lower price" fields. */
+  function setupPriceMatch(st) {
+    const on = !!st.priceMatchNote;
+    $("pm-box").hidden = !on;
+    $("pm-fields").hidden = !on || st.requestsOn === false;
+    if (!on) return;
+    $("pm-note").textContent = st.priceMatchNote;
+    $("pm-rivals").innerHTML = R.RIVALS.map(r => `<a href="${R.esc(r.url)}" target="_blank" rel="noopener">${R.esc(r.name)}</a>`).join(" · ");
+    $("pm-open").hidden = st.requestsOn === false;
+    $("pm-company").innerHTML = `<option value="">Pick one…</option>` + R.RIVALS.map(r => `<option>${R.esc(r.name)}</option>`).join("") + `<option value="other">Another company</option>`;
+  }
+  $("pm-company").addEventListener("change", () => { $("pm-other-wrap").hidden = $("pm-company").value !== "other"; });
+  $("pm-open").addEventListener("click", () => {
+    $("pm-fields").open = true;
+    $("pm-fields").scrollIntoView({ behavior: smooth(), block: "center" });
+    setTimeout(() => $("pm-company").focus({ preventScroll: true }), 400);
+  });
+  // Shrinks a photo or screenshot so it uploads fast (and drops hidden photo details like location).
+  async function proofImage(file) {
+    let bmp;
+    try { bmp = await createImageBitmap(file); } catch { throw new Error("proof_bad"); }
+    const k = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.85);
+  }
+  async function readMatch() {
+    if ($("pm-fields").hidden || !$("pm-fields").open) return null;
+    const pick = $("pm-company").value, total = Number($("pm-total").value);
+    const company = pick === "other" ? $("pm-other").value.trim() : pick;
+    const file = $("pm-proof").files[0], url = $("pm-url").value.trim();
+    if (!pick && !total && !file && !url) return null; // opened but left empty
+    if (!company) throw Object.assign(new Error("Pick the company that gave you the lower price."), { el: pick === "other" ? "pm-other" : "pm-company" });
+    if (!(total > 0)) throw Object.assign(new Error("Enter their total price, with taxes and fees."), { el: "pm-total" });
+    if (url && !/^https?:\/\//.test(url)) throw Object.assign(new Error("The link should start with https://"), { el: "pm-url" });
+    return { company, total, url, proof: file ? await proofImage(file) : "" };
+  }
+
   $("req-form").addEventListener("submit", async e => {
     e.preventDefault();
     const out = $("r-msg-out");
@@ -267,22 +333,35 @@
     if (!phone && !email) { out.className = "note-err"; out.textContent = "Please enter a phone number or email so we can reach you."; $("r-phone").focus(); return; }
     const rows = builder.rows();
     if (!rows.length) { out.className = "note-err"; out.textContent = "Pick at least one vehicle first."; return; }
+    let match = null;
+    try { match = await readMatch(); } catch (err) {
+      out.className = "note-err";
+      out.textContent = err.message === "proof_bad" ? "We couldn't read that picture. Try a screenshot (PNG or JPG)." : err.message;
+      if (err.el) $(err.el).focus();
+      return;
+    }
     $("r-send").disabled = true; out.className = ""; out.textContent = "Sending…";
     try {
       const res = await fetch("/api/requests", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name, phone, email, message: $("r-msg").value.trim(), company: $("r-company").value,
+          ready: $("r-ready").checked, ...(match ? { match } : {}),
           source: slug || "", combined: rows.length > 1 && $("q-combined").checked,
           options: rows.map(r => ({ itemId: r.item.id, model: r.model, mode: r.mode, days: r.days, start: r.start, end: r.end }))
         })
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "failed");
-      out.className = "note-ok"; out.textContent = "Request sent. We'll be in touch soon.";
-      $("req-form").reset();
+      out.className = "note-ok";
+      out.textContent = $("r-ready").checked ? "Got it, you're ready to rent. We'll reach out soon to confirm." : "Request sent. We'll be in touch soon.";
+      if (match) out.textContent += " We'll check the lower price and confirm the match with you.";
+      $("req-form").reset(); $("pm-fields").open = false; $("pm-other-wrap").hidden = true; setKind();
     } catch (err) {
       out.className = "note-err";
-      out.textContent = err.message === "rate_limited" ? "Too many requests. Please call us instead." : "Couldn't send. Please try again or call us.";
+      out.textContent = err.message === "rate_limited" ? "Too many requests. Please call us instead."
+        : err.message === "proof_too_big" ? "That screenshot is too large. Try a smaller one, or send the link instead."
+        : err.message === "proof_bad" ? "We couldn't read that picture. Try a screenshot (PNG or JPG)."
+        : "Couldn't send. Please try again or call us.";
     } finally { $("r-send").disabled = false; }
   });
 

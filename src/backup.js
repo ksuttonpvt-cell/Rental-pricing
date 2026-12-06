@@ -24,8 +24,10 @@ function createBackups({ dataDir, log = console.log }) {
       const src = path.join(dataDir, f);
       if (fs.existsSync(src)) { fs.copyFileSync(src, path.join(dest, f)); n++; }
     }
-    const logos = path.join(dataDir, "logos");
-    if (fs.existsSync(logos)) fs.cpSync(logos, path.join(dest, "logos"), { recursive: true });
+    for (const sub of ["logos", "proofs"]) {
+      const from = path.join(dataDir, sub);
+      if (fs.existsSync(from)) fs.cpSync(from, path.join(dest, sub), { recursive: true });
+    }
     log(`Backup made (${kind}): ${name}, ${n} file${n === 1 ? "" : "s"}.`);
     return name;
   }
@@ -73,8 +75,10 @@ function createBackups({ dataDir, log = console.log }) {
       fs.writeFileSync(tmp, JSON.stringify(value, null, 2));
       fs.renameSync(tmp, dest);
     }
-    const logos = path.join(dir, name, "logos");
-    if (fs.existsSync(logos)) fs.cpSync(logos, path.join(dataDir, "logos"), { recursive: true });
+    for (const sub of ["logos", "proofs"]) {
+      const from = path.join(dir, name, sub);
+      if (fs.existsSync(from)) fs.cpSync(from, path.join(dataDir, sub), { recursive: true });
+    }
     log(`Backup restored: ${name}`, "warn");
     return incoming;
   }

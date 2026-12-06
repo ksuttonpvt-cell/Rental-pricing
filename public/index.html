@@ -81,6 +81,12 @@
           <p>Fill in your details ahead of time, so pick-up is quick.</p>
           <a class="btn primary" id="start-link" target="_blank" rel="noopener">Start your rental</a>
         </div>
+        <div class="pm-box" id="pm-box" hidden>
+          <h3>We price match</h3>
+          <p id="pm-note"></p>
+          <p class="pm-links">Compare: <span id="pm-rivals"></span></p>
+          <button class="btn small" type="button" id="pm-open">I found a lower price</button>
+        </div>
         <div class="shuttle-box" id="shuttle-box" hidden>
           <div>
             <h3>Need a ride to pick up your rental?</h3>
@@ -89,8 +95,23 @@
           <a class="btn" id="shuttle-link" target="_blank" rel="noopener">Request a free shuttle</a>
         </div>
         <form id="req-form" class="panel" style="margin:0;padding:18px" novalidate>
-          <h3 style="font-size:20px;margin-bottom:4px">Request this quote</h3>
-          <p class="muted" style="margin:0 0 12px;font-size:14px">Send us these options and we'll get back to you to confirm.</p>
+          <h3 style="font-size:20px;margin-bottom:4px" id="r-title">Request this quote</h3>
+          <p class="muted" style="margin:0 0 12px;font-size:14px" id="r-intro">Send us these options and we'll get back to you to confirm.</p>
+          <div class="kind" role="radiogroup" aria-label="What would you like?">
+            <label><input type="radio" name="r-kind" value="quote" checked> Just a quote</label>
+            <label><input type="radio" name="r-kind" value="ready" id="r-ready"> I'm ready to rent</label>
+          </div>
+          <details class="pm-fields" id="pm-fields" hidden>
+            <summary>I found a lower price <span class="hint">(price match)</span></summary>
+            <div class="two">
+              <div class="field"><label for="pm-company">Company</label><select id="pm-company"></select></div>
+              <div class="field"><label for="pm-total">Their total, with taxes &amp; fees</label><input id="pm-total" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></div>
+            </div>
+            <div class="field" id="pm-other-wrap" hidden><label for="pm-other">Which company?</label><input id="pm-other" maxlength="60"></div>
+            <div class="field"><label for="pm-url">Link to their quote <span class="hint">(optional)</span></label><input id="pm-url" type="url" maxlength="500" placeholder="https://"></div>
+            <div class="field"><label for="pm-proof">Screenshot of their price <span class="hint">(optional, helps us match it fast)</span></label><input id="pm-proof" type="file" accept="image/*"></div>
+            <p class="muted" style="font-size:13px;margin:0">Same kind of vehicle and dates, please. We'll check it and confirm the matched price with you.</p>
+          </details>
           <div class="field"><label for="r-name">Your name</label><input id="r-name" name="name" required maxlength="80" autocomplete="name"></div>
           <div class="two" style="margin-bottom:14px">
             <div class="field"><label for="r-phone">Phone</label><input id="r-phone" name="phone" type="tel" maxlength="40" autocomplete="tel"></div>

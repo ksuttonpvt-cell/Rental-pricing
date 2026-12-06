@@ -490,3 +490,26 @@ body.staff .login { margin-top: 12vh; }
   body.staff .app-main { padding-block: 16px 24px; }
 }
 @media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
+
+/* Price match box and request-form choices */
+.pm-box { border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 14px 18px; display: grid; gap: 6px; justify-items: start; }
+.pm-box h3 { font-size: 18px; margin: 0; }
+.pm-box p { margin: 0; font-size: 14px; color: var(--muted); }
+.pm-box .pm-links a { font-weight: 600; }
+.kind { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.kind label { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; font-weight: 600; font-size: 14px; min-height: 40px; }
+.kind label:has(input:checked) { border-color: var(--deal); background: var(--deal-soft); }
+.kind input { width: auto; min-height: 0; height: auto; padding: 0; margin: 0; border: 0; box-shadow: none; accent-color: var(--accent); flex: none; }
+.kind label { white-space: nowrap; }
+.pm-fields { border: 1px dashed var(--line); border-radius: 12px; padding: 10px 14px; margin: 0 0 14px; }
+.pm-fields[open] { border-style: solid; }
+.pm-fields summary { cursor: pointer; font-weight: 600; min-height: 28px; }
+.pm-fields .two { margin-top: 10px; }
+/* Staff: ready-to-rent and price-match tags on requests */
+.rtag { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 10px; margin-left: 6px; vertical-align: middle; }
+.rtag.ready { background: #e3f5ea; color: #0f6b30; }
+.rtag.match { background: #fff1e0; color: #8a5200; }
+.pm-staff { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 8px 0; display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: start; }
+.pm-staff p { margin: 2px 0; }
+.pm-staff img { width: 120px; max-height: 120px; object-fit: cover; object-position: top; border-radius: 8px; border: 1px solid var(--line); display: block; }
+@media (max-width: 560px) { .pm-staff { grid-template-columns: 1fr; } .pm-staff img { width: 100%; max-height: 220px; } }

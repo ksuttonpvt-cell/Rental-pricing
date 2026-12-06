@@ -128,6 +128,19 @@
     $("req-badge").hidden = !n; $("req-badge").textContent = n;
     renderRequests();
   }
+  // What the customer found elsewhere, against our price for the same request.
+  function matchHtml(r) {
+    const m = r.match, totals = (r.options || []).map(o => o.total);
+    const ours = r.combined ? totals.reduce((a, b) => a + b, 0) : Math.min(...totals);
+    const diff = R.round2(ours - m.total);
+    const label = r.combined ? "our combined total" : totals.length > 1 ? "our lowest option" : "our price";
+    return `<div class="pm-staff"><div>
+      <p><b>${R.esc(m.company)}: ${R.fmt(m.total)}</b> · ${label}: ${R.fmt(ours)}</p>
+      <p>${diff > 0 ? `To match, take <b>${R.fmt(diff)}</b> off.` : "Our price is already the same or lower."}</p>
+      ${m.url ? `<p><a href="${R.esc(m.url)}" target="_blank" rel="noopener noreferrer">Their quote link</a></p>` : ""}
+      ${m.proof ? `<p class="muted" style="font-size:13px">Screenshot saved as proof. Click it to open full size.</p>` : `<p class="muted" style="font-size:13px">No screenshot sent. Ask for one or check the link.</p>`}
+    </div>${m.proof ? `<a href="/api/proofs/${R.esc(m.proof)}" target="_blank" rel="noopener"><img src="/api/proofs/${R.esc(m.proof)}" alt="Screenshot of ${R.esc(m.company)} price" loading="lazy"></a>` : ""}</div>`;
+  }
   function renderRequests() {
     const showDone = $("show-done").checked;
     const list = requests.filter(r => showDone || r.status !== "done");
@@ -135,10 +148,11 @@
     $("req-list").innerHTML = list.length ? list.map(r => {
       const src = r.source ? R.sourceLabel(site, r.source) : "Main visitor link";
       return `<article class="req ${r.status !== "done" ? "new" : ""}" data-id="${R.esc(r.id)}">
-        <div class="req-head"><h3>${R.esc(r.name)}</h3><span class="muted">${new Date(r.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} · ${R.esc(src)}</span></div>
+        <div class="req-head"><h3>${R.esc(r.name)}${r.ready ? `<span class="rtag ready">Ready to rent</span>` : ""}${r.match ? `<span class="rtag match">Price match</span>` : ""}</h3><span class="muted">${new Date(r.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} · ${R.esc(src)}</span></div>
         <p>${[r.phone, r.email].filter(Boolean).map(R.esc).join(" · ")}</p>
         <ul class="money">${(r.options || []).map((o, i) => `<li>Option ${i + 1}: ${R.esc(o.model ? o.model + " · " : "")}${R.esc(o.itemName)}, ${R.esc(R.lenName(o.days))}${o.mode === "dates" && o.start ? ` (${R.esc(R.niceDate(o.start))} to ${R.esc(R.niceDate(o.end))})` : ""}: <b>${R.fmt(o.total)}</b></li>`).join("")}
           ${r.combined ? `<li>Renting all together: <b>${R.fmt((r.options || []).reduce((s, o) => s + o.total, 0))}</b></li>` : ""}</ul>
+        ${r.match ? matchHtml(r) : ""}
         ${r.message ? `<p class="muted">“${R.esc(r.message)}”</p>` : ""}
         <div class="actions">
           <button class="btn small" data-act="quote">Open in quote builder</button>

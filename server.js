@@ -339,6 +339,7 @@ function cleanSite(input, version) {
     terms: str(s.terms, 600), contact: str(s.contact, 300),
     directPhone: str(s.directPhone, 40), roadsidePhone: str(s.roadsidePhone, 40),
     startUrl: /^https:\/\//.test(str(s.startUrl, 500)) ? str(s.startUrl, 500) : "", startLabel: str(s.startLabel, 40),
+    priceMatchNote: str(s.priceMatchNote, 300),
     shuttleUrl: /^https:\/\//.test(str(s.shuttleUrl, 500)) ? str(s.shuttleUrl, 500) : "", shuttleMiles: num(s.shuttleMiles, 0, 500),
     dailyRentalFee: num(s.dailyRentalFee, 0, 1000), taxRate: rate(s.taxRate), servicesFeeRate: rate(s.servicesFeeRate),
     rentalTerms: str(s.rentalTerms, 3000), needs: str(s.needs, 1500), heroPhoto: photoOf(s.heroPhoto),
@@ -386,6 +387,21 @@ function cleanSite(input, version) {
 /* ---------- static files ---------- */
 const LOGO_NAME = /^[a-f0-9]{16}\.(png|jpg|webp)$/;
 const LOGO_DIR = path.join(DATA_DIR, "logos");
+// Screenshots customers send with a price-match request. Staff-only; removed with the request.
+const PROOF_DIR = path.join(DATA_DIR, "proofs");
+const PROOF_NAME = /^[a-f0-9]{16}\.(png|jpg|webp)$/;
+function imageFromDataUrl(dataUrl, maxBytes) {
+  const mt = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ""));
+  if (!mt) return { error: "bad_image" };
+  const buf = Buffer.from(mt[2], "base64");
+  if (buf.length > maxBytes) return { error: "too_big" };
+  const ok = mt[1] === "png" ? buf.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+    : mt[1] === "jpeg" ? buf.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))
+    : buf.subarray(0, 4).toString("latin1") === "RIFF" && buf.subarray(8, 12).toString("latin1") === "WEBP";
+  if (!ok) return { error: "bad_image" };
+  return { buf, ext: mt[1] === "jpeg" ? "jpg" : mt[1] };
+}
+const removeProof = file => { if (PROOF_NAME.test(String(file || ""))) fs.rm(path.join(PROOF_DIR, file), { force: true }, () => {}); };
 const TYPES = { ".jpg": "image/jpeg", ".webp": "image/webp", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8" };
 // Cloudflare keeps scripts and styles for hours. Each version of the site links them as
 // /file.js?v=<fingerprint of all of them>, so an update always loads the new files.
@@ -457,7 +473,7 @@ async function handle(req, res) {
     if (p === "/api/requests" && m === "POST") {
       if (site.settings.visitorSiteOn === false || site.settings.requestsOn === false) return json(res, 403, { error: "requests_off" });
       if (limited("req:" + clientIp(req), 8, 3600e3)) return json(res, 429, { error: "rate_limited" });
-      const b = await readBody(req, 20_000);
+      const b = await readBody(req, 2_600_000);
       if (b.company) return json(res, 200, { ok: true }); // spam trap field
       const name = str(b.name, 80), phone = str(b.phone, 40), email = str(b.email, 120);
       if (!name || (!phone && !email)) return json(res, 400, { error: "missing_contact" });
@@ -475,11 +491,28 @@ async function handle(req, res) {
         };
       }).filter(Boolean);
       if (!options.length) return json(res, 400, { error: "no_options" });
+      // Price match: the other company's total, where they saw it, and an optional screenshot.
+      let match = null;
+      if (b.match && typeof b.match === "object" && Rates.settingsOf(site).priceMatchNote) {
+        const total = num(b.match.total, 0, 100000);
+        const company = str(b.match.company, 60);
+        if (!company || !total) return json(res, 400, { error: "match_incomplete" });
+        match = { company, total, url: /^https?:\/\//.test(str(b.match.url, 500)) ? str(b.match.url, 500) : "" };
+        if (b.match.proof) {
+          const img = imageFromDataUrl(b.match.proof, 2_000_000);
+          if (img.error) return json(res, 400, { error: img.error === "too_big" ? "proof_too_big" : "proof_bad" });
+          fs.mkdirSync(PROOF_DIR, { recursive: true });
+          match.proof = `${crypto.randomBytes(8).toString("hex")}.${img.ext}`;
+          await fsp.writeFile(path.join(PROOF_DIR, match.proof), img.buf);
+        }
+      }
       requests.unshift({
         id: crypto.randomBytes(6).toString("hex"), createdAt: new Date().toISOString(), status: "new",
         name, phone, email, message: str(b.message, 1000), source: Rates.partnerOf(site, source) ? source : "",
+        ready: b.ready === true, ...(match ? { match } : {}),
         combined: !!b.combined && options.length > 1, options,
       });
+      for (const old of requests.slice(2000)) removeProof(old.match && old.match.proof);
       requests = requests.slice(0, 2000);
       await writeJson(FILES.requests, requests);
       return json(res, 200, { ok: true });
@@ -493,7 +526,7 @@ async function handle(req, res) {
       if (needUser()) return;
       const r = requests.find(x => x.id === rm[1]);
       if (!r) return json(res, 404, { error: "not_found" });
-      if (m === "DELETE") requests = requests.filter(x => x !== r);
+      if (m === "DELETE") { requests = requests.filter(x => x !== r); removeProof(r.match && r.match.proof); }
       else { const b = await readBody(req, 1000); r.status = b.status === "done" ? "done" : "new"; }
       await writeJson(FILES.requests, requests);
       return json(res, 200, { ok: true });
@@ -586,6 +619,13 @@ async function handle(req, res) {
       return json(res, 200, { ok: true });
     }
 
+    const pm = p.match(/^\/api\/proofs\/([a-f0-9]{16}\.(?:png|jpg|webp))$/);
+    if (pm && m === "GET") {
+      if (needUser()) return;
+      let buf; try { buf = await fsp.readFile(path.join(PROOF_DIR, pm[1])); } catch { return json(res, 404, { error: "not_found" }); }
+      res.writeHead(200, { "Content-Type": TYPES[path.extname(pm[1])], "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
+      return res.end(buf);
+    }
     if (p === "/api/logos" && m === "GET") {
       if (needUser()) return;
       let files = [];
@@ -595,17 +635,12 @@ async function handle(req, res) {
     if (p === "/api/logos" && m === "POST") {
       if (needUser()) return;
       const b = await readBody(req, 2_200_000);
-      const mt = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.dataUrl || ""));
-      if (!mt) return json(res, 400, { error: "bad_image", message: "Pick a PNG, JPG or WebP image." });
-      const buf = Buffer.from(mt[2], "base64");
-      if (buf.length > 1_500_000) return json(res, 400, { error: "too_big", message: "That image is over 1.5 MB. Use a smaller one." });
-      const ok = mt[1] === "png" ? buf.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))
-        : mt[1] === "jpeg" ? buf.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))
-        : buf.subarray(0, 4).toString("latin1") === "RIFF" && buf.subarray(8, 12).toString("latin1") === "WEBP";
-      if (!ok) return json(res, 400, { error: "bad_image", message: "That file isn't a real PNG, JPG or WebP image." });
+      const img = imageFromDataUrl(b.dataUrl, 1_500_000);
+      if (img.error === "too_big") return json(res, 400, { error: "too_big", message: "That image is over 1.5 MB. Use a smaller one." });
+      if (img.error) return json(res, 400, { error: "bad_image", message: "That isn't a real PNG, JPG or WebP image." });
       fs.mkdirSync(LOGO_DIR, { recursive: true });
-      const file = `${crypto.randomBytes(8).toString("hex")}.${mt[1] === "jpeg" ? "jpg" : mt[1]}`;
-      await fsp.writeFile(path.join(LOGO_DIR, file), buf);
+      const file = `${crypto.randomBytes(8).toString("hex")}.${img.ext}`;
+      await fsp.writeFile(path.join(LOGO_DIR, file), img.buf);
       console.log(`${user} uploaded a logo (${file}).`);
       return json(res, 200, { file });
     }
