@@ -189,6 +189,110 @@
   /* How a page looks. The main page keeps it in settings.design, a category in category.design;
      locations use their category's. The top photo is settings.heroPhoto / category.content.photo. */
   const DEFAULT_DESIGN = { photoSide: "right", bg: "", bgFade: 86, accent: "", rowPhotos: false, badge: "", headline: "", sub: "" };
+
+  /* Kiosk (desk view) wording and settings. Staff can change any line in English and Spanish
+     (Website → Kiosk); a blank line uses the wording below. */
+  const DESK_WORDS = {
+    en: {
+      welcomeTitle: "Rent a Toyota", welcomeSub: "See your price in a few taps, then we'll call you to confirm.",
+      getPrice: "Get a price", askQuestion: "Ask a question", call: "Call us: {phone}",
+      perkMiles: "No mileage fee", perkShuttle: "Free shuttle within {miles} miles (we call to arrange it)", perkTaxes: "Prices include taxes and fees",
+      reasonTitle: "What brings you in today?", leisure: "Leisure", leisureSub: "A trip, a visit, or just need a car",
+      service: "Service rental", serviceSub: "My vehicle is being serviced or repaired",
+      advisorLabel: "Your service advisor's name", next: "Next", back: "← Back",
+      carTitle: "What would you like to drive?", perDay: "/day", special: "Special",
+      datesTitle: "When do you need it?", pickUp: "Pick up", return: "Return",
+      totalNote: "Estimated total with taxes and fees", maxDays: "Rentals are under {max} days, so this is for {max} days.",
+      rideTitle: "How are you getting to us?", rideShuttle: "I need a ride", rideOwn: "I have a ride",
+      rideOwnSub: "I'll drive, or someone is bringing me", rideHere: "I'm already here", rideHereSub: "I'm at the dealership now",
+      rideShuttleSub: "Free shuttle within {miles} miles. We'll call you to set it up.",
+      pickupLabel: "Where should we pick you up? (hotel or address)",
+      shuttleWarn: "We'll call you to arrange the ride. When we're busy it can take a little longer, so plan a little extra time.",
+      matchTitle: "Found a lower price somewhere else?", matchNo: "No", matchYes: "Yes, I have a lower price",
+      matchCompany: "Which company?", other: "Other", otherPh: "Company name",
+      matchTotal: "Their total, with taxes and fees", matchProof: "Photo or screenshot of their price (optional)",
+      matchProofBtn: "📷 Take or choose a photo", matchProofDone: "✓ Photo added. Tap to change it.",
+      matchFine: "Same kind of vehicle and dates, please. We'll check it and confirm the matched price with you.",
+      errCompany: "Pick the company.", errTotal: "Enter their total price.", errPhoto: "We couldn't read that photo. Try another one.",
+      contactTitle: "How can we reach you?", wantRent: "I'm ready to rent", wantRentSub: "Please reserve it and call me",
+      wantInfo: "Just want more info", wantInfoSub: "Call me with answers first",
+      yourName: "Your name", yourPhone: "Mobile phone", yourEmail: "Email", optional: "(optional)",
+      questionLabel: "Questions or notes", questionLabelInfo: "What would you like to know?",
+      helperPartner: "Staff member helping you", helperDealer: "Corwin team member helping you",
+      send: "Send to Corwin Toyota", sending: "Sending…",
+      errName: "Please enter your name.", errPhone: "Please enter a phone number or email.", errQuestion: "Please type your question.",
+      errRate: "Too many requests from this device. Please call us.", errSend: "Couldn't send. Please try again or call us.",
+      doneRent: "Thanks, {name}! You're all set.", doneInfo: "Thanks, {name}! We got your question.",
+      doneTextRent: "We'll call you{phone} to confirm your {car} for {dates}.",
+      doneTextInfo: "We'll call you{phone} with answers soon.",
+      doneShuttle: " We'll set up your shuttle ride on that call. When we're busy it can take a little longer.",
+      doneMatch: " We'll check the lower price you found and confirm the match.",
+      startOver: "Start over", resetIn: "This screen clears itself in {s} seconds for the next guest.",
+    },
+    es: {
+      welcomeTitle: "Renta un Toyota", welcomeSub: "Vea su precio en unos toques y le llamamos para confirmar.",
+      getPrice: "Ver precio", askQuestion: "Hacer una pregunta", call: "Llámenos: {phone}",
+      perkMiles: "Sin cargo por millaje", perkShuttle: "Transporte gratis dentro de {miles} millas (lo coordinamos por teléfono)", perkTaxes: "Precios con impuestos y cargos incluidos",
+      reasonTitle: "¿Qué le trae hoy?", leisure: "Paseo o viaje", leisureSub: "Un viaje, una visita o solo necesita un auto",
+      service: "Renta por servicio", serviceSub: "Mi vehículo está en servicio o reparación",
+      advisorLabel: "Nombre de su asesor de servicio", next: "Siguiente", back: "← Atrás",
+      carTitle: "¿Qué le gustaría manejar?", perDay: "/día", special: "Especial",
+      datesTitle: "¿Cuándo lo necesita?", pickUp: "Recoger", return: "Devolver",
+      totalNote: "Total estimado con impuestos y cargos", maxDays: "Las rentas son de menos de {max} días, así que esto es por {max} días.",
+      rideTitle: "¿Cómo llegará con nosotros?", rideShuttle: "Necesito transporte", rideOwn: "Tengo cómo llegar",
+      rideOwnSub: "Voy manejando o alguien me lleva", rideHere: "Ya estoy aquí", rideHereSub: "Estoy en el concesionario",
+      rideShuttleSub: "Transporte gratis dentro de {miles} millas. Le llamamos para coordinarlo.",
+      pickupLabel: "¿Dónde lo recogemos? (hotel o dirección)",
+      shuttleWarn: "Le llamaremos para coordinar el transporte. Cuando estamos ocupados puede tardar un poco más, así que considere tiempo extra.",
+      matchTitle: "¿Encontró un precio más bajo en otro lugar?", matchNo: "No", matchYes: "Sí, tengo un precio más bajo",
+      matchCompany: "¿Qué compañía?", other: "Otra", otherPh: "Nombre de la compañía",
+      matchTotal: "Su total, con impuestos y cargos", matchProof: "Foto o captura de pantalla de su precio (opcional)",
+      matchProofBtn: "📷 Tomar o elegir una foto", matchProofDone: "✓ Foto agregada. Toque para cambiarla.",
+      matchFine: "Mismo tipo de vehículo y fechas, por favor. Lo revisamos y le confirmamos el precio igualado.",
+      errCompany: "Elija la compañía.", errTotal: "Escriba su precio total.", errPhoto: "No pudimos leer esa foto. Pruebe con otra.",
+      contactTitle: "¿Cómo lo contactamos?", wantRent: "Estoy listo para rentar", wantRentSub: "Resérvelo y llámeme",
+      wantInfo: "Solo quiero información", wantInfoSub: "Llámeme primero con respuestas",
+      yourName: "Su nombre", yourPhone: "Teléfono celular", yourEmail: "Correo electrónico", optional: "(opcional)",
+      questionLabel: "Preguntas o notas", questionLabelInfo: "¿Qué le gustaría saber?",
+      helperPartner: "Empleado que le ayuda", helperDealer: "Miembro del equipo Corwin que le ayuda",
+      send: "Enviar a Corwin Toyota", sending: "Enviando…",
+      errName: "Escriba su nombre.", errPhone: "Escriba un teléfono o correo.", errQuestion: "Escriba su pregunta.",
+      errRate: "Demasiadas solicitudes desde este equipo. Por favor llámenos.", errSend: "No se pudo enviar. Intente de nuevo o llámenos.",
+      doneRent: "¡Gracias, {name}! Todo listo.", doneInfo: "¡Gracias, {name}! Recibimos su pregunta.",
+      doneTextRent: "Le llamaremos{phone} para confirmar su {car} para {dates}.",
+      doneTextInfo: "Le llamaremos{phone} pronto con respuestas.",
+      doneShuttle: " Coordinaremos su transporte en esa llamada. Cuando estamos ocupados puede tardar un poco más.",
+      doneMatch: " Revisaremos el precio más bajo que encontró y le confirmaremos.",
+      startOver: "Empezar de nuevo", resetIn: "Esta pantalla se borra sola en {s} segundos para el siguiente cliente.",
+    },
+  };
+  // Which screen each line belongs to, for the staff editor.
+  const DESK_GROUPS = [
+    { id: "welcome", label: "Welcome screen", keys: ["welcomeTitle", "welcomeSub", "getPrice", "askQuestion", "call", "perkMiles", "perkShuttle", "perkTaxes"] },
+    { id: "reason", label: "Leisure or service (dealership)", keys: ["reasonTitle", "leisure", "leisureSub", "service", "serviceSub", "advisorLabel"] },
+    { id: "car", label: "Vehicle and dates", keys: ["carTitle", "perDay", "special", "datesTitle", "pickUp", "return", "totalNote", "maxDays"] },
+    { id: "ride", label: "Getting here (shuttle)", keys: ["rideTitle", "rideShuttle", "rideShuttleSub", "rideOwn", "rideOwnSub", "rideHere", "rideHereSub", "pickupLabel", "shuttleWarn"] },
+    { id: "match", label: "Lower price (price match)", keys: ["matchTitle", "matchNo", "matchYes", "matchCompany", "other", "otherPh", "matchTotal", "matchProof", "matchProofBtn", "matchProofDone", "matchFine", "errCompany", "errTotal", "errPhoto"] },
+    { id: "contact", label: "Contact details", keys: ["contactTitle", "wantRent", "wantRentSub", "wantInfo", "wantInfoSub", "yourName", "yourPhone", "yourEmail", "optional", "questionLabel", "questionLabelInfo", "helperPartner", "helperDealer", "send", "sending", "errName", "errPhone", "errQuestion", "errRate", "errSend"] },
+    { id: "done", label: "Thank-you screen", keys: ["doneRent", "doneInfo", "doneTextRent", "doneTextInfo", "doneShuttle", "doneMatch", "startOver", "resetIn"] },
+    { id: "buttons", label: "Shared buttons", keys: ["next", "back"] },
+  ];
+  const DEFAULT_KIOSK = {
+    layout: "top",        // top: photo above the buttons · side: photo beside them · none: no photo
+    photo: "",            // "" = the page's own photo
+    accent: "",           // "" = the page's design color
+    theme: "light",       // light or dark
+    size: "normal",       // normal or large text and buttons
+    showReason: true, showRide: true, showMatch: true, showQuestion: true, showCall: true,
+    showPerks: true, perkMiles: true, perkShuttle: true, perkTaxes: true, showHelper: true, showEmail: true,
+    resetDone: 30, resetIdle: 90,
+    words: { en: {}, es: {} },
+  };
+  function kioskOf(site) {
+    const k = Object.assign({}, DEFAULT_KIOSK, (site && site.settings && site.settings.kiosk) || {});
+    k.words = { en: Object.assign({}, k.words && k.words.en), es: Object.assign({}, k.words && k.words.es) };
+    return k;
+  }
   const ACCENTS = [
     { id: "", label: "Teal (standard)", color: "#0e6b74" },
     { id: "#c8102e", label: "Toyota red", color: "#c8102e" },
@@ -408,7 +512,7 @@
     { name: "National", url: "https://www.nationalcar.com" },
   ];
 
-  const api = { STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -372,6 +372,24 @@ function cleanContent(c) {
     whyTitle: str(c.whyTitle, 80), why: list(c.why), pricingTitle: str(c.pricingTitle, 80),
   };
 }
+// Kiosk (desk view) settings from Website → Kiosk (see DEFAULT_KIOSK in public/shared.js).
+function cleanKiosk(k) {
+  if (!k || typeof k !== "object") return undefined;
+  const D = Rates.DEFAULT_KIOSK, pick = (v, list) => list.includes(v) ? v : list[0];
+  const out = {
+    layout: pick(k.layout, ["top", "side", "none"]), photo: photoOf(k.photo),
+    accent: /^#[0-9a-f]{6}$/i.test(String(k.accent || "")) ? String(k.accent).toLowerCase() : "",
+    theme: pick(k.theme, ["light", "dark"]), size: pick(k.size, ["normal", "large"]),
+    resetDone: Math.round(num(k.resetDone, 10, 300)) || D.resetDone, resetIdle: Math.round(num(k.resetIdle, 30, 900)) || D.resetIdle,
+    words: { en: {}, es: {} },
+  };
+  for (const key of Object.keys(D)) if (typeof D[key] === "boolean") out[key] = k[key] !== false;
+  for (const l of ["en", "es"]) for (const key of Object.keys(Rates.DESK_WORDS.en)) {
+    const v = str(k.words && k.words[l] && k.words[l][key], 300);
+    if (v) out.words[l][key] = v;
+  }
+  return out;
+}
 function cleanSite(input, version) {
   // Start from the defaults, so a setting that isn't in the saved file yet (for example a link
   // added in an update) keeps its default instead of being saved blank.
@@ -389,6 +407,7 @@ function cleanSite(input, version) {
     dailyRentalFee: num(s.dailyRentalFee, 0, 1000), taxRate: rate(s.taxRate), servicesFeeRate: rate(s.servicesFeeRate),
     rentalTerms: str(s.rentalTerms, 3000), needs: str(s.needs, 1500), heroPhoto: photoOf(s.heroPhoto),
     ...(s.design ? { design: cleanDesign(s.design) } : {}),
+    ...(s.kiosk ? { kiosk: cleanKiosk(s.kiosk) } : {}),
     visitorSiteOn: s.visitorSiteOn !== false, requestsOn: s.requestsOn !== false, shuttleOn: s.shuttleOn !== false,
     offlineMessage: str(s.offlineMessage, 300),
   };

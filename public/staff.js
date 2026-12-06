@@ -88,6 +88,7 @@
     if (t.dataset.tab === "accounts" && me.admin) loadUsers();
     if (t.dataset.tab === "server") openServerTab();
     if (t.dataset.tab === "design") openDesign();
+    if (t.dataset.tab === "kiosk") openKiosk();
   }));
 
   /* Quotes */
@@ -243,9 +244,9 @@
     $("req-list").innerHTML = list.length ? list.map(r => {
       const ref = R.requestRef(site, r);
       const src = r.origin === "staff" ? `Logged by staff · ${ref.slug ? ref.name : "no partner"}`
-        : r.origin === "desk" ? `Desk view · ${ref.slug ? ref.name : "dealership"}` : ref.slug ? `Referred by ${ref.name}` : "Main visitor link";
+        : r.origin === "desk" ? `Kiosk · ${ref.slug ? ref.name : "dealership"}` : ref.slug ? `Referred by ${ref.name}` : "Main visitor link";
       return `<article class="req ${r.status !== "done" ? "new" : ""}" data-id="${R.esc(r.id)}">
-        <div class="req-head"><h3>${R.esc(r.name)}${r.ready ? `<span class="rtag ready">Ready to rent</span>` : ""}${r.match ? `<span class="rtag match">Price match</span>` : ""}${r.info ? `<span class="rtag">Question</span>` : ""}${r.origin === "desk" ? `<span class="rtag desk">Desk</span>` : ""}</h3><span class="muted">${new Date(r.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} · ${R.esc(src)}</span></div>
+        <div class="req-head"><h3>${R.esc(r.name)}${r.ready ? `<span class="rtag ready">Ready to rent</span>` : ""}${r.match ? `<span class="rtag match">Price match</span>` : ""}${r.info ? `<span class="rtag">Question</span>` : ""}${r.origin === "desk" ? `<span class="rtag desk">Kiosk</span>` : ""}</h3><span class="muted">${new Date(r.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} · ${R.esc(src)}</span></div>
         <p>${[r.phone, r.email].filter(Boolean).map(R.esc).join(" · ")}</p>
         <ul class="money">${(r.options || []).map((o, i) => `<li>Option ${i + 1}: ${R.esc(o.model ? o.model + " · " : "")}${R.esc(o.itemName)}, ${R.esc(R.lenName(o.days))}${o.mode === "dates" && o.start ? ` (${R.esc(R.niceDate(o.start))} to ${R.esc(R.niceDate(o.end))})` : ""}: <b>${R.fmt(o.total)}</b></li>`).join("")}
           ${r.combined ? `<li>Renting all together: <b>${R.fmt((r.options || []).reduce((s, o) => s + o.total, 0))}</b></li>` : ""}</ul>
@@ -513,10 +514,10 @@
     <button class="btn small" type="button" data-act="copy" data-url="${R.esc(pageUrl(slug))}">Copy link</button>
     <button class="btn small" type="button" data-act="png" data-url="${R.esc(pageUrl(slug))}" data-name="${R.esc(slug || "main")}">Download QR code</button>
     <button class="btn small" type="button" data-act="print" data-slug="${R.esc(slug)}">Print sign</button>
-    <span class="desk-links"><b>Desk view</b> <span class="muted">(touch screen, English &amp; Spanish)</span>
-      <a class="btn small" href="${R.esc(deskUrl(slug))}" target="_blank" rel="noopener">Open</a>
-      <button class="btn small" type="button" data-act="copy" data-url="${R.esc(deskUrl(slug))}">Copy link</button>
-      <button class="btn small" type="button" data-act="png" data-url="${R.esc(deskUrl(slug))}" data-name="${R.esc((slug || "main") + "-desk")}">QR code</button></span>`;
+    <span class="desk-links"><span class="dl-label"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/></svg> Kiosk</span>
+      <a class="dl-act" href="${R.esc(deskUrl(slug))}" target="_blank" rel="noopener">Open</a>
+      <button class="dl-act" type="button" data-act="copy" data-url="${R.esc(deskUrl(slug))}">Copy link</button>
+      <button class="dl-act" type="button" data-act="png" data-url="${R.esc(deskUrl(slug))}" data-name="${R.esc((slug || "main") + "-kiosk")}">QR code</button></span>`;
   const deskUrl = slug => `${location.origin}/${slug ? slug + "/" : ""}desk`;
 
   function catEditorHtml(c) {
@@ -850,7 +851,7 @@
     const T = rep.total;
     const kpi = (label, value, sub) => `<div class="kpi"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
     $("rp-kpis").innerHTML = [
-      kpi("Inquiries", T.inquiries, `${T.ready} ready to rent · ${T.desk} from desk view · ${T.priceMatch} price match`),
+      kpi("Inquiries", T.inquiries, `${T.ready} ready to rent · ${T.desk} from kiosk · ${T.priceMatch} price match`),
       kpi("Quotes", T.quotes, `${pct(T.quoteRate)} of inquiries`),
       kpi("Reservations", T.reservations, `${T.pending} pending pick-up`),
       kpi("Completed rentals", T.completed, `${pct(T.conversion)} conversion`),
@@ -866,7 +867,7 @@
       </div>`).join("") : `<div class="empty">No partner referrals in these dates yet. Give partners their QR code from Partner pages.</div>`;
     const cols = [["Partner", r => `<b>${R.esc(r.name)}</b><br><span class="muted">${R.esc(r.categoryName)}</span>`], ["Inquiries", r => r.inquiries], ["Quotes", r => r.quotes],
       ["Reserved", r => `${r.reservations}${r.pending ? ` <span class="muted">(${r.pending} pending)</span>` : ""}`], ["Completed", r => r.completed], ["Canceled", r => r.canceled],
-      ["Days", r => r.rentalDays], ["Revenue", r => R.fmt(r.revenue)], ["Shuttle", r => r.shuttle], ["Desk", r => r.desk], ["Conversion", r => pct(r.conversion)]];
+      ["Days", r => r.rentalDays], ["Revenue", r => R.fmt(r.revenue)], ["Shuttle", r => r.shuttle], ["Kiosk", r => r.desk], ["Conversion", r => pct(r.conversion)]];
     const rows = rep.rows;
     $("rp-table").innerHTML = `<thead><tr>${cols.map(([h]) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${cols.map(([, fn]) => `<td>${fn(r)}</td>`).join("")}</tr>`).join("")}</tbody>
       <tfoot><tr>${cols.map(([h, fn], i) => `<td>${i ? fn(T) : "<b>Total</b>"}</td>`).join("")}</tr></tfoot>`;
@@ -887,7 +888,7 @@
   $("rp-csv").addEventListener("click", () => {
     if (!lastReport) return;
     const { rep } = lastReport;
-    const head = ["Partner", "Category", "Pricing", "Inquiries", "From desk view", "Ready to rent", "Price match", "Quotes", "Reservations", "Pending reservations", "Completed rentals", "Canceled", "Rental days", "Confirmed revenue", "Shuttle requests", "Quote rate", "Reservation rate", "Conversion rate"];
+    const head = ["Partner", "Category", "Pricing", "Inquiries", "From kiosk", "Ready to rent", "Price match", "Quotes", "Reservations", "Pending reservations", "Completed rentals", "Canceled", "Rental days", "Confirmed revenue", "Shuttle requests", "Quote rate", "Reservation rate", "Conversion rate"];
     const line = r => [r.name, r.categoryName, r.group === "leisure" ? "Leisure" : r.group === "repair" ? "Repair" : r.group === "direct" ? "Main" : "", r.inquiries, r.desk, r.ready, r.priceMatch, r.quotes, r.reservations, r.pending, r.completed, r.canceled, r.rentalDays, r.revenue.toFixed(2), r.shuttle, pct(r.quoteRate), pct(r.reserveRate), pct(r.conversion)];
     downloadCsv(csvName("report"), [head, ...rep.rows.map(line), line(Object.assign({}, rep.total, { name: "TOTAL", categoryName: "" }))]);
   });
@@ -896,7 +897,7 @@
     // One line per request. Names only: no phone numbers or emails in exports.
     const head = ["Date", "Customer", "Partner", "Category", "Came from", "Step", "Ready to rent", "Question only", "Reason", "Advisor or helper", "Getting here", "Pickup spot", "Language", "Price match", "Shuttle", "Estimated total (not revenue)", "Confirmed rental days", "Confirmed revenue"];
     const lines = lastReport.rep.requests.map(({ r, ref, stage }) => [String(r.createdAt).slice(0, 10), r.name, ref.name, ref.categoryName,
-      r.origin === "desk" ? "Desk view" : r.origin === "staff" ? "Logged by staff" : "Website", R.STAGE_NAMES[stage],
+      r.origin === "desk" ? "Kiosk" : r.origin === "staff" ? "Logged by staff" : "Website", R.STAGE_NAMES[stage],
       r.ready ? "yes" : "", r.info ? "yes" : "", r.reason || "", r.helper || "", { shuttle: "Needs shuttle", own: "Has a ride", here: "Already here" }[r.ride] || "", r.pickup || "", r.lang === "es" ? "Spanish" : "",
       r.match ? `${r.match.company} ${r.match.total}` : "", r.shuttle ? "yes" : "",
       estimateOf(r).toFixed(2),
@@ -1169,6 +1170,132 @@
       renderPartners(); renderPriceEditor();
     } catch (err) { say($("d-msg"), err.message); }
     finally { $("d-save").disabled = false; }
+  });
+
+
+  /* Kiosk editor (Website → Kiosk): look, screens, timers and wording for every desk view.
+     Unsaved changes go to the preview frame through this browser's storage. */
+  let kDraft = null, kDirty = false, kWhere = "", kTimer = null;
+  const K_SWITCHES = [
+    ["showReason", "Ask “leisure or service rental?”", "Dealership kiosk only. Service asks for the advisor's name and uses Service prices."],
+    ["showRide", "Ask how they're getting here", "Shuttle ride (we call to arrange it), own ride, or already here."],
+    ["showMatch", "Ask about a lower price (price match)", "Lets them add the other company's total and a photo as proof."],
+    ["showHelper", "Ask who is helping them", "For example the hotel front desk person. The name shows on the request and the report."],
+    ["showEmail", "Ask for email (optional)", ""],
+    ["showQuestion", "“Ask a question” button", "On the welcome screen."],
+    ["showCall", "“Call us” button", "Uses the direct phone number from Business info."],
+    ["showPerks", "Perks on the welcome screen", ""],
+    ["perkMiles", "No mileage fee", "", "showPerks"],
+    ["perkShuttle", "Free shuttle within the shuttle miles", "", "showPerks"],
+    ["perkTaxes", "Prices include taxes and fees", "", "showPerks"],
+  ];
+  const K_ACCENTS = [{ id: "", label: "Same as page design", color: "conic-gradient(#c8102e 0 25%, #0e6b74 0 50%, #13294b 0 75%, #b5651d 0)" },
+    ...R.ACCENTS.map(a => ({ ...a, id: a.id || a.color }))];
+  const kDeskUrl = () => `/${kWhere ? kWhere + "/" : ""}desk`;
+  function kPhotoHtml(selected) {
+    const items = [{ id: "", label: "Page photo" }, ...R.PHOTO_LIBRARY, ...dUploads.map(f => ({ id: f, label: "Uploaded photo" }))];
+    return items.map(p => `<button type="button" class="pick" data-kphoto="${R.esc(p.id)}" aria-pressed="${p.id === (selected || "")}" title="${R.esc(p.label)}">${p.id ? `<img src="${R.esc(R.photoUrl(p.id))}" alt="" loading="lazy">` : `<span>Page photo</span>`}<span class="pick-label">${R.esc(p.label)}</span></button>`).join("");
+  }
+  function drawKiosk() {
+    const k = kDraft;
+    const press = (box, attr, val) => $(box).querySelectorAll(`[data-${attr}]`).forEach(b => b.setAttribute("aria-pressed", b.dataset[attr] === val));
+    press("k-layout", "layout", k.layout); press("k-theme", "theme", k.theme); press("k-size", "size", k.size);
+    $("k-photo").innerHTML = kPhotoHtml(k.photo);
+    $("k-photo").classList.toggle("off", k.layout === "none");
+    $("k-accent").innerHTML = K_ACCENTS.map(a => `<button type="button" class="swatch" data-kaccent="${a.id}" aria-pressed="${(k.accent || "") === a.id}" style="--sw:${a.color}"><span></span>${R.esc(a.label)}</button>`).join("")
+      + `<label class="swatch custom" title="Pick any color"><input type="color" id="k-accent-custom" value="${R.esc(k.accent || "#c8102e")}"> Custom</label>`;
+    const st = R.settingsOf(site);
+    $("k-switches").innerHTML = K_SWITCHES.map(([key, label, sub, parent]) => {
+      const note = key === "showMatch" && !st.priceMatchNote ? "Off on the kiosk until a price match note is set in Business info." : key === "showCall" && !(st.directPhone || st.phone) ? "Add a phone number in Business info to show it." : sub;
+      return `<label class="k-switch ${parent ? "sub" : ""}" ${parent && !k[parent] ? "data-off" : ""}><input type="checkbox" data-kswitch="${key}" ${k[key] ? "checked" : ""} ${parent && !k[parent] ? "disabled" : ""}><span class="tog" aria-hidden="true"></span><span><b>${R.esc(label)}</b>${note ? `<small>${R.esc(note)}</small>` : ""}</span></label>`;
+    }).join("");
+    $("k-reset-done").value = String(k.resetDone); $("k-reset-idle").value = String(k.resetIdle);
+    drawKioskWords();
+    $("k-open").href = kDeskUrl();
+  }
+  function drawKioskWords() {
+    const g = R.DESK_GROUPS.find(x => x.id === $("k-group").value) || R.DESK_GROUPS[0];
+    $("k-words").innerHTML = g.keys.map(key => {
+      const en = R.DESK_WORDS.en[key], es = R.DESK_WORDS.es[key];
+      return `<div class="k-word"><div class="k-word-head">${R.esc(en)}</div>
+        <div class="k-word-in"><label><span>English</span><textarea rows="1" data-kword="en" data-key="${key}" maxlength="300" placeholder="${R.esc(en)}">${R.esc(kDraft.words.en[key] || "")}</textarea></label>
+        <label><span>Español</span><textarea rows="1" data-kword="es" data-key="${key}" maxlength="300" placeholder="${R.esc(es)}">${R.esc(kDraft.words.es[key] || "")}</textarea></label></div></div>`;
+    }).join("");
+    $("k-words").querySelectorAll("textarea").forEach(fit);
+  }
+  const fit = el => { el.style.height = "auto"; el.style.height = el.scrollHeight + 2 + "px"; };
+  function kPush(reload) {
+    try { localStorage.setItem("kioskDraft", JSON.stringify(kDraft)); } catch { say($("k-msg"), "This browser blocked the preview. Save to see changes."); return; }
+    $("k-msg").className = kDirty ? "note-err" : ""; $("k-msg").textContent = kDirty ? "Unsaved changes" : "";
+    const f = $("k-frame"), want = kDeskUrl() + "?preview=1";
+    if (reload || f.getAttribute("src") !== want) f.src = want;
+  }
+  const kEdited = soon => { kDirty = true; clearTimeout(kTimer); if (soon) kTimer = setTimeout(() => kPush(false), 250); else kPush(false); };
+  function kGoScreen() {
+    try {
+      const w = $("k-frame").contentWindow; if (!w.deskPreview) return;
+      w.deskPreview.lang($("k-lang").querySelector('[aria-pressed="true"]').dataset.plang);
+      w.deskPreview.show($("k-screen").value);
+    } catch {}
+  }
+  addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.deskReady) kGoScreen(); });
+  async function openKiosk() {
+    if (!kDraft || !kDirty) { kDraft = R.kioskOf(site); kDirty = false; }
+    if (!dUploads.length) { try { dUploads = (await api("/api/logos")).files || []; } catch {} }
+    $("k-group").innerHTML = R.DESK_GROUPS.map(g => `<option value="${g.id}">${R.esc(g.label)}</option>`).join("");
+    const opts = [`<option value="">Dealership counter</option>`];
+    for (const c of site.partners || []) {
+      opts.push(`<option value="${R.esc(c.slug)}">${R.esc(c.label)}</option>`);
+      for (const l of c.locations || []) opts.push(`<option value="${R.esc(l.slug)}">   ${R.esc(l.name)}</option>`);
+    }
+    $("k-where").innerHTML = opts.join(""); $("k-where").value = kWhere;
+    drawKiosk(); kPush(true);
+  }
+  const kp = document.querySelector('[data-panel="kiosk"]');
+  kp.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const k = kDraft;
+    if (b.dataset.layout) { k.layout = b.dataset.layout; kEdited(); drawKiosk(); }
+    else if (b.dataset.theme) { k.theme = b.dataset.theme; kEdited(); drawKiosk(); }
+    else if (b.dataset.size) { k.size = b.dataset.size; kEdited(); drawKiosk(); }
+    else if (b.dataset.kphoto !== undefined) { k.photo = b.dataset.kphoto; kEdited(); drawKiosk(); }
+    else if (b.dataset.kaccent !== undefined) { k.accent = b.dataset.kaccent; kEdited(); drawKiosk(); }
+    else if (b.dataset.plang) { $("k-lang").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); kGoScreen(); }
+    else if (b.dataset.psize) {
+      $("k-psize").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+      const w = $("k-frame-wrap"); w.classList.remove("tablet", "phone"); if (b.dataset.psize !== "desktop") w.classList.add(b.dataset.psize);
+    }
+  });
+  kp.addEventListener("change", e => {
+    const el = e.target;
+    if (el.dataset.kswitch) { kDraft[el.dataset.kswitch] = el.checked; kEdited(); drawKiosk(); }
+    else if (el.id === "k-reset-done" || el.id === "k-reset-idle") { kDraft[el.id === "k-reset-done" ? "resetDone" : "resetIdle"] = Number(el.value); kEdited(); }
+    else if (el.id === "k-group") drawKioskWords();
+    else if (el.id === "k-where") { kWhere = el.value; $("k-open").href = kDeskUrl(); kPush(true); }
+    else if (el.id === "k-screen") kGoScreen();
+  });
+  kp.addEventListener("input", e => {
+    const el = e.target;
+    if (el.dataset.kword) { const v = el.value.trim(); if (v) kDraft.words[el.dataset.kword][el.dataset.key] = el.value; else delete kDraft.words[el.dataset.kword][el.dataset.key]; fit(el); kEdited(true); }
+    else if (el.id === "k-accent-custom") { kDraft.accent = el.value; $("k-accent").querySelectorAll("[data-kaccent]").forEach(x => x.setAttribute("aria-pressed", "false")); kEdited(true); }
+  });
+  $("k-words-reset").addEventListener("click", () => {
+    const g = R.DESK_GROUPS.find(x => x.id === $("k-group").value) || R.DESK_GROUPS[0];
+    g.keys.forEach(key => { delete kDraft.words.en[key]; delete kDraft.words.es[key]; });
+    kEdited(); drawKioskWords();
+  });
+  $("k-undo").addEventListener("click", () => { kDraft = R.kioskOf(site); kDirty = false; drawKiosk(); kPush(false); });
+  $("k-save").addEventListener("click", async () => {
+    $("k-save").disabled = true; $("k-msg").className = ""; $("k-msg").textContent = "Saving…";
+    try {
+      // Save on top of the newest version of the site so nothing else is overwritten.
+      const next = clone(await api("/api/site"));
+      next.settings.kiosk = clone(kDraft);
+      await saveSite(next);
+      kDraft = R.kioskOf(site); kDirty = false; drawKiosk(); kPush(false);
+      say($("k-msg"), "Saved. Kiosks show the changes the next time they load.", true);
+    } catch (err) { say($("k-msg"), err.message); }
+    finally { $("k-save").disabled = false; }
   });
 
   /* Price check: competitor quotes vs. our total for the same vehicle and days */

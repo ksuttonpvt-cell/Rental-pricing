@@ -9,84 +9,11 @@
   const slug = parts.length === 2 ? parts[0] : "";
   const atDealer = !slug;
 
-  const T = {
-    en: {
-      welcomeTitle: "Rent a Toyota", welcomeSub: "See your price in a few taps, then we'll call you to confirm.",
-      getPrice: "Get a price", askQuestion: "Ask a question", call: "Call us: {phone}",
-      perkMiles: "No mileage fee", perkShuttle: "Free shuttle within {miles} miles (we call to arrange it)", perkTaxes: "Prices include taxes and fees",
-      reasonTitle: "What brings you in today?", leisure: "Leisure", leisureSub: "A trip, a visit, or just need a car",
-      service: "Service rental", serviceSub: "My vehicle is being serviced or repaired",
-      advisorLabel: "Your service advisor's name", next: "Next", back: "← Back",
-      carTitle: "What would you like to drive?", perDay: "/day", special: "Special",
-      datesTitle: "When do you need it?", pickUp: "Pick up", return: "Return",
-      totalNote: "Estimated total with taxes and fees", maxDays: "Rentals are under {max} days, so this is for {max} days.",
-      rideTitle: "How are you getting to us?", rideShuttle: "I need a ride", rideOwn: "I have a ride",
-      rideOwnSub: "I'll drive, or someone is bringing me", rideHere: "I'm already here", rideHereSub: "I'm at the dealership now",
-      rideShuttleSub: "Free shuttle within {miles} miles. We'll call you to set it up.",
-      pickupLabel: "Where should we pick you up? (hotel or address)",
-      shuttleWarn: "We'll call you to arrange the ride. When we're busy it can take a little longer, so plan a little extra time.",
-      matchTitle: "Found a lower price somewhere else?", matchNo: "No", matchYes: "Yes, I have a lower price",
-      matchCompany: "Which company?", other: "Other", otherPh: "Company name",
-      matchTotal: "Their total, with taxes and fees", matchProof: "Photo or screenshot of their price (optional)",
-      matchProofBtn: "📷 Take or choose a photo", matchProofDone: "✓ Photo added. Tap to change it.",
-      matchFine: "Same kind of vehicle and dates, please. We'll check it and confirm the matched price with you.",
-      errCompany: "Pick the company.", errTotal: "Enter their total price.", errPhoto: "We couldn't read that photo. Try another one.",
-      contactTitle: "How can we reach you?", wantRent: "I'm ready to rent", wantRentSub: "Please reserve it and call me",
-      wantInfo: "Just want more info", wantInfoSub: "Call me with answers first",
-      yourName: "Your name", yourPhone: "Mobile phone", yourEmail: "Email", optional: "(optional)",
-      questionLabel: "Questions or notes", questionLabelInfo: "What would you like to know?",
-      helperPartner: "Staff member helping you", helperDealer: "Corwin team member helping you",
-      send: "Send to Corwin Toyota", sending: "Sending…",
-      errName: "Please enter your name.", errPhone: "Please enter a phone number or email.", errQuestion: "Please type your question.",
-      errRate: "Too many requests from this device. Please call us.", errSend: "Couldn't send. Please try again or call us.",
-      doneRent: "Thanks, {name}! You're all set.", doneInfo: "Thanks, {name}! We got your question.",
-      doneTextRent: "We'll call you{phone} to confirm your {car} for {dates}.",
-      doneTextInfo: "We'll call you{phone} with answers soon.",
-      doneShuttle: " We'll set up your shuttle ride on that call. When we're busy it can take a little longer.",
-      doneMatch: " We'll check the lower price you found and confirm the match.",
-      startOver: "Start over", resetIn: "This screen clears itself in {s} seconds for the next guest.",
-      days: d => `${d} day${d === 1 ? "" : "s"}`,
-    },
-    es: {
-      welcomeTitle: "Renta un Toyota", welcomeSub: "Vea su precio en unos toques y le llamamos para confirmar.",
-      getPrice: "Ver precio", askQuestion: "Hacer una pregunta", call: "Llámenos: {phone}",
-      perkMiles: "Sin cargo por millaje", perkShuttle: "Transporte gratis dentro de {miles} millas (lo coordinamos por teléfono)", perkTaxes: "Precios con impuestos y cargos incluidos",
-      reasonTitle: "¿Qué le trae hoy?", leisure: "Paseo o viaje", leisureSub: "Un viaje, una visita o solo necesita un auto",
-      service: "Renta por servicio", serviceSub: "Mi vehículo está en servicio o reparación",
-      advisorLabel: "Nombre de su asesor de servicio", next: "Siguiente", back: "← Atrás",
-      carTitle: "¿Qué le gustaría manejar?", perDay: "/día", special: "Especial",
-      datesTitle: "¿Cuándo lo necesita?", pickUp: "Recoger", return: "Devolver",
-      totalNote: "Total estimado con impuestos y cargos", maxDays: "Las rentas son de menos de {max} días, así que esto es por {max} días.",
-      rideTitle: "¿Cómo llegará con nosotros?", rideShuttle: "Necesito transporte", rideOwn: "Tengo cómo llegar",
-      rideOwnSub: "Voy manejando o alguien me lleva", rideHere: "Ya estoy aquí", rideHereSub: "Estoy en el concesionario",
-      rideShuttleSub: "Transporte gratis dentro de {miles} millas. Le llamamos para coordinarlo.",
-      pickupLabel: "¿Dónde lo recogemos? (hotel o dirección)",
-      shuttleWarn: "Le llamaremos para coordinar el transporte. Cuando estamos ocupados puede tardar un poco más, así que considere tiempo extra.",
-      matchTitle: "¿Encontró un precio más bajo en otro lugar?", matchNo: "No", matchYes: "Sí, tengo un precio más bajo",
-      matchCompany: "¿Qué compañía?", other: "Otra", otherPh: "Nombre de la compañía",
-      matchTotal: "Su total, con impuestos y cargos", matchProof: "Foto o captura de pantalla de su precio (opcional)",
-      matchProofBtn: "📷 Tomar o elegir una foto", matchProofDone: "✓ Foto agregada. Toque para cambiarla.",
-      matchFine: "Mismo tipo de vehículo y fechas, por favor. Lo revisamos y le confirmamos el precio igualado.",
-      errCompany: "Elija la compañía.", errTotal: "Escriba su precio total.", errPhoto: "No pudimos leer esa foto. Pruebe con otra.",
-      contactTitle: "¿Cómo lo contactamos?", wantRent: "Estoy listo para rentar", wantRentSub: "Resérvelo y llámeme",
-      wantInfo: "Solo quiero información", wantInfoSub: "Llámeme primero con respuestas",
-      yourName: "Su nombre", yourPhone: "Teléfono celular", yourEmail: "Correo electrónico", optional: "(opcional)",
-      questionLabel: "Preguntas o notas", questionLabelInfo: "¿Qué le gustaría saber?",
-      helperPartner: "Empleado que le ayuda", helperDealer: "Miembro del equipo Corwin que le ayuda",
-      send: "Enviar a Corwin Toyota", sending: "Enviando…",
-      errName: "Escriba su nombre.", errPhone: "Escriba un teléfono o correo.", errQuestion: "Escriba su pregunta.",
-      errRate: "Demasiadas solicitudes desde este equipo. Por favor llámenos.", errSend: "No se pudo enviar. Intente de nuevo o llámenos.",
-      doneRent: "¡Gracias, {name}! Todo listo.", doneInfo: "¡Gracias, {name}! Recibimos su pregunta.",
-      doneTextRent: "Le llamaremos{phone} para confirmar su {car} para {dates}.",
-      doneTextInfo: "Le llamaremos{phone} pronto con respuestas.",
-      doneShuttle: " Coordinaremos su transporte en esa llamada. Cuando estamos ocupados puede tardar un poco más.",
-      doneMatch: " Revisaremos el precio más bajo que encontró y le confirmaremos.",
-      startOver: "Empezar de nuevo", resetIn: "Esta pantalla se borra sola en {s} segundos para el siguiente cliente.",
-      days: d => `${d} día${d === 1 ? "" : "s"}`,
-    },
-  };
+  const T = R.DESK_WORDS;
+  const DAYS = { en: d => `${d} day${d === 1 ? "" : "s"}`, es: d => `${d} día${d === 1 ? "" : "s"}` };
   let lang = "en";
-  const t = (k, vars) => { let s = T[lang][k] ?? T.en[k] ?? k; if (typeof s === "string" && vars) for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b); return s; };
+  let K = R.DEFAULT_KIOSK; // kiosk settings from Website → Kiosk
+  const t = (k, vars) => { let s = K.words[lang][k] || T[lang][k] || K.words.en[k] || T.en[k] || k; if (typeof s === "string" && vars) for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b); return s; };
 
   let site = null, st = null;
   const fresh = () => ({ mode: "price", reason: "", advisor: "", item: null, start: "", end: "", ride: "", pickup: "", match: null, matchOn: false, want: "rent", proof: "" });
@@ -94,9 +21,10 @@
   let history = [];
 
   /* ---------- screens ---------- */
+  const askReason = () => atDealer && K.showReason;
   const FLOW = () => s.mode === "question"
-    ? [...(atDealer ? ["reason"] : []), "contact"]
-    : [...(atDealer ? ["reason"] : []), "car", "dates", "ride", ...(st.priceMatchNote ? ["match"] : []), "contact"];
+    ? [...(askReason() ? ["reason"] : []), "contact"]
+    : [...(askReason() ? ["reason"] : []), "car", "dates", ...(K.showRide ? ["ride"] : []), ...(st.priceMatchNote && K.showMatch ? ["match"] : []), "contact"];
   let current = "welcome";
   function show(name, back) {
     if (!back && current !== name) history.push(current);
@@ -162,7 +90,7 @@
     defaultDates();
     $("d-start").value = s.start; $("d-end").value = s.end;
     const q = priced(); if (!q) return;
-    $("d-total-what").textContent = `${q.f.item.name} · ${T[lang].days(q.days)}`;
+    $("d-total-what").textContent = `${q.f.item.name} · ${DAYS[lang](q.days)}`;
     $("d-total").textContent = R.fmt(q.p.total);
     $("d-total-more").textContent = q.asked > R.MAX_DAYS ? t("maxDays", { max: R.MAX_DAYS }) : "";
   }
@@ -171,7 +99,7 @@
     if (s.end <= s.start) s.end = R.isoDate(new Date(R.parseDate(s.start).getTime() + DAY));
     drawDates();
   }));
-  $("d-dates-next").addEventListener("click", () => show("ride"));
+  $("d-dates-next").addEventListener("click", () => show(nextOf("dates")));
 
   /* ---------- getting here ---------- */
   document.querySelectorAll("[data-ride]").forEach(b => b.addEventListener("click", () => {
@@ -233,7 +161,8 @@
     document.querySelector('label[for="d-question"] [data-t]').textContent = t(info ? "questionLabelInfo" : "questionLabel");
     $("d-question-opt").hidden = info;
     // Service rentals already gave their advisor; everyone else may say who's helping them.
-    $("d-helper-wrap").hidden = s.reason === "service";
+    $("d-helper-wrap").hidden = s.reason === "service" || !K.showHelper;
+    $("d-email-wrap").hidden = !K.showEmail;
     $("d-helper-label").textContent = t(atDealer ? "helperDealer" : "helperPartner");
   }
   $("d-send").addEventListener("click", async () => {
@@ -242,6 +171,7 @@
     if (!name) { err.textContent = t("errName"); $("d-cname").focus(); return; }
     if (!phone && !email) { err.textContent = t("errPhone"); $("d-cphone").focus(); return; }
     if (s.mode === "question" && !question) { err.textContent = t("errQuestion"); $("d-question").focus(); return; }
+    if (PREVIEW) { err.textContent = "Preview only: nothing is sent from the Kiosk editor."; return; }
     err.textContent = ""; $("d-send").disabled = true; $("d-send").textContent = t("sending");
     const q = s.mode === "price" ? priced() : null;
     const helper = s.reason === "service" ? s.advisor : $("d-helper").value.trim();
@@ -263,7 +193,7 @@
         : t("doneTextRent", { phone: last4 ? ` (···${last4})` : "", car: q.f.item.name, dates }))
         + (s.ride === "shuttle" ? t("doneShuttle") : "") + (s.match ? t("doneMatch") : "");
       show("done");
-      countdown(30);
+      if (!PREVIEW) countdown(K.resetDone);
     } catch (e) {
       err.textContent = e.message === "rate_limited" ? t("errRate") : t("errSend");
     } finally { $("d-send").disabled = false; $("d-send").textContent = t("send"); }
@@ -277,7 +207,7 @@
     document.querySelectorAll("[aria-pressed]").forEach(el => { if (!el.dataset.lang) el.setAttribute("aria-pressed", "false"); });
     ["d-advisor-wrap", "d-pickup-wrap", "d-match-form", "d-proof-preview"].forEach(id => $(id).hidden = true);
     $("d-contact-err").textContent = ""; $("d-match-err").textContent = "";
-    setLang("en");
+    setLang(PREVIEW ? lang : "en");
     show("welcome", true); history = [];
   }
   function countdown(n) {
@@ -287,7 +217,7 @@
   }
   $("d-new").addEventListener("click", () => { clearInterval(timer); clearAll(); });
   ["pointerdown", "keydown", "input"].forEach(ev => document.addEventListener(ev, () => { idleAt = Date.now(); }, { passive: true }));
-  setInterval(() => { if (current !== "welcome" && current !== "done" && Date.now() - idleAt > 90000) clearAll(); }, 5000);
+  setInterval(() => { if (!PREVIEW && current !== "welcome" && current !== "done" && Date.now() - idleAt > K.resetIdle * 1000) clearAll(); }, 5000);
 
   /* ---------- language and painting ---------- */
   function setLang(l) {
@@ -300,10 +230,13 @@
     if (!st) return;
     document.querySelectorAll("[data-t]").forEach(el => { el.textContent = t(el.dataset.t); });
     const miles = Number(st.shuttleMiles) || 15, tel = st.directPhone || st.phone;
-    $("d-perks").innerHTML = [t("perkMiles"), t("perkShuttle", { miles }), t("perkTaxes")].map(x => `<li>${R.esc(x)}</li>`).join("");
+    const perks = [K.perkMiles && t("perkMiles"), K.perkShuttle && t("perkShuttle", { miles }), K.perkTaxes && t("perkTaxes")].filter(Boolean);
+    $("d-perks").innerHTML = perks.map(x => `<li>${R.esc(x)}</li>`).join("");
+    $("d-perks").hidden = !K.showPerks || !perks.length;
+    document.querySelector('[data-go="question"]').hidden = !K.showQuestion;
     $("d-ride-shuttle-sub").textContent = t("rideShuttleSub", { miles });
     $("d-ride-here").hidden = !atDealer;
-    for (const id of ["d-call-1", "d-call-2"]) { const a = $(id); a.hidden = !tel; if (tel) { a.href = "tel:" + tel.replace(/[^\d+]/g, ""); a.textContent = "📞 " + t("call", { phone: tel }); } }
+    for (const id of ["d-call-1", "d-call-2"]) { const a = $(id); a.hidden = !tel || !K.showCall; if (tel) { a.href = "tel:" + tel.replace(/[^\d+]/g, ""); a.textContent = "📞 " + t("call", { phone: tel }); } }
     $("d-match-note").textContent = st.priceMatchNote || "";
     if (current === "car") drawCars();
     if (current === "dates") drawDates();
@@ -311,20 +244,58 @@
     if (current === "contact") drawContact();
   }
 
+  /* ---------- look (Website → Kiosk) ---------- */
+  function applyLook() {
+    const design = R.designOf(site, slug);
+    const accent = K.accent || design.accent;
+    document.documentElement.style.setProperty("--d-brand", accent || "#c8102e");
+    const desk = $("desk");
+    desk.dataset.layout = K.layout; desk.dataset.theme = K.theme; desk.dataset.size = K.size;
+    document.documentElement.dataset.theme = K.theme;
+    const content = R.pageContent(site, slug);
+    const photo = K.photo || (content && content.photo) || st.heroPhoto;
+    $("d-hero").style.backgroundImage = photo && K.layout !== "none" ? `url("${R.photoUrl(photo)}")` : "";
+    document.title = `${t("welcomeTitle")} – ${$("d-name").textContent}`;
+  }
+
+  /* ---------- preview inside the staff Kiosk editor ---------- */
+  // Opened with ?preview=1, the page uses the editor's unsaved settings, never sends anything,
+  // never clears itself, and lets the editor jump to any screen.
+  const PREVIEW = new URLSearchParams(location.search).get("preview") === "1";
+  function readDraft() { try { return JSON.parse(localStorage.getItem("kioskDraft") || "null"); } catch { return null; } }
+  if (PREVIEW) {
+    addEventListener("storage", e => { if (e.key === "kioskDraft" && site) { const k = readDraft(); if (k) { site.settings.kiosk = k; K = R.kioskOf(site); applyLook(); show(current, true); } } });
+    window.deskPreview = {
+      show(name) {
+        if (!site) return;
+        if (name === "welcome") { clearAll(); return; }
+        s.mode = name === "contact-question" ? "question" : "price"; s.want = s.mode === "question" ? "info" : "rent";
+        if (!s.item) { const v = view(); const it = (v.sections || []).flatMap(x => x.items || [])[0]; if (it) s.item = it.id; }
+        if (name === "done") {
+          $("d-done-title").textContent = t("doneRent", { name: "Maria" });
+          $("d-done-text").textContent = t("doneTextRent", { phone: " (···0142)", car: "Corolla Cross", dates: "Fri, Dec 12 – Mon, Dec 15" }) + t("doneShuttle");
+          $("d-reset-note").textContent = t("resetIn", { s: K.resetDone });
+        }
+        if (name === "ride") { $("d-pickup-wrap").hidden = true; }
+        if (name === "match") { $("d-match-form").hidden = false; }
+        show(name === "contact-question" ? "contact" : name, true);
+      },
+      lang: l => setLang(l),
+    };
+  }
+
   /* ---------- start ---------- */
   fetch("/api/site").then(r => r.json()).then(data => {
     site = data; st = R.settingsOf(site);
+    if (PREVIEW) { const k = readDraft(); if (k) site.settings.kiosk = k; }
+    K = R.kioskOf(site);
     const p = R.partnerOf(site, slug);
-    const design = R.designOf(site, slug);
-    if (design.accent) document.documentElement.style.setProperty("--d-brand", design.accent);
     $("d-name").textContent = p ? p.label : (st.businessName || "Rentals");
     $("d-sub").textContent = p ? `with ${st.businessName || "Corwin Toyota"}` : (st.address ? st.address.split("\n")[0] : "");
     if (p && p.logo) { $("d-logo").src = `/logos/${p.logo}`; $("d-logo").hidden = false; $("d-mark").hidden = true; }
     else $("d-mark").textContent = ($("d-name").textContent.match(/\b\w/g) || ["R"]).slice(0, 2).join("").toUpperCase();
-    const content = R.pageContent(site, slug);
-    const photo = (content && content.photo) || st.heroPhoto;
-    if (photo) $("d-hero").style.backgroundImage = `url("${R.photoUrl(photo)}")`;
-    document.title = `${t("welcomeTitle")} – ${$("d-name").textContent}`;
+    applyLook();
     show("welcome", true);
+    if (PREVIEW) parent.postMessage({ deskReady: true }, location.origin);
   }).catch(() => { document.body.innerHTML = "<p style='padding:24px;font:18px system-ui'>Couldn't load. Please call us.</p>"; });
 })();
