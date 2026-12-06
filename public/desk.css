@@ -1,0 +1,110 @@
+/* Desk view: big, simple and touch-first. Works on a lobby tablet (either way up), a front desk
+   computer, or a phone. --d-brand comes from the page's design accent. */
+:root {
+  --d-brand: #c8102e; --d-ink: #0f172a; --d-muted: #52606d; --d-line: #e4e7eb; --d-bg: #f6f7f9; --d-card: #fff;
+  --d-ok: #0f8a3c; --d-err: #b42318; --d-total: #0f5f66;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--d-bg); color: var(--d-ink); }
+body { font: 18px/1.45 Inter, system-ui, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+button, input, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+.desk { min-height: 100dvh; display: flex; flex-direction: column; max-width: 980px; margin: 0 auto; background: var(--d-bg); }
+
+.d-head { display: flex; align-items: center; gap: 12px; padding: 12px 18px; background: var(--d-card); border-bottom: 1px solid var(--d-line); position: sticky; top: 0; z-index: 2; }
+.d-logo { width: 48px; height: 48px; object-fit: contain; border-radius: 10px; }
+.d-mark { width: 48px; height: 48px; border-radius: 12px; background: var(--d-brand); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 17px; flex: none; }
+.d-name { display: grid; min-width: 0; }
+.d-name b { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d-name span { font-size: 14px; color: var(--d-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d-lang { margin-left: auto; display: flex; border: 1px solid var(--d-line); border-radius: 999px; padding: 3px; flex: none; }
+.d-lang button { border: 0; background: transparent; border-radius: 999px; padding: 8px 14px; font-size: 15px; font-weight: 600; cursor: pointer; min-height: 40px; }
+.d-lang button[aria-pressed="true"] { background: var(--d-ink); color: #fff; }
+
+.d-progress { display: flex; gap: 6px; padding: 10px 18px 0; }
+.d-progress:empty { display: none; }
+.d-progress i { flex: 1; height: 6px; border-radius: 9px; background: #dfe3e8; }
+.d-progress i.on { background: var(--d-brand); }
+
+.d-body { flex: 1; padding: 18px 18px 28px; }
+.d-screen { display: grid; gap: 16px; align-content: start; }
+.d-screen h2 { margin: 4px 0 0; font: 800 clamp(26px, 4.2vw, 36px)/1.15 Archivo, Inter, system-ui, sans-serif; }
+.d-lead { margin: 0; color: var(--d-muted); }
+.d-note { margin: 0; color: var(--d-muted); font-size: 15px; }
+.d-err { margin: 0; color: var(--d-err); font-weight: 600; min-height: 1em; }
+.d-err:empty { display: none; }
+
+.d-hero { min-height: clamp(200px, 34vh, 340px); border-radius: 18px; background: #334e68 center/cover no-repeat; position: relative; overflow: hidden; display: flex; align-items: flex-end; }
+.d-hero > div { width: 100%; padding: 22px; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, .72)); }
+.d-hero h1 { margin: 0; font: 900 clamp(32px, 6vw, 52px)/1.05 Archivo, Inter, system-ui, sans-serif; }
+.d-hero p { margin: 6px 0 0; font-size: 18px; opacity: .95; }
+.d-perks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.d-perks li { background: var(--d-card); border: 1px solid var(--d-line); border-radius: 999px; padding: 8px 14px; font-size: 15px; font-weight: 600; }
+.d-perks li::before { content: "✓ "; color: var(--d-ok); }
+
+.d-actions { display: grid; gap: 12px; }
+.d-big { display: flex; align-items: center; justify-content: center; text-align: center; gap: 8px; width: 100%; min-height: 64px; padding: 14px 20px; border-radius: 16px; border: 2px solid var(--d-line); background: var(--d-card); font-weight: 700; font-size: 20px; cursor: pointer; text-decoration: none; color: var(--d-ink); }
+.d-big.primary { background: var(--d-brand); border-color: var(--d-brand); color: #fff; }
+.d-big.ghost { background: transparent; }
+.d-big:disabled { opacity: .6; }
+.d-big:focus-visible, .d-choice:focus-visible, .d-car:focus-visible, .d-pill:focus-visible, .d-back:focus-visible { outline: 3px solid var(--d-brand); outline-offset: 2px; }
+.d-back { justify-self: start; border: 0; background: transparent; color: var(--d-muted); font-weight: 600; padding: 10px 4px; min-height: 48px; cursor: pointer; }
+
+.d-choices { display: grid; gap: 12px; }
+.d-choices.two { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.d-choice { display: grid; gap: 4px; justify-items: start; text-align: left; padding: 18px 20px; min-height: 84px; border-radius: 16px; border: 2px solid var(--d-line); background: var(--d-card); cursor: pointer; }
+.d-choice b { font-size: 21px; }
+.d-choice span { color: var(--d-muted); font-size: 16px; }
+.d-choice.row { display: flex; align-items: center; gap: 16px; }
+.d-choice.row > span:last-child { display: grid; gap: 2px; }
+.d-choice .d-ico { font-size: 30px; color: inherit; }
+.d-choice[aria-pressed="true"] { border-color: var(--d-brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--d-brand) 18%, transparent); }
+
+.d-cars { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.d-car { position: relative; display: grid; gap: 2px; text-align: left; padding: 8px 8px 12px; border-radius: 16px; border: 2px solid var(--d-line); background: var(--d-card); cursor: pointer; }
+.d-car img, .d-car .d-car-blank { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 10px; display: grid; place-items: center; background: #eef1f4; font-size: 40px; margin-bottom: 6px; }
+.d-car b { font-size: 18px; padding: 0 4px; }
+.d-car span { color: var(--d-muted); padding: 0 4px; font-weight: 600; }
+.d-car em { position: absolute; top: 14px; left: 14px; font-style: normal; font-size: 13px; font-weight: 800; text-transform: uppercase; background: #f2b707; color: #1d1600; border-radius: 6px; padding: 2px 8px; }
+.d-car.on { border-color: var(--d-brand); }
+
+.d-field { display: grid; gap: 6px; }
+.d-field label { font-weight: 700; font-size: 17px; }
+.d-opt { font-weight: 400; color: var(--d-muted); font-size: 15px; }
+.d-field input, .d-field textarea { width: 100%; min-height: 58px; padding: 12px 16px; border-radius: 14px; border: 2px solid var(--d-line); background: var(--d-card); font-size: 19px; }
+.d-field input:focus, .d-field textarea:focus { outline: none; border-color: var(--d-brand); }
+.d-two, .d-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+
+.d-total { background: var(--d-total); color: #fff; border-radius: 18px; padding: 18px 20px; display: grid; gap: 2px; }
+.d-total b { font: 900 clamp(40px, 7vw, 56px)/1.1 Archivo, Inter, system-ui, sans-serif; }
+.d-total span { opacity: .9; }
+.d-total small { opacity: .9; font-size: 14px; }
+.d-total small:empty { display: none; }
+
+.d-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.d-pill { min-height: 52px; padding: 10px 18px; border-radius: 999px; border: 2px solid var(--d-line); background: var(--d-card); font-weight: 700; cursor: pointer; }
+.d-pill[aria-pressed="true"] { border-color: var(--d-brand); background: color-mix(in srgb, var(--d-brand) 10%, #fff); }
+.d-photo { display: flex; align-items: center; justify-content: center; min-height: 64px; border: 2px dashed var(--d-line); border-radius: 14px; background: var(--d-card); cursor: pointer; font-weight: 700; }
+.d-photo input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.d-proof-preview { max-height: 180px; max-width: 100%; border-radius: 10px; border: 1px solid var(--d-line); justify-self: start; }
+
+.d-done { justify-items: center; text-align: center; padding-top: 4vh; }
+.d-done .d-lead { max-width: 640px; }
+.d-done .d-big { max-width: 520px; }
+.d-check { width: 92px; height: 92px; border-radius: 50%; background: var(--d-ok); color: #fff; display: grid; place-items: center; font-size: 52px; font-weight: 800; }
+
+@media (min-width: 760px) {
+  .d-actions { grid-template-columns: 1fr 1fr; }
+  .d-actions .d-big.primary { grid-column: 1 / -1; min-height: 76px; font-size: 24px; }
+}
+@media (max-width: 520px) {
+  body { font-size: 17px; }
+  .d-head { padding: 10px 16px; gap: 10px; }
+  .d-logo, .d-mark { width: 40px; height: 40px; }
+  .d-lang button { padding: 6px 10px; font-size: 14px; }
+  .d-body { padding: 14px 16px 24px; }
+  .d-cars { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .d-car b { font-size: 16px; }
+}
+@media (max-width: 380px) { .d-name span { display: none; } }

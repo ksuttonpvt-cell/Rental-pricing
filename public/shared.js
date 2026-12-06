@@ -363,7 +363,7 @@
     const inRange = r => { const d = String(r.createdAt || "").slice(0, 10); return (!f.from || d >= f.from) && (!f.to || d <= f.to); };
     const rows = new Map();
     const blank = ref => ({ key: ref.slug || "", name: ref.name, category: ref.category, categoryName: ref.categoryName, group: ref.group,
-      inquiries: 0, quotes: 0, reservations: 0, pending: 0, completed: 0, canceled: 0, rentalDays: 0, revenue: 0, shuttle: 0, ready: 0, priceMatch: 0 });
+      inquiries: 0, quotes: 0, reservations: 0, pending: 0, completed: 0, canceled: 0, rentalDays: 0, revenue: 0, shuttle: 0, ready: 0, priceMatch: 0, desk: 0 });
     // Every active business shows, even with no requests yet, so quiet partners are visible.
     for (const cat of (site && site.partners) || []) for (const l of cat.locations || []) {
       if (l.active === false) continue;
@@ -386,6 +386,7 @@
       if (r.shuttle) row.shuttle++;
       if (r.ready) row.ready++;
       if (r.match) row.priceMatch++;
+      if (r.origin === "desk") row.desk++;
       list.push({ r, ref, stage: st });
     }
     let out = [...rows.values()].filter(row => (!f.group || row.group === f.group) && (!f.category || row.category === f.category || (f.category === "direct" && row.group === "direct")));
@@ -394,7 +395,7 @@
     const rank = (a, b) => b.completed - a.completed || b.revenue - a.revenue || b.inquiries - a.inquiries || a.name.localeCompare(b.name);
     out.sort(rank);
     const total = blank({ slug: "*", name: "All referrals", category: "", categoryName: "", group: "" });
-    out.forEach(row => { for (const k of ["inquiries", "quotes", "reservations", "pending", "completed", "canceled", "rentalDays", "shuttle", "ready", "priceMatch"]) total[k] += row[k]; total.revenue = round2(total.revenue + row.revenue); });
+    out.forEach(row => { for (const k of ["inquiries", "quotes", "reservations", "pending", "completed", "canceled", "rentalDays", "shuttle", "ready", "priceMatch", "desk"]) total[k] += row[k]; total.revenue = round2(total.revenue + row.revenue); });
     Object.assign(total, { quoteRate: rate(total.quotes, total.inquiries), reserveRate: rate(total.reservations, total.inquiries), conversion: rate(total.completed, total.inquiries) });
     const top = out.filter(row => row.group !== "direct" && row.inquiries > 0).slice(0, 5);
     return { rows: out, total, top, requests: list };

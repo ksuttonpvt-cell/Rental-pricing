@@ -406,7 +406,7 @@ function cleanSite(input, version) {
     })).filter(it => it.name),
   }));
   const sections = cleanSections(input.sections);
-  const reserved = new Set(["staff", "api", "vendor", "logos", "healthz"]);
+  const reserved = new Set(["staff", "api", "vendor", "logos", "healthz", "desk"]);
   const slugs = new Set();
   const slugOf = v => str(v, 40).toLowerCase().replace(/[^a-z0-9-]/g, "").replace(/^-+|-+$/g, "");
   const free = sl => sl && !reserved.has(sl) && !slugs.has(sl) && !!slugs.add(sl);
@@ -550,15 +550,19 @@ async function handle(req, res) {
 
     if (p === "/api/requests" && m === "POST") {
       if (site.settings.visitorSiteOn === false || site.settings.requestsOn === false) return json(res, 403, { error: "requests_off" });
-      if (limited("req:" + clientIp(req), 8, 3600e3)) return json(res, 429, { error: "rate_limited" });
       const b = await readBody(req, 2_600_000);
+      // A desk (lobby tablet or front desk) serves many guests from one place, so it gets more sends per hour.
+      const desk = b.desk === true;
+      if (limited((desk ? "desk:" : "req:") + clientIp(req), desk ? 40 : 8, 3600e3)) return json(res, 429, { error: "rate_limited" });
       if (b.company) return json(res, 200, { ok: true }); // spam trap field
       const name = str(b.name, 80), phone = str(b.phone, 40), email = str(b.email, 120);
       if (!name || (!phone && !email)) return json(res, 400, { error: "missing_contact" });
       let source = str(b.source, 40).toLowerCase().replace(/[^a-z0-9-]/g, "");
       if (!Rates.partnerOf(site, source)) source = "";
       const options = cleanOptions(b.options, source);
-      if (!options.length) return json(res, 400, { error: "no_options" });
+      // "Just asking for information" from a desk may come without a vehicle picked.
+      const infoOnly = desk && b.info === true;
+      if (!options.length && !(infoOnly && str(b.message, 1000))) return json(res, 400, { error: infoOnly ? "missing_question" : "no_options" });
       // Price match: the other company's total, where they saw it, and an optional screenshot.
       let match = null;
       if (b.match && typeof b.match === "object" && Rates.settingsOf(site).priceMatchNote) {
@@ -580,8 +584,15 @@ async function handle(req, res) {
         id: crypto.randomBytes(6).toString("hex"), createdAt: now, status: "new",
         name, phone, email, message: str(b.message, 1000), source,
         ready: b.ready === true, ...(match ? { match } : {}),
-        shuttle: b.shuttle === true && st.shuttleOn !== false && !!st.shuttleUrl,
-        stage: "inquiry", history: [{ stage: "inquiry", at: now, by: "customer" }], origin: "web", ...(ref ? { ref } : {}),
+        // Desk: rides are arranged by phone, so "I need the shuttle" counts even while the online shuttle link is off.
+        shuttle: desk ? b.ride === "shuttle" : b.shuttle === true && st.shuttleOn !== false && !!st.shuttleUrl,
+        stage: "inquiry", history: [{ stage: "inquiry", at: now, by: "customer" }], origin: desk ? "desk" : "web", ...(ref ? { ref } : {}),
+        ...(desk ? {
+          info: infoOnly, lang: b.lang === "es" ? "es" : "en",
+          reason: ["leisure", "service"].includes(b.reason) ? b.reason : "",
+          helper: str(b.helper, 80), helperRole: b.helperRole === "advisor" ? "advisor" : "staff",
+          ride: ["shuttle", "own", "here"].includes(b.ride) ? b.ride : "", pickup: b.ride === "shuttle" ? str(b.pickup, 200) : "",
+        } : {}),
         combined: !!b.combined && options.length > 1, options,
       });
       for (const old of requests.slice(2000)) removeProof(old.match && old.match.proof);
@@ -833,6 +844,9 @@ async function handle(req, res) {
   if (p === "/healthz") return send(res, 200, "ok", { "Content-Type": "text/plain", "Cache-Control": "no-store" });
   if (m !== "GET" && m !== "HEAD") return send(res, 405, "Method not allowed", { "Content-Type": "text/plain" });
   if (p === "/staff" || p === "/staff/") return serveFile(res, path.join(PUBLIC_DIR, "staff.html"));
+  // Touch-friendly desk view: /desk at the dealership, /<partner>/desk at a hotel, shop or agency.
+  const dm = p.toLowerCase().match(/^\/(?:([a-z0-9-]+)\/)?desk\/?$/);
+  if (dm) return serveFile(res, path.join(PUBLIC_DIR, "desk.html"), !dm[1] || Rates.partnerOf(site, dm[1]) ? 200 : 404);
   if (p === "/robots.txt") return send(res, 200, "User-agent: *\nDisallow: /staff\nDisallow: /api/\n", { "Content-Type": "text/plain" });
 
   // uploaded partner logos

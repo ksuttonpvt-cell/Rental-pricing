@@ -566,3 +566,8 @@ body.staff .login { margin-top: 12vh; }
   .top-nums { grid-column: 1 / -1; justify-content: flex-start; }
   .track-l { min-width: 0; width: 100%; }
 }
+
+/* Desk-view details on staff requests and partner cards */
+.rtag.desk { background: #e7efff; color: #1d4fa8; }
+.desk-line { margin: 6px 0; font-size: 14px; }
+.desk-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; width: 100%; margin-top: 4px; font-size: 14px; }

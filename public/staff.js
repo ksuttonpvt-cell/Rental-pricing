@@ -211,6 +211,18 @@
     } catch (err) { say(msg, err.message); }
   });
 
+  // What a desk-view customer told us: why they're here, who helped, and how they're getting here.
+  function deskHtml(r) {
+    const RIDE = { shuttle: "Needs the free shuttle (call to arrange)", own: "Has a ride / someone is bringing them", here: "Already at the dealership" };
+    const bits = [
+      r.reason && `<b>${r.reason === "service" ? "Service rental" : "Leisure"}</b>`,
+      r.helper && `${r.helperRole === "advisor" ? "Service advisor" : "Helped by"}: <b>${R.esc(r.helper)}</b>`,
+      r.ride && `${R.esc(RIDE[r.ride] || r.ride)}${r.pickup ? `, pick up at <b>${R.esc(r.pickup)}</b>` : ""}`,
+      r.lang === "es" && "Prefers <b>Spanish</b>",
+    ].filter(Boolean);
+    return bits.length ? `<p class="desk-line">${bits.join(" · ")}</p>` : "";
+  }
+
   // What the customer found elsewhere, against our price for the same request.
   function matchHtml(r) {
     const m = r.match, totals = (r.options || []).map(o => o.total);
@@ -230,12 +242,14 @@
     const partners = site.partners || [];
     $("req-list").innerHTML = list.length ? list.map(r => {
       const ref = R.requestRef(site, r);
-      const src = r.origin === "staff" ? `Logged by staff · ${ref.slug ? ref.name : "no partner"}` : ref.slug ? `Referred by ${ref.name}` : "Main visitor link";
+      const src = r.origin === "staff" ? `Logged by staff · ${ref.slug ? ref.name : "no partner"}`
+        : r.origin === "desk" ? `Desk view · ${ref.slug ? ref.name : "dealership"}` : ref.slug ? `Referred by ${ref.name}` : "Main visitor link";
       return `<article class="req ${r.status !== "done" ? "new" : ""}" data-id="${R.esc(r.id)}">
-        <div class="req-head"><h3>${R.esc(r.name)}${r.ready ? `<span class="rtag ready">Ready to rent</span>` : ""}${r.match ? `<span class="rtag match">Price match</span>` : ""}</h3><span class="muted">${new Date(r.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} · ${R.esc(src)}</span></div>
+        <div class="req-head"><h3>${R.esc(r.name)}${r.ready ? `<span class="rtag ready">Ready to rent</span>` : ""}${r.match ? `<span class="rtag match">Price match</span>` : ""}${r.info ? `<span class="rtag">Question</span>` : ""}${r.origin === "desk" ? `<span class="rtag desk">Desk</span>` : ""}</h3><span class="muted">${new Date(r.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} · ${R.esc(src)}</span></div>
         <p>${[r.phone, r.email].filter(Boolean).map(R.esc).join(" · ")}</p>
         <ul class="money">${(r.options || []).map((o, i) => `<li>Option ${i + 1}: ${R.esc(o.model ? o.model + " · " : "")}${R.esc(o.itemName)}, ${R.esc(R.lenName(o.days))}${o.mode === "dates" && o.start ? ` (${R.esc(R.niceDate(o.start))} to ${R.esc(R.niceDate(o.end))})` : ""}: <b>${R.fmt(o.total)}</b></li>`).join("")}
           ${r.combined ? `<li>Renting all together: <b>${R.fmt((r.options || []).reduce((s, o) => s + o.total, 0))}</b></li>` : ""}</ul>
+        ${r.origin === "desk" ? deskHtml(r) : ""}
         ${r.match ? matchHtml(r) : ""}
         ${r.message ? `<p class="muted">“${R.esc(r.message)}”</p>` : ""}
         ${trackHtml(r)}
@@ -481,7 +495,7 @@
   }
 
   /* Partner pages: categories (e.g. Body shop) and their locations (e.g. ABC Collision) */
-  const RESERVED = ["staff", "api", "vendor", "logos", "healthz"];
+  const RESERVED = ["staff", "api", "vendor", "logos", "healthz", "desk"];
   const slugify = v => String(v || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
   const pageUrl = slug => `${location.origin}/${slug || ""}`;
   const allSlugs = () => (site.partners || []).flatMap(c => [c.slug, ...(c.locations || []).map(l => l.slug)]);
@@ -498,7 +512,12 @@
   const linkActions = (slug, name) => `
     <button class="btn small" type="button" data-act="copy" data-url="${R.esc(pageUrl(slug))}">Copy link</button>
     <button class="btn small" type="button" data-act="png" data-url="${R.esc(pageUrl(slug))}" data-name="${R.esc(slug || "main")}">Download QR code</button>
-    <button class="btn small" type="button" data-act="print" data-slug="${R.esc(slug)}">Print sign</button>`;
+    <button class="btn small" type="button" data-act="print" data-slug="${R.esc(slug)}">Print sign</button>
+    <span class="desk-links"><b>Desk view</b> <span class="muted">(touch screen, English &amp; Spanish)</span>
+      <a class="btn small" href="${R.esc(deskUrl(slug))}" target="_blank" rel="noopener">Open</a>
+      <button class="btn small" type="button" data-act="copy" data-url="${R.esc(deskUrl(slug))}">Copy link</button>
+      <button class="btn small" type="button" data-act="png" data-url="${R.esc(deskUrl(slug))}" data-name="${R.esc((slug || "main") + "-desk")}">QR code</button></span>`;
+  const deskUrl = slug => `${location.origin}/${slug ? slug + "/" : ""}desk`;
 
   function catEditorHtml(c) {
     return `<div class="pc-edit">
@@ -831,7 +850,7 @@
     const T = rep.total;
     const kpi = (label, value, sub) => `<div class="kpi"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
     $("rp-kpis").innerHTML = [
-      kpi("Inquiries", T.inquiries, `${T.ready} ready to rent · ${T.priceMatch} price match`),
+      kpi("Inquiries", T.inquiries, `${T.ready} ready to rent · ${T.desk} from desk view · ${T.priceMatch} price match`),
       kpi("Quotes", T.quotes, `${pct(T.quoteRate)} of inquiries`),
       kpi("Reservations", T.reservations, `${T.pending} pending pick-up`),
       kpi("Completed rentals", T.completed, `${pct(T.conversion)} conversion`),
@@ -847,7 +866,7 @@
       </div>`).join("") : `<div class="empty">No partner referrals in these dates yet. Give partners their QR code from Partner pages.</div>`;
     const cols = [["Partner", r => `<b>${R.esc(r.name)}</b><br><span class="muted">${R.esc(r.categoryName)}</span>`], ["Inquiries", r => r.inquiries], ["Quotes", r => r.quotes],
       ["Reserved", r => `${r.reservations}${r.pending ? ` <span class="muted">(${r.pending} pending)</span>` : ""}`], ["Completed", r => r.completed], ["Canceled", r => r.canceled],
-      ["Days", r => r.rentalDays], ["Revenue", r => R.fmt(r.revenue)], ["Shuttle", r => r.shuttle], ["Conversion", r => pct(r.conversion)]];
+      ["Days", r => r.rentalDays], ["Revenue", r => R.fmt(r.revenue)], ["Shuttle", r => r.shuttle], ["Desk", r => r.desk], ["Conversion", r => pct(r.conversion)]];
     const rows = rep.rows;
     $("rp-table").innerHTML = `<thead><tr>${cols.map(([h]) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${cols.map(([, fn]) => `<td>${fn(r)}</td>`).join("")}</tr>`).join("")}</tbody>
       <tfoot><tr>${cols.map(([h, fn], i) => `<td>${i ? fn(T) : "<b>Total</b>"}</td>`).join("")}</tr></tfoot>`;
@@ -868,18 +887,20 @@
   $("rp-csv").addEventListener("click", () => {
     if (!lastReport) return;
     const { rep } = lastReport;
-    const head = ["Partner", "Category", "Pricing", "Inquiries", "Ready to rent", "Price match", "Quotes", "Reservations", "Pending reservations", "Completed rentals", "Canceled", "Rental days", "Confirmed revenue", "Shuttle requests", "Quote rate", "Reservation rate", "Conversion rate"];
-    const line = r => [r.name, r.categoryName, r.group === "leisure" ? "Leisure" : r.group === "repair" ? "Repair" : r.group === "direct" ? "Main" : "", r.inquiries, r.ready, r.priceMatch, r.quotes, r.reservations, r.pending, r.completed, r.canceled, r.rentalDays, r.revenue.toFixed(2), r.shuttle, pct(r.quoteRate), pct(r.reserveRate), pct(r.conversion)];
+    const head = ["Partner", "Category", "Pricing", "Inquiries", "From desk view", "Ready to rent", "Price match", "Quotes", "Reservations", "Pending reservations", "Completed rentals", "Canceled", "Rental days", "Confirmed revenue", "Shuttle requests", "Quote rate", "Reservation rate", "Conversion rate"];
+    const line = r => [r.name, r.categoryName, r.group === "leisure" ? "Leisure" : r.group === "repair" ? "Repair" : r.group === "direct" ? "Main" : "", r.inquiries, r.desk, r.ready, r.priceMatch, r.quotes, r.reservations, r.pending, r.completed, r.canceled, r.rentalDays, r.revenue.toFixed(2), r.shuttle, pct(r.quoteRate), pct(r.reserveRate), pct(r.conversion)];
     downloadCsv(csvName("report"), [head, ...rep.rows.map(line), line(Object.assign({}, rep.total, { name: "TOTAL", categoryName: "" }))]);
   });
   $("rp-csv-req").addEventListener("click", () => {
     if (!lastReport) return;
     // One line per request. Names only: no phone numbers or emails in exports.
-    const head = ["Date", "Customer", "Partner", "Category", "Step", "Ready to rent", "Price match", "Shuttle", "Estimated total (not revenue)", "Confirmed rental days", "Confirmed revenue", "Logged by staff"];
-    const lines = lastReport.rep.requests.map(({ r, ref, stage }) => [String(r.createdAt).slice(0, 10), r.name, ref.name, ref.categoryName, R.STAGE_NAMES[stage],
-      r.ready ? "yes" : "", r.match ? `${r.match.company} ${r.match.total}` : "", r.shuttle ? "yes" : "",
+    const head = ["Date", "Customer", "Partner", "Category", "Came from", "Step", "Ready to rent", "Question only", "Reason", "Advisor or helper", "Getting here", "Pickup spot", "Language", "Price match", "Shuttle", "Estimated total (not revenue)", "Confirmed rental days", "Confirmed revenue"];
+    const lines = lastReport.rep.requests.map(({ r, ref, stage }) => [String(r.createdAt).slice(0, 10), r.name, ref.name, ref.categoryName,
+      r.origin === "desk" ? "Desk view" : r.origin === "staff" ? "Logged by staff" : "Website", R.STAGE_NAMES[stage],
+      r.ready ? "yes" : "", r.info ? "yes" : "", r.reason || "", r.helper || "", { shuttle: "Needs shuttle", own: "Has a ride", here: "Already here" }[r.ride] || "", r.pickup || "", r.lang === "es" ? "Spanish" : "",
+      r.match ? `${r.match.company} ${r.match.total}` : "", r.shuttle ? "yes" : "",
       estimateOf(r).toFixed(2),
-      stage === "completed" ? r.rentalDays : "", stage === "completed" ? Number(r.revenue).toFixed(2) : "", r.origin === "staff" ? "yes" : ""]);
+      stage === "completed" ? r.rentalDays : "", stage === "completed" ? Number(r.revenue).toFixed(2) : ""]);
     downloadCsv(csvName("requests"), [head, ...lines]);
   });
 
