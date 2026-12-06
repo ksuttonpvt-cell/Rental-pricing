@@ -219,6 +219,12 @@
       $("r-shuttle-text").textContent = `I'd like the free shuttle ride to pick it up${miles ? ` (within ${miles} miles)` : ""}`;
       $("v-shuttle").href = st.shuttleUrl; $("v-shuttle-wrap").hidden = false;
       if (miles) $("v-shuttle").textContent = `Need a ride? Request a free shuttle (within ${miles} miles)`;
+    } else if (st.directPhone || st.phone) {
+      // Shuttle switched off: the same spot becomes a way to call the dealership about a ride.
+      const tel = st.directPhone || st.phone;
+      $("shuttle-note").textContent = "Give us a call and we'll help you work out how to get here.";
+      const a = $("shuttle-link"); a.href = telHref(tel); a.removeAttribute("target"); a.textContent = `Call ${tel}`;
+      $("shuttle-box").hidden = false;
     }
     renderNeedsAndFaq(st);
     if (st.directPhone) { $("v-direct-wrap").hidden = false; $("v-direct").textContent = st.directPhone; $("v-direct").href = telHref(st.directPhone); }
