@@ -152,6 +152,28 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     console.log("Page backgrounds restored on the main and Service pages.");
   }
 }
+// One time: first partner businesses (asked for by the owner). A marker file keeps this from
+// running again, so a business deleted later on the Partner pages tab stays deleted.
+{
+  const marker = path.join(DATA_DIR, ".added-partner-businesses-1");
+  if (site && Array.isArray(site.partners) && !fs.existsSync(marker)) {
+    const taken = new Set(site.partners.flatMap(c => [c.slug, ...(c.locations || []).map(l => l.slug)]));
+    const added = [];
+    for (const [cat, name, slug] of [["hotels", "Hotel Boulderado", "hotel-boulderado"], ["body-shop", "ABC Collision", "abc-collision"]]) {
+      const c = site.partners.find(x => x.slug === cat);
+      if (!c || taken.has(slug) || (c.locations || []).some(l => l.name.toLowerCase() === name.toLowerCase())) continue;
+      c.locations = [...(c.locations || []), { name, slug, headline: "", message: "", logo: "", useOwnPrices: false, sections: [],
+        contact: "", phone: "", email: "", notes: "", active: true, addedAt: new Date().toISOString() }];
+      added.push(`${name} (${c.label}, /${slug})`);
+    }
+    if (added.length) {
+      site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+      console.log(`Partner businesses added: ${added.join(", ")}.`);
+    }
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time: moved from HyperDrive to Dealerware, so "Start your rental" opens our own
 // "I'm ready to rent" form instead of the old HyperDrive link.
 if (site && site.settings && /^https:\/\/hyperdrivepro\.com\//.test(site.settings.startUrl || "")) {
