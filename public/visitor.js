@@ -215,6 +215,8 @@
       const miles = Number(st.shuttleMiles);
       $("shuttle-note").textContent = `Our free shuttle can bring you to pick it up${miles ? ` if you're within ${miles} miles` : ""}.`;
       $("shuttle-link").href = st.shuttleUrl; $("shuttle-box").hidden = false;
+      $("r-shuttle-wrap").hidden = false;
+      $("r-shuttle-text").textContent = `I'd like the free shuttle ride to pick it up${miles ? ` (within ${miles} miles)` : ""}`;
       $("v-shuttle").href = st.shuttleUrl; $("v-shuttle-wrap").hidden = false;
       if (miles) $("v-shuttle").textContent = `Need a ride? Request a free shuttle (within ${miles} miles)`;
     }
@@ -346,7 +348,7 @@
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name, phone, email, message: $("r-msg").value.trim(), company: $("r-company").value,
-          ready: $("r-ready").checked, ...(match ? { match } : {}),
+          ready: $("r-ready").checked, shuttle: !$("r-shuttle-wrap").hidden && $("r-shuttle").checked, ...(match ? { match } : {}),
           source: slug || "", combined: rows.length > 1 && $("q-combined").checked,
           options: rows.map(r => ({ itemId: r.item.id, model: r.model, mode: r.mode, days: r.days, start: r.start, end: r.end }))
         })

@@ -332,6 +332,74 @@
     return L.join("\n");
   }
 
+  /* ---------- Partner performance report ----------
+     Built only from requests.json and the partner pages (see docs/partner-report.md). */
+  const STAGES = ["inquiry", "quoted", "reserved", "completed", "canceled"];
+  const STAGE_NAMES = { inquiry: "Inquiry", quoted: "Quote sent", reserved: "Reserved", completed: "Completed", canceled: "Canceled" };
+  const LEISURE = ["hotels", "travel-agents"];
+  // Leisure partners (hotels, travel agents) use the main prices; repair partners have their own.
+  const groupOf = cat => cat && (cat.group === "leisure" || cat.group === "repair") ? cat.group : (cat && LEISURE.includes(cat.slug) ? "leisure" : "repair");
+  // Who referred a request: a single business (location), a category's general link, or nobody (main site).
+  function refOf(site, slug) {
+    const p = partnerOf(site, slug);
+    if (!p) return { slug: "", name: "Main site (no partner)", category: "", categoryName: "Direct", group: "direct" };
+    const cat = p.kind === "location" ? p.category : p;
+    return { slug: p.slug, name: p.kind === "location" ? p.label : `${cat.label} (general link)`, category: cat.slug, categoryName: cat.label, group: groupOf(cat) };
+  }
+  const stageOf = r => STAGES.includes(r && r.stage) ? r.stage : "inquiry";
+  // Has the request ever reached this stage? (A canceled reservation still counts as a reservation made.)
+  function reached(r, stage) {
+    const order = { inquiry: 0, quoted: 1, reserved: 2, completed: 3 };
+    const seen = [stageOf(r), ...((r && r.history) || []).map(h => h.stage)];
+    return seen.some(s => s !== "canceled" && order[s] >= order[stage]);
+  }
+  // A request's referral: the saved snapshot if there is one, else worked out from its source now.
+  function requestRef(site, r) {
+    const now = refOf(site, r.source);
+    if (r.ref && r.ref.slug && !partnerOf(site, r.ref.slug)) return Object.assign({ categoryName: r.ref.category || "" }, r.ref); // business since removed
+    return now;
+  }
+  function partnerReport(site, requests, f = {}) {
+    const inRange = r => { const d = String(r.createdAt || "").slice(0, 10); return (!f.from || d >= f.from) && (!f.to || d <= f.to); };
+    const rows = new Map();
+    const blank = ref => ({ key: ref.slug || "", name: ref.name, category: ref.category, categoryName: ref.categoryName, group: ref.group,
+      inquiries: 0, quotes: 0, reservations: 0, pending: 0, completed: 0, canceled: 0, rentalDays: 0, revenue: 0, shuttle: 0, ready: 0, priceMatch: 0 });
+    // Every active business shows, even with no requests yet, so quiet partners are visible.
+    for (const cat of (site && site.partners) || []) for (const l of cat.locations || []) {
+      if (l.active === false) continue;
+      const ref = refOf(site, l.slug); rows.set(ref.slug, blank(ref));
+    }
+    const list = [];
+    for (const r of requests || []) {
+      if (!inRange(r)) continue;
+      const ref = requestRef(site, r);
+      if (f.group && ref.group !== f.group) continue;
+      if (f.category && ref.category !== f.category && !(f.category === "direct" && ref.group === "direct")) continue;
+      if (!rows.has(ref.slug)) rows.set(ref.slug, blank(ref));
+      const row = rows.get(ref.slug), st = stageOf(r);
+      row.inquiries++;
+      if (reached(r, "quoted")) row.quotes++;
+      if (reached(r, "reserved")) row.reservations++;
+      if (st === "reserved") row.pending++;
+      if (st === "completed") { row.completed++; row.rentalDays += Number(r.rentalDays) || 0; row.revenue = round2(row.revenue + (Number(r.revenue) || 0)); }
+      if (st === "canceled") row.canceled++;
+      if (r.shuttle) row.shuttle++;
+      if (r.ready) row.ready++;
+      if (r.match) row.priceMatch++;
+      list.push({ r, ref, stage: st });
+    }
+    let out = [...rows.values()].filter(row => (!f.group || row.group === f.group) && (!f.category || row.category === f.category || (f.category === "direct" && row.group === "direct")));
+    const rate = (a, b) => b ? a / b : 0;
+    out.forEach(row => Object.assign(row, { quoteRate: rate(row.quotes, row.inquiries), reserveRate: rate(row.reservations, row.inquiries), conversion: rate(row.completed, row.inquiries) }));
+    const rank = (a, b) => b.completed - a.completed || b.revenue - a.revenue || b.inquiries - a.inquiries || a.name.localeCompare(b.name);
+    out.sort(rank);
+    const total = blank({ slug: "*", name: "All referrals", category: "", categoryName: "", group: "" });
+    out.forEach(row => { for (const k of ["inquiries", "quotes", "reservations", "pending", "completed", "canceled", "rentalDays", "shuttle", "ready", "priceMatch"]) total[k] += row[k]; total.revenue = round2(total.revenue + row.revenue); });
+    Object.assign(total, { quoteRate: rate(total.quotes, total.inquiries), reserveRate: rate(total.reservations, total.inquiries), conversion: rate(total.completed, total.inquiries) });
+    const top = out.filter(row => row.group !== "direct" && row.inquiries > 0).slice(0, 5);
+    return { rows: out, total, top, requests: list };
+  }
+
   // Other rental companies customers can compare with (price match).
   const RIVALS = [
     { name: "Enterprise", url: "https://www.enterprise.com" }, { name: "Hertz", url: "https://www.hertz.com" },
@@ -339,7 +407,7 @@
     { name: "National", url: "https://www.nationalcar.com" },
   ];
 
-  const api = { RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

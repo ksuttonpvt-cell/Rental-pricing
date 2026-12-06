@@ -83,6 +83,8 @@
     document.querySelectorAll("[data-panel]").forEach(p => p.hidden = p.dataset.panel !== t.dataset.tab);
     if (t.dataset.tab === "requests") loadRequests();
     if (t.dataset.tab === "pricecheck") openPriceCheck();
+    if (t.dataset.tab === "report") openReport();
+    if (t.dataset.tab === "quotes") drawLogBox();
     if (t.dataset.tab === "accounts" && me.admin) loadUsers();
     if (t.dataset.tab === "server") openServerTab();
     if (t.dataset.tab === "design") openDesign();
@@ -111,9 +113,49 @@
     const subject = rows.length === 1 ? `Rental estimate: ${R.optionLabel(rows[0])}, ${R.plural(rows[0].days, "day")}` : `Rental estimates: ${rows.length} options`;
     $("mail-link").href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
   }
+  /* Quote Builder → partner report: a quote opened from a request marks it "Quote sent" when
+     copied or emailed; any other quote can be logged with who referred the customer. */
+  let linkedReq = null;
+  function drawLogBox() {
+    $("log-linked").hidden = !linkedReq; $("log-new").hidden = !!linkedReq;
+    if (linkedReq) {
+      const st = R.stageOf(linkedReq);
+      $("log-linked-text").textContent = st === "inquiry"
+        ? `This quote is for ${linkedReq.name}'s request. Copying or emailing it marks the request as "Quote sent" in Requests.`
+        : `This quote is for ${linkedReq.name}'s request (step: ${R.STAGE_NAMES[st]}).`;
+    } else {
+      const keep = $("q-ref").value;
+      $("q-ref").outerHTML = refSelect(keep, 'id="q-ref"');
+    }
+  }
+  async function markQuoted() {
+    if (!linkedReq || R.stageOf(linkedReq) !== "inquiry") return;
+    try { await patchReq(linkedReq.id, { stage: "quoted" }); linkedReq.stage = "quoted"; drawLogBox(); loadRequests(); } catch {}
+  }
+  $("mail-link").addEventListener("click", markQuoted);
+  $("log-unlink").addEventListener("click", () => { linkedReq = null; drawLogBox(); });
+  $("log-btn").addEventListener("click", async () => {
+    const rows = builder.rows(), msg = $("log-msg");
+    const name = $("q-name").value.trim();
+    if (!name) { say(msg, "Enter the customer's name at the top first."); $("q-name").focus(); return; }
+    if (!rows.length) { say(msg, "Add at least one vehicle first."); return; }
+    $("log-btn").disabled = true;
+    try {
+      await api("/api/requests/log", { method: "POST", body: {
+        name, phone: $("q-phone").value.trim(), source: $("q-ref").value, shuttle: $("q-shuttle").checked,
+        combined: rows.length > 1 && $("q-combined").checked,
+        options: rows.map(r => ({ itemId: r.item.id, model: r.model, mode: r.mode, days: r.days, start: r.start, end: r.end })),
+      } });
+      say(msg, "Logged. It's in Requests as \"Quote sent\".", true);
+      $("q-phone").value = ""; $("q-shuttle").checked = false;
+      loadRequests();
+    } catch (err) { say(msg, err.message); } finally { $("log-btn").disabled = false; }
+  });
+
   $("add-opt").addEventListener("click", () => builder.add());
   ["q-name", "q-compare", "q-combined"].forEach(id => $(id).addEventListener("input", () => updateEmail(null, builder.rows().length)));
   $("q-combined").addEventListener("change", () => updateEmail(null, builder.rows().length));
+  $("copy-btn").addEventListener("click", markQuoted);
   $("copy-btn").addEventListener("click", () => {
     const ta = $("q-email");
     const done = m => { $("copied").textContent = m; $("copied").hidden = false; setTimeout(() => $("copied").hidden = true, 2500); };
@@ -128,6 +170,47 @@
     $("req-badge").hidden = !n; $("req-badge").textContent = n;
     renderRequests();
   }
+  // Referral, step (inquiry → completed) and shuttle, for the partner report.
+  const refSelect = (selected, attrs) => `<select ${attrs}>
+    <option value="">Main site (no partner)</option>
+    ${(site.partners || []).map(c => `<optgroup label="${R.esc(c.label)}">
+      <option value="${R.esc(c.slug)}" ${selected === c.slug ? "selected" : ""}>${R.esc(c.label)} (general link)</option>
+      ${(c.locations || []).filter(l => l.active !== false || l.slug === selected).map(l => `<option value="${R.esc(l.slug)}" ${selected === l.slug ? "selected" : ""}>${R.esc(l.name)}</option>`).join("")}
+    </optgroup>`).join("")}</select>`;
+  function trackHtml(r) {
+    const st = R.stageOf(r), last = (r.history || []).slice(-1)[0];
+    const est = (r.options || [])[0];
+    return `<div class="track">
+      <div class="track-row"><span class="track-l">Step</span><div class="steps" role="group" aria-label="Step">
+        ${R.STAGES.map(x => `<button type="button" class="step ${x}" data-stage="${x}" aria-pressed="${x === st}">${R.STAGE_NAMES[x]}</button>`).join("")}
+      </div></div>
+      ${st === "completed" ? `<p class="done-line">Completed: <b>${R.esc(R.lenName(r.rentalDays || 0))}</b> · <b>${R.fmt(r.revenue || 0)}</b> confirmed revenue</p>` : ""}
+      <div class="complete-form" data-complete hidden>
+        <div class="field"><label>Rental days <span class="hint">(from the contract)</span></label><input type="number" min="1" max="365" step="1" data-k="days" value="${R.esc(r.rentalDays || (est && est.days) || "")}"></div>
+        <div class="field"><label>Total charged <span class="hint">(from the contract)</span></label><input type="number" min="0" step="0.01" inputmode="decimal" data-k="revenue" value="${r.revenue != null ? R.esc(r.revenue) : ""}" placeholder="0.00"></div>
+        <div class="actions"><button type="button" class="btn small primary" data-act="complete">Save as completed</button><button type="button" class="btn small ghost" data-act="complete-cancel">Cancel</button></div>
+        <p class="muted" style="font-size:12px;margin:0;grid-column:1/-1">Only the confirmed total counts as revenue. Estimates${est ? ` (like ${R.fmt(est.total)})` : ""} never do.</p>
+      </div>
+      <div class="track-row wrap">
+        <label class="track-l" for="ref-${R.esc(r.id)}">Referred by</label>${refSelect(r.source || "", `id="ref-${R.esc(r.id)}" data-ref`)}
+        <label class="check" style="margin:0"><input type="checkbox" data-shuttle ${r.shuttle ? "checked" : ""}> Shuttle ride requested</label>
+      </div>
+      ${last && last.by && last.by !== "customer" ? `<p class="muted" style="font-size:12px;margin:0">Last step: ${R.esc(R.STAGE_NAMES[last.stage] || last.stage)} by ${R.esc(last.by)}, ${new Date(last.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</p>` : ""}
+      <span data-msg role="status"></span>
+    </div>`;
+  }
+  const patchReq = (id, body) => api(`/api/requests/${encodeURIComponent(id)}`, { method: "PATCH", body });
+  $("req-list").addEventListener("change", async e => {
+    const card = e.target.closest("[data-id]"); if (!card) return;
+    const msg = card.querySelector("[data-msg]");
+    try {
+      if (e.target.matches("[data-ref]")) await patchReq(card.dataset.id, { source: e.target.value });
+      else if (e.target.matches("[data-shuttle]")) await patchReq(card.dataset.id, { shuttle: e.target.checked });
+      else return;
+      say(msg, "Saved.", true); loadRequests();
+    } catch (err) { say(msg, err.message); }
+  });
+
   // What the customer found elsewhere, against our price for the same request.
   function matchHtml(r) {
     const m = r.match, totals = (r.options || []).map(o => o.total);
@@ -146,7 +229,8 @@
     const list = requests.filter(r => showDone || r.status !== "done");
     const partners = site.partners || [];
     $("req-list").innerHTML = list.length ? list.map(r => {
-      const src = r.source ? R.sourceLabel(site, r.source) : "Main visitor link";
+      const ref = R.requestRef(site, r);
+      const src = r.origin === "staff" ? `Logged by staff · ${ref.slug ? ref.name : "no partner"}` : ref.slug ? `Referred by ${ref.name}` : "Main visitor link";
       return `<article class="req ${r.status !== "done" ? "new" : ""}" data-id="${R.esc(r.id)}">
         <div class="req-head"><h3>${R.esc(r.name)}${r.ready ? `<span class="rtag ready">Ready to rent</span>` : ""}${r.match ? `<span class="rtag match">Price match</span>` : ""}</h3><span class="muted">${new Date(r.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} · ${R.esc(src)}</span></div>
         <p>${[r.phone, r.email].filter(Boolean).map(R.esc).join(" · ")}</p>
@@ -154,6 +238,7 @@
           ${r.combined ? `<li>Renting all together: <b>${R.fmt((r.options || []).reduce((s, o) => s + o.total, 0))}</b></li>` : ""}</ul>
         ${r.match ? matchHtml(r) : ""}
         ${r.message ? `<p class="muted">“${R.esc(r.message)}”</p>` : ""}
+        ${trackHtml(r)}
         <div class="actions">
           <button class="btn small" data-act="quote">Open in quote builder</button>
           <button class="btn small" data-act="${r.status === "done" ? "reopen" : "done"}">${r.status === "done" ? "Mark as new" : "Mark as finished"}</button>
@@ -165,8 +250,23 @@
   $("show-done").addEventListener("change", renderRequests);
   $("reload-req").addEventListener("click", loadRequests);
   $("req-list").addEventListener("click", async e => {
+    const sb = e.target.closest("[data-stage]");
+    if (sb) {
+      const card = sb.closest("[data-id]"), msg = card.querySelector("[data-msg]");
+      if (sb.dataset.stage === "completed") { const f = card.querySelector("[data-complete]"); f.hidden = false; f.querySelector('[data-k="revenue"]').focus(); return; }
+      try { await patchReq(card.dataset.id, { stage: sb.dataset.stage }); loadRequests(); } catch (err) { say(msg, err.message); }
+      return;
+    }
     const b = e.target.closest("[data-act]"); if (!b) return;
     const card = b.closest("[data-id]"); const r = requests.find(x => x.id === card.dataset.id);
+    if (b.dataset.act === "complete-cancel") { card.querySelector("[data-complete]").hidden = true; return; }
+    if (b.dataset.act === "complete") {
+      const f = card.querySelector("[data-complete]"), msg = card.querySelector("[data-msg]");
+      const days = f.querySelector('[data-k="days"]').value, revenue = f.querySelector('[data-k="revenue"]').value;
+      if (revenue.trim() === "") { say(msg, "Enter the confirmed total charged, from the contract."); return; }
+      try { await patchReq(r.id, { stage: "completed", rentalDays: Number(days), revenue: Number(revenue) }); loadRequests(); } catch (err) { say(msg, err.message); }
+      return;
+    }
     if (b.dataset.act === "quote") {
       builder.reset();
       // replace the blank option with the request's options
@@ -186,6 +286,7 @@
         if (o.mode === "dates") { set("start", o.start); set("end", o.end); } else set("days", o.days);
       });
       $("q-name").value = r.name; $("q-combined").checked = !!r.combined;
+      linkedReq = r;
       updateEmail(null, rows.length);
       document.querySelector('[data-tab="quotes"]').click();
       return;
@@ -451,6 +552,14 @@
         <div class="field"><label for="le-headline">Page headline</label><input id="le-headline" value="${R.esc(l.headline || "")}" maxlength="100" placeholder="${R.esc((l.name || "Business") + " customer rental rates")}"></div>
         <div class="field"><label for="le-message">Welcome message <span class="hint">(blank = the category's)</span></label><textarea id="le-message" rows="2" maxlength="300" placeholder="${R.esc(cat.message || "")}">${R.esc(l.message || "")}</textarea></div>
       </div>
+      <h4 class="ed-h">Business details <span class="hint">(staff only, never shown on the page)</span></h4>
+      <div class="ed-settings">
+        <div class="field"><label for="le-contact">Contact person</label><input id="le-contact" value="${R.esc(l.contact || "")}" maxlength="80"></div>
+        <div class="field"><label for="le-phone">Phone</label><input id="le-phone" type="tel" value="${R.esc(l.phone || "")}" maxlength="40"></div>
+        <div class="field"><label for="le-email">Email</label><input id="le-email" type="email" value="${R.esc(l.email || "")}" maxlength="120"></div>
+        <div class="field"><label for="le-notes">Notes</label><textarea id="le-notes" rows="2" maxlength="1000">${R.esc(l.notes || "")}</textarea></div>
+      </div>
+      <label class="check"><input type="checkbox" id="le-active" ${l.active === false ? "" : "checked"}> Active partner <span class="hint">(unticked: hidden from report filters and staff lists; the link and QR code keep working)</span></label>
       <div class="logo-row">
         <div class="logo-box">${l.logo ? `<img src="/logos/${R.esc(l.logo)}" alt="${R.esc(l.name)} logo">` : `<span class="muted">No logo</span>`}</div>
         <div class="field" style="margin:0">
@@ -512,9 +621,9 @@
                 ${l.slug ? `<div class="qr small">${qrSvg(pageUrl(l.slug))}</div>` : `<div class="qr small"></div>`}
                 ${L.logo ? `<img class="loc-logo" src="/logos/${R.esc(L.logo)}" alt="">` : ""}
                 <div class="pc-info">
-                  <h4>${R.esc(L.name || "New location")}</h4>
+                  <h4>${R.esc(L.name || "New location")}${l.active === false ? ` <span class="rtag">Inactive</span>` : ""}</h4>
                   ${l.slug ? `<a class="link-url" href="${R.esc(pageUrl(l.slug))}" target="_blank" rel="noopener">${R.esc(pageUrl(l.slug))}</a>` : ""}
-                  <p class="muted">${R.esc(prices)}</p>
+                  <p class="muted">${R.esc(prices)}${l.contact || l.phone ? ` · ${R.esc([l.contact, l.phone].filter(Boolean).join(", "))}` : ""}</p>
                   ${l.slug ? `<div class="actions"><button class="btn small ${editingLoc ? "" : "primary"}" type="button" data-act="edit-loc">${editingLoc ? "Close editor" : "Edit"}</button>${linkActions(l.slug, l.name)}</div>` : ""}
                 </div>
               </div>
@@ -563,7 +672,8 @@
         whyTitle: v("ce-whyTitle"), why: lines("ce-why"), pricingTitle: v("ce-pricingTitle"),
       });
     } else {
-      Object.assign(draft, { name: v("le-name"), slug: slugify(v("le-slug")), headline: v("le-headline"), message: v("le-message") });
+      Object.assign(draft, { name: v("le-name"), slug: slugify(v("le-slug")), headline: v("le-headline"), message: v("le-message"),
+        contact: v("le-contact"), phone: v("le-phone"), email: v("le-email"), notes: v("le-notes"), active: $("le-active") ? $("le-active").checked : draft.active !== false });
     }
   }
   function slugProblem(slug, own) {
@@ -645,7 +755,7 @@
     if (act === "cancel") return stopEdit();
     if (act === "edit-cat") return isOpen("cat", catSlug) ? stopEdit() : startEdit("cat", catSlug, null, false, cat);
     if (act === "edit-loc") return isOpen("loc", catSlug, locSlug) ? stopEdit() : startEdit("loc", catSlug, locSlug, false, cat.locations.find(l => l.slug === locSlug));
-    if (act === "add-loc") return startEdit("loc", catSlug, "\u0000new", true, { name: "", slug: "", headline: "", message: "", logo: "", useOwnPrices: false, sections: [] });
+    if (act === "add-loc") return startEdit("loc", catSlug, "\u0000new", true, { name: "", slug: "", headline: "", message: "", logo: "", useOwnPrices: false, sections: [], contact: "", phone: "", email: "", notes: "", active: true });
     if (act === "photo-remove") { readEditor(); draft.content.photo = ""; return renderPartners(); }
     if (act === "logo-remove") { readEditor(); draft.logo = ""; return renderPartners(); }
 
@@ -687,6 +797,91 @@
     }
   });
   function isOpen(type, cat, loc) { return editing && editing.type === type && editing.cat === cat && (type === "cat" || editing.loc === loc); }
+
+  /* Partner report: built from Requests (see docs/partner-report.md). Staff only. */
+  let lastReport = null;
+  const pct = x => `${Math.round(x * 100)}%`;
+  function reportRange() {
+    const t = new Date(), y = t.getFullYear(), m = t.getMonth(), iso = d => R.isoDate(new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())));
+    switch ($("rp-range").value) {
+      case "month": return { from: iso(new Date(y, m, 1)), to: iso(t) };
+      case "lastmonth": return { from: iso(new Date(y, m - 1, 1)), to: iso(new Date(y, m, 0)) };
+      case "90": return { from: iso(new Date(y, m, t.getDate() - 89)), to: iso(t) };
+      case "year": return { from: iso(new Date(y, 0, 1)), to: iso(t) };
+      case "custom": return { from: $("rp-from").value, to: $("rp-to").value };
+      default: return { from: "", to: "" };
+    }
+  }
+  async function openReport() {
+    const sel = $("rp-cat"), keep = sel.value;
+    sel.innerHTML = `<option value="">All partners and the main site</option>
+      <optgroup label="By pricing"><option value="g:leisure">Leisure partners (hotels, travel agents)</option><option value="g:repair">Repair partners (body, repair, service)</option></optgroup>
+      <optgroup label="By category">${(site.partners || []).map(c => `<option value="c:${R.esc(c.slug)}">${R.esc(c.label)}</option>`).join("")}<option value="c:direct">Main site (no partner)</option></optgroup>`;
+    sel.value = keep || "";
+    try { requests = (await api("/api/requests")).requests || []; } catch (err) { $("rp-kpis").innerHTML = `<div class="empty">${R.esc(err.message)}</div>`; return; }
+    drawReport();
+  }
+  function drawReport() {
+    const range = reportRange(), c = $("rp-cat").value;
+    $("rp-from").closest(".field").hidden = $("rp-to").closest(".field").hidden = $("rp-range").value !== "custom";
+    const f = Object.assign({}, range, c.startsWith("g:") ? { group: c.slice(2) } : c.startsWith("c:") ? { category: c.slice(2) } : {});
+    const rep = R.partnerReport(site, requests, f);
+    if (!$("rp-quiet").checked) rep.rows = rep.rows.filter(r => r.inquiries);
+    lastReport = { rep, f };
+    const T = rep.total;
+    const kpi = (label, value, sub) => `<div class="kpi"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
+    $("rp-kpis").innerHTML = [
+      kpi("Inquiries", T.inquiries, `${T.ready} ready to rent · ${T.priceMatch} price match`),
+      kpi("Quotes", T.quotes, `${pct(T.quoteRate)} of inquiries`),
+      kpi("Reservations", T.reservations, `${T.pending} pending pick-up`),
+      kpi("Completed rentals", T.completed, `${pct(T.conversion)} conversion`),
+      kpi("Canceled", T.canceled, ""),
+      kpi("Rental days", T.rentalDays, "completed rentals only"),
+      kpi("Confirmed revenue", R.fmt(T.revenue), T.completed ? `${R.fmt(R.round2(T.revenue / T.completed))} per rental` : "from contracts"),
+      kpi("Shuttle requests", T.shuttle, `free ride, within ${Number(R.settingsOf(site).shuttleMiles) || 15} miles`),
+    ].join("");
+    $("rp-top").innerHTML = rep.top.length ? rep.top.map((r, i) => `<div class="top-card">
+        <span class="rank">${i + 1}</span>
+        <div><b>${R.esc(r.name)}</b><span class="muted">${R.esc(r.categoryName)} · ${r.group === "leisure" ? "Leisure" : "Repair"} pricing</span></div>
+        <div class="top-nums"><span><b>${r.completed}</b> rented</span><span><b>${R.fmt(r.revenue)}</b></span><span><b>${r.inquiries}</b> ${r.inquiries === 1 ? "inquiry" : "inquiries"} · ${pct(r.conversion)}</span></div>
+      </div>`).join("") : `<div class="empty">No partner referrals in these dates yet. Give partners their QR code from Partner pages.</div>`;
+    const cols = [["Partner", r => `<b>${R.esc(r.name)}</b><br><span class="muted">${R.esc(r.categoryName)}</span>`], ["Inquiries", r => r.inquiries], ["Quotes", r => r.quotes],
+      ["Reserved", r => `${r.reservations}${r.pending ? ` <span class="muted">(${r.pending} pending)</span>` : ""}`], ["Completed", r => r.completed], ["Canceled", r => r.canceled],
+      ["Days", r => r.rentalDays], ["Revenue", r => R.fmt(r.revenue)], ["Shuttle", r => r.shuttle], ["Conversion", r => pct(r.conversion)]];
+    const rows = rep.rows;
+    $("rp-table").innerHTML = `<thead><tr>${cols.map(([h]) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${cols.map(([, fn]) => `<td>${fn(r)}</td>`).join("")}</tr>`).join("")}</tbody>
+      <tfoot><tr>${cols.map(([h, fn], i) => `<td>${i ? fn(T) : "<b>Total</b>"}</td>`).join("")}</tr></tfoot>`;
+    $("rp-table").hidden = !rows.length;
+    $("rp-cards").innerHTML = rows.length ? rows.map(r => `<div class="rp-card"><div><b>${R.esc(r.name)}</b><span class="muted">${R.esc(r.categoryName)}</span></div>
+      <dl>${cols.slice(1).map(([h, fn]) => `<div><dt>${h}</dt><dd>${fn(r)}</dd></div>`).join("")}</dl></div>`).join("") : `<div class="empty">No requests match these filters.</div>`;
+  }
+  ["rp-range", "rp-from", "rp-to", "rp-cat", "rp-quiet"].forEach(id => $(id).addEventListener("change", drawReport));
+  function downloadCsv(name, lines) {
+    const cell = v => { const t = String(v ?? ""); return /^[=+\-@]/.test(t) ? `"'${t.replace(/"/g, '""')}"` : /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    const blob = new Blob(["﻿" + lines.map(l => l.map(cell).join(",")).join("\r\n")], { type: "text/csv" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  // The estimate shown on a request: combined total, or the lowest option. Never counted as revenue.
+  const estimateOf = r => { const t = (r.options || []).map(o => o.total); return t.length ? (r.combined ? t.reduce((a, b) => a + b, 0) : Math.min(...t)) : 0; };
+  const csvName = kind => { const f = lastReport.f; return `partner-${kind}_${f.from || "start"}_to_${f.to || R.isoDate(new Date())}.csv`; };
+  $("rp-csv").addEventListener("click", () => {
+    if (!lastReport) return;
+    const { rep } = lastReport;
+    const head = ["Partner", "Category", "Pricing", "Inquiries", "Ready to rent", "Price match", "Quotes", "Reservations", "Pending reservations", "Completed rentals", "Canceled", "Rental days", "Confirmed revenue", "Shuttle requests", "Quote rate", "Reservation rate", "Conversion rate"];
+    const line = r => [r.name, r.categoryName, r.group === "leisure" ? "Leisure" : r.group === "repair" ? "Repair" : r.group === "direct" ? "Main" : "", r.inquiries, r.ready, r.priceMatch, r.quotes, r.reservations, r.pending, r.completed, r.canceled, r.rentalDays, r.revenue.toFixed(2), r.shuttle, pct(r.quoteRate), pct(r.reserveRate), pct(r.conversion)];
+    downloadCsv(csvName("report"), [head, ...rep.rows.map(line), line(Object.assign({}, rep.total, { name: "TOTAL", categoryName: "" }))]);
+  });
+  $("rp-csv-req").addEventListener("click", () => {
+    if (!lastReport) return;
+    // One line per request. Names only: no phone numbers or emails in exports.
+    const head = ["Date", "Customer", "Partner", "Category", "Step", "Ready to rent", "Price match", "Shuttle", "Estimated total (not revenue)", "Confirmed rental days", "Confirmed revenue", "Logged by staff"];
+    const lines = lastReport.rep.requests.map(({ r, ref, stage }) => [String(r.createdAt).slice(0, 10), r.name, ref.name, ref.categoryName, R.STAGE_NAMES[stage],
+      r.ready ? "yes" : "", r.match ? `${r.match.company} ${r.match.total}` : "", r.shuttle ? "yes" : "",
+      estimateOf(r).toFixed(2),
+      stage === "completed" ? r.rentalDays : "", stage === "completed" ? Number(r.revenue).toFixed(2) : "", r.origin === "staff" ? "yes" : ""]);
+    downloadCsv(csvName("requests"), [head, ...lines]);
+  });
 
   /* Accounts */
   async function loadUsers() {

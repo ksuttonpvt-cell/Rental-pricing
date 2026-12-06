@@ -377,6 +377,7 @@ function cleanSite(input, version) {
   // Categories first, so a location can never take a category's link.
   const cats = (Array.isArray(input.partners) ? input.partners : []).slice(0, 50).map(p => ({
     label: str(p.label, 60), slug: slugOf(p.slug),
+    ...(p.group === "leisure" || p.group === "repair" ? { group: p.group } : {}),
     headline: str(p.headline, 100), message: str(p.message, 300),
     alsoMainSpecials: !!p.alsoMainSpecials, alsoRegular: !!p.alsoRegular,
     sections: cleanSections(p.sections), _locations: Array.isArray(p.locations) ? p.locations : [],
@@ -387,9 +388,41 @@ function cleanSite(input, version) {
     locations: _locations.slice(0, 200).map(l => ({
       name: str(l.name, 80), slug: slugOf(l.slug), headline: str(l.headline, 100), message: str(l.message, 300),
       logo: logoOf(l.logo), useOwnPrices: !!l.useOwnPrices, sections: l.useOwnPrices ? cleanSections(l.sections) : [],
+      // Staff-only details for managing the partner business (removed from the public site data).
+      contact: str(l.contact, 80), phone: str(l.phone, 40), email: str(l.email, 120), notes: str(l.notes, 1000),
+      active: l.active !== false, addedAt: /^\d{4}-\d{2}-\d{2}T/.test(String(l.addedAt || "")) ? String(l.addedAt) : new Date().toISOString(),
     })).filter(l => l.name && free(l.slug)),
   }));
   return { version, updatedAt: new Date().toISOString(), settings, sections, partners };
+}
+
+// What visitors may see: partner businesses without the staff-only contact details and notes.
+const PRIVATE_LOCATION = ["contact", "phone", "email", "notes", "active", "addedAt"];
+function publicSite(s) {
+  return Object.assign({}, s, { partners: (s.partners || []).map(c => Object.assign({}, c, {
+    locations: (c.locations || []).map(l => Object.fromEntries(Object.entries(l).filter(([k]) => !PRIVATE_LOCATION.includes(k)))),
+  })) });
+}
+// The referral snapshot kept on a request (see docs/partner-report.md).
+function refSnapshot(slug) {
+  const r = Rates.refOf(site, slug);
+  return r.slug ? { slug: r.slug, name: r.name, category: r.category, categoryName: r.categoryName, group: r.group } : null;
+}
+// Vehicle options from a request form or the quote builder, priced with today's prices (estimates).
+// Staff quotes can use any price (main, category or location); visitors only their page's.
+function cleanOptions(list, source, staff = false) {
+  const view = staff ? Rates.staffView(site) : Rates.pageView(site, source);
+  return (Array.isArray(list) ? list : []).slice(0, 10).map(o => {
+    const f = Rates.findItem(view, String(o.itemId));
+    if (!f) return null;
+    const dates = o.mode === "dates" && /^\d{4}-\d{2}-\d{2}$/.test(o.start) && /^\d{4}-\d{2}-\d{2}$/.test(o.end);
+    const days = dates ? Rates.daysBetween(o.start, o.end) : Rates.cleanDays(o.days);
+    return {
+      itemId: f.item.id, itemName: f.item.name, section: f.section.title, model: str(o.model, 60),
+      mode: dates ? "dates" : "days", start: dates ? o.start : "", end: dates ? o.end : "", days,
+      total: Rates.priceFor(f.item, days, Rates.settingsOf(view)).total,
+    };
+  }).filter(Boolean);
 }
 
 /* ---------- static files ---------- */
@@ -446,7 +479,7 @@ async function handle(req, res) {
     const user = currentUser(req);
     const needUser = () => { if (!user) { json(res, 401, { error: "login_required" }); return true; } return false; };
 
-    if (p === "/api/site" && m === "GET") return json(res, 200, site);
+    if (p === "/api/site" && m === "GET") return json(res, 200, user ? site : publicSite(site));
 
     if (p === "/api/site" && m === "PUT") {
       if (needUser()) return;
@@ -485,19 +518,9 @@ async function handle(req, res) {
       if (b.company) return json(res, 200, { ok: true }); // spam trap field
       const name = str(b.name, 80), phone = str(b.phone, 40), email = str(b.email, 120);
       if (!name || (!phone && !email)) return json(res, 400, { error: "missing_contact" });
-      const source = str(b.source, 40).toLowerCase().replace(/[^a-z0-9-]/g, "");
-      const view = Rates.pageView(site, source);
-      const options = (Array.isArray(b.options) ? b.options : []).slice(0, 10).map(o => {
-        const f = Rates.findItem(view, String(o.itemId));
-        if (!f) return null;
-        const dates = o.mode === "dates" && /^\d{4}-\d{2}-\d{2}$/.test(o.start) && /^\d{4}-\d{2}-\d{2}$/.test(o.end);
-        const days = dates ? Rates.daysBetween(o.start, o.end) : Rates.cleanDays(o.days);
-        return {
-          itemId: f.item.id, itemName: f.item.name, section: f.section.title, model: str(o.model, 60),
-          mode: dates ? "dates" : "days", start: dates ? o.start : "", end: dates ? o.end : "", days,
-          total: Rates.priceFor(f.item, days, Rates.settingsOf(view)).total,
-        };
-      }).filter(Boolean);
+      let source = str(b.source, 40).toLowerCase().replace(/[^a-z0-9-]/g, "");
+      if (!Rates.partnerOf(site, source)) source = "";
+      const options = cleanOptions(b.options, source);
       if (!options.length) return json(res, 400, { error: "no_options" });
       // Price match: the other company's total, where they saw it, and an optional screenshot.
       let match = null;
@@ -514,16 +537,45 @@ async function handle(req, res) {
           await fsp.writeFile(path.join(PROOF_DIR, match.proof), img.buf);
         }
       }
+      const now = new Date().toISOString(), st = Rates.settingsOf(site);
+      const ref = refSnapshot(source);
       requests.unshift({
-        id: crypto.randomBytes(6).toString("hex"), createdAt: new Date().toISOString(), status: "new",
-        name, phone, email, message: str(b.message, 1000), source: Rates.partnerOf(site, source) ? source : "",
+        id: crypto.randomBytes(6).toString("hex"), createdAt: now, status: "new",
+        name, phone, email, message: str(b.message, 1000), source,
         ready: b.ready === true, ...(match ? { match } : {}),
+        shuttle: b.shuttle === true && st.shuttleOn !== false && !!st.shuttleUrl,
+        stage: "inquiry", history: [{ stage: "inquiry", at: now, by: "customer" }], origin: "web", ...(ref ? { ref } : {}),
         combined: !!b.combined && options.length > 1, options,
       });
       for (const old of requests.slice(2000)) removeProof(old.match && old.match.proof);
       requests = requests.slice(0, 2000);
       await writeJson(FILES.requests, requests);
       return json(res, 200, { ok: true });
+    }
+    // A quote staff gave by phone or in person, logged from the Quote Builder so the report counts it.
+    if (p === "/api/requests/log" && m === "POST") {
+      if (needUser()) return;
+      const b = await readBody(req, 20_000);
+      const name = str(b.name, 80);
+      if (!name) return json(res, 400, { error: "missing_name", message: "Enter the customer's name." });
+      let source = str(b.source, 40).toLowerCase();
+      if (source && !Rates.partnerOf(site, source)) return json(res, 400, { error: "bad_source", message: "That partner page doesn't exist anymore." });
+      const options = cleanOptions(b.options, source, true);
+      if (!options.length) return json(res, 400, { error: "no_options", message: "Add at least one vehicle to the quote." });
+      const now = new Date().toISOString(), ref = refSnapshot(source);
+      const r = {
+        id: crypto.randomBytes(6).toString("hex"), createdAt: now, status: "new",
+        name, phone: str(b.phone, 40), email: str(b.email, 120), message: str(b.message, 1000), source,
+        ready: false, shuttle: b.shuttle === true, stage: "quoted", origin: "staff",
+        history: [{ stage: "inquiry", at: now, by: user }, { stage: "quoted", at: now, by: user }], ...(ref ? { ref } : {}),
+        combined: !!b.combined && options.length > 1, options,
+      };
+      requests.unshift(r);
+      for (const old of requests.slice(2000)) removeProof(old.match && old.match.proof);
+      requests = requests.slice(0, 2000);
+      await writeJson(FILES.requests, requests);
+      console.log(`${user} logged a quote for the partner report (${ref ? ref.name : "no partner"}).`);
+      return json(res, 200, { ok: true, request: r });
     }
     if (p === "/api/requests" && m === "GET") {
       if (needUser()) return;
@@ -535,7 +587,33 @@ async function handle(req, res) {
       const r = requests.find(x => x.id === rm[1]);
       if (!r) return json(res, 404, { error: "not_found" });
       if (m === "DELETE") { requests = requests.filter(x => x !== r); removeProof(r.match && r.match.proof); }
-      else { const b = await readBody(req, 1000); r.status = b.status === "done" ? "done" : "new"; }
+      else {
+        const b = await readBody(req, 2000);
+        if ("status" in b) r.status = b.status === "done" ? "done" : "new";
+        if ("shuttle" in b) r.shuttle = b.shuttle === true;
+        if ("source" in b) {
+          const src = str(b.source, 40).toLowerCase();
+          if (src && !Rates.partnerOf(site, src)) return json(res, 400, { error: "bad_source", message: "That partner page doesn't exist anymore." });
+          r.source = src; const ref = refSnapshot(src); if (ref) r.ref = ref; else delete r.ref;
+        }
+        if ("stage" in b) {
+          if (!Rates.STAGES.includes(b.stage)) return json(res, 400, { error: "bad_stage" });
+          if (b.stage === "completed") {
+            // Completed rentals need the real numbers from the contract, never the estimate.
+            const days = Number(b.rentalDays), revenue = Number(b.revenue);
+            if (!Number.isInteger(days) || days < 1 || days > 365) return json(res, 400, { error: "bad_days", message: "Enter the rental days from the contract (1 to 365)." });
+            if (!Number.isFinite(revenue) || revenue < 0 || revenue > 1_000_000 || String(b.revenue).trim() === "") return json(res, 400, { error: "bad_revenue", message: "Enter the confirmed total charged, from the contract." });
+            r.rentalDays = days; r.revenue = Math.round(revenue * 100) / 100;
+          } else { delete r.rentalDays; delete r.revenue; }
+          if (Rates.stageOf(r) !== b.stage || b.stage === "completed") {
+            if (!r.history) r.history = [{ stage: "inquiry", at: r.createdAt, by: r.origin === "staff" ? "" : "customer" }];
+            r.history.push({ stage: b.stage, at: new Date().toISOString(), by: user });
+            r.history = r.history.slice(-30);
+          }
+          r.stage = b.stage;
+          if (b.stage === "completed" || b.stage === "canceled") r.status = "done";
+        }
+      }
       await writeJson(FILES.requests, requests);
       return json(res, 200, { ok: true });
     }

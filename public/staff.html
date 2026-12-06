@@ -18,6 +18,7 @@
     <button type="button" role="tab" data-tab="quotes" aria-selected="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span>Quotes</span></button>
     <button type="button" role="tab" data-tab="requests" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H5l-1 4z"/></svg><span>Requests</span><span class="badge" id="req-badge" hidden></span></button>
     <button type="button" role="tab" data-tab="pricecheck" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg><span>Price check</span></button>
+    <button type="button" role="tab" data-tab="report" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg><span>Partner report</span></button>
     <div class="side-label">Website</div>
     <button type="button" role="tab" data-tab="prices" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg><span>Prices</span></button>
     <button type="button" role="tab" data-tab="links" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6"/></svg><span>Partner pages</span></button>
@@ -83,6 +84,22 @@
             <span id="copied" class="note-ok" hidden>Copied</span>
           </div>
         </div>
+        <div class="log-box" id="log-box">
+          <h3>For the partner report</h3>
+          <div id="log-linked" hidden>
+            <p class="muted" id="log-linked-text"></p>
+            <button class="btn small ghost" type="button" id="log-unlink">This is a different customer</button>
+          </div>
+          <div id="log-new">
+            <p class="muted">Quoted someone by phone or at the counter? Log it so it counts for the partner who sent them.</p>
+            <div class="two">
+              <div class="field"><label for="q-ref">Referred by</label><select id="q-ref"></select></div>
+              <div class="field"><label for="q-phone">Phone <span class="hint">(optional)</span></label><input id="q-phone" type="tel" maxlength="40"></div>
+            </div>
+            <label class="check"><input type="checkbox" id="q-shuttle"> Wants the free shuttle ride</label>
+            <div class="actions"><button class="btn" id="log-btn" type="button">Log this quote</button><span id="log-msg" role="status"></span></div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -99,6 +116,40 @@
   </section>
 
   <!-- Price check -->
+  <!-- Partner report -->
+  <section data-panel="report" hidden>
+    <div class="panel">
+      <h2>Partner report</h2>
+      <p class="intro">Which hotels, travel agencies, body shops and repair shops send you customers, and how many actually rent. Counted from Requests by the date each request came in. Revenue counts <b>completed rentals only</b>, using the confirmed total you entered from the contract; estimates are never counted.</p>
+      <div class="rp-filters">
+        <div class="field"><label for="rp-range">Dates</label><select id="rp-range">
+          <option value="month">This month</option><option value="lastmonth">Last month</option><option value="90">Last 90 days</option>
+          <option value="year">This year</option><option value="all" selected>All time</option><option value="custom">Pick dates…</option></select></div>
+        <div class="field rp-date"><label for="rp-from">From</label><input id="rp-from" type="date"></div>
+        <div class="field rp-date"><label for="rp-to">To</label><input id="rp-to" type="date"></div>
+        <div class="field"><label for="rp-cat">Partners</label><select id="rp-cat"></select></div>
+      </div>
+      <div class="actions">
+        <label class="check" style="margin:0"><input type="checkbox" id="rp-quiet" checked> Show partners with no requests</label>
+        <span style="flex:1"></span>
+        <button class="btn small" type="button" id="rp-csv">Download CSV (partners)</button>
+        <button class="btn small" type="button" id="rp-csv-req">Download CSV (each request)</button>
+      </div>
+      <div class="rp-kpis" id="rp-kpis"></div>
+    </div>
+    <div class="panel">
+      <h3>Top partners</h3>
+      <p class="intro">Ranked by completed rentals, then confirmed revenue, then inquiries.</p>
+      <div class="rp-top" id="rp-top"></div>
+    </div>
+    <div class="panel">
+      <h3>Every partner</h3>
+      <div class="rp-scroll"><table class="rp-table" id="rp-table"></table></div>
+      <div class="rp-cards" id="rp-cards"></div>
+      <p class="muted" style="font-size:13px;margin-top:10px">Quotes and reservations count requests that ever reached that step, even if canceled later. Pending = reserved but not completed yet. Conversion = completed rentals ÷ inquiries. Move requests through their steps on the Requests tab.</p>
+    </div>
+  </section>
+
   <section data-panel="pricecheck" hidden>
     <div class="panel">
       <h2>Price check</h2>
