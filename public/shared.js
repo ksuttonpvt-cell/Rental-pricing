@@ -128,7 +128,7 @@
     headline: "Keep Your Customers Moving",
     sub: "Partner Rental Program for Body Shops & Repair Shops",
     photo: "/img/shops.jpg",
-    benefits: ["Special partner pricing for repair and body shop referrals", "No mileage fee", "Free shuttle service within 15 miles", "Reliable late-model Toyota vehicles", "Easy customer referral process", "Pickup at Corwin Toyota Boulder service drive"],
+    benefits: ["Special partner pricing for repair and body shop referrals", "No mileage fee", "Free shuttle within 15 miles (call us to arrange)", "Reliable late-model Toyota vehicles", "Easy customer referral process", "Pickup at Corwin Toyota Boulder service drive"],
     stepsTitle: "How it works",
     steps: ["Refer your customer", "Customer contacts Corwin Toyota Boulder", "We confirm availability and help get them moving"],
     whyTitle: "", why: [], pricingTitle: "Partner pricing"
@@ -141,9 +141,9 @@
       headline: "Give Your Guests More Freedom to Explore",
       sub: "Rental options for hotel guests visiting Boulder and beyond.",
       photo: "/img/hotels.jpg",
-      benefits: ["No mileage fee", "Free shuttle service within 15 miles", "Reliable late-model Toyota vehicles", "Great for visitors, families, and business travelers", "Pickup at Corwin Toyota Boulder service drive", "Easy guest referral process"],
+      benefits: ["No mileage fee", "Free shuttle within 15 miles (call us to arrange)", "Reliable late-model Toyota vehicles", "Great for visitors, families, and business travelers", "Pickup at Corwin Toyota Boulder service drive", "Easy guest referral process"],
       stepsTitle: "Guest referral: how it works",
-      steps: ["Guest contacts Corwin Toyota Boulder", "We confirm availability and arrange pickup when applicable", "Guest is picked up by free shuttle within 15 miles or comes to the dealership", "Guest enjoys their Toyota rental"],
+      steps: ["Guest contacts Corwin Toyota Boulder", "We confirm availability and arrange pickup when applicable", "Guest calls us to arrange a free shuttle pickup within 15 miles, or comes to the dealership", "Guest enjoys their Toyota rental"],
       whyTitle: "", why: [], pricingTitle: "Leisure Rental Pricing"
     },
     "travel-agents": {
@@ -151,11 +151,11 @@
       headline: "A Trusted Local Rental Option for Your Clients",
       sub: "Help travelers explore Colorado in a late-model Toyota.",
       photo: "/img/travel-agents.jpg",
-      benefits: ["No mileage fee", "Free shuttle service within 15 miles", "Reliable late-model Toyota vehicles", "Great for family vacations, business trips, and Colorado adventures", "Local Boulder dealership support", "Easy rental inquiry process"],
+      benefits: ["No mileage fee", "Free shuttle within 15 miles (call us to arrange)", "Reliable late-model Toyota vehicles", "Great for family vacations, business trips, and Colorado adventures", "Local Boulder dealership support", "Easy rental inquiry process"],
       stepsTitle: "",
       steps: [],
       whyTitle: "Why refer Corwin Toyota Boulder?",
-      why: ["Local, trusted rental option", "Variety of Toyota vehicle choices", "Convenient for travelers visiting Boulder and nearby destinations", "Free shuttle within 15 miles"],
+      why: ["Local, trusted rental option", "Variety of Toyota vehicle choices", "Convenient for travelers visiting Boulder and nearby destinations", "Free shuttle within 15 miles (call us to arrange)"],
       pricingTitle: "Leisure Rental Rates"
     }
   };

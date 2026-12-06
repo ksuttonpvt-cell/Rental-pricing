@@ -222,7 +222,8 @@
     } else if (st.directPhone || st.phone) {
       // Shuttle switched off: the same spot becomes a way to call the dealership about a ride.
       const tel = st.directPhone || st.phone;
-      $("shuttle-note").textContent = "Give us a call and we'll help you work out how to get here.";
+      const miles = Number(st.shuttleMiles) || 15;
+      $("shuttle-note").textContent = `We offer a free shuttle within ${miles} miles. Call us to arrange it. When we're busy it can take a little longer, so call ahead.`;
       const a = $("shuttle-link"); a.href = telHref(tel); a.removeAttribute("target"); a.textContent = `Call ${tel}`;
       $("shuttle-box").hidden = false;
     }

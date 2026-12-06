@@ -152,6 +152,20 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     console.log("Page backgrounds restored on the main and Service pages.");
   }
 }
+// One time: shuttle rides are arranged by phone, so saved partner wording says so.
+{
+  const OLD = "Free shuttle service within 15 miles", NEW = "Free shuttle within 15 miles (call us to arrange)";
+  let n = 0;
+  for (const c of (site && site.partners) || []) for (const k of ["benefits", "why"]) {
+    const list = c.content && c.content[k];
+    if (Array.isArray(list) && list.includes(OLD)) { c.content[k] = list.map(x => x === OLD ? NEW : x); n++; }
+  }
+  if (n) {
+    site.version = (site.version || 0) + 1;
+    fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+    console.log("Partner pages: shuttle wording now says to call to arrange a ride.");
+  }
+}
 // One time: first partner businesses (asked for by the owner). A marker file keeps this from
 // running again, so a business deleted later on the Partner pages tab stays deleted.
 {
