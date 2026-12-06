@@ -10,17 +10,37 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,600..900&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/styles.css">
 </head>
-<body>
-<div class="topbar">
-  <div class="wrap">
-    <span class="brand" id="brand">Staff</span>
-    <div class="right">
-      <a href="/" target="_blank" rel="noopener">View visitor site</a>
-      <span id="who" class="muted"></span>
-      <button class="btn small" id="logout" hidden>Log out</button>
-    </div>
+<body class="staff">
+<aside class="sidebar" id="sidebar" hidden>
+  <div class="sb-brand"><span class="sb-name" id="brand">Rentals</span><span class="sb-sub">Rentals · staff</span></div>
+  <nav class="sb-nav" role="tablist" aria-orientation="vertical" aria-label="Staff sections">
+    <div class="side-label">Desk</div>
+    <button type="button" role="tab" data-tab="quotes" aria-selected="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span>Quotes</span></button>
+    <button type="button" role="tab" data-tab="requests" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H5l-1 4z"/></svg><span>Requests</span><span class="badge" id="req-badge" hidden></span></button>
+    <button type="button" role="tab" data-tab="pricecheck" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg><span>Price check</span></button>
+    <div class="side-label">Website</div>
+    <button type="button" role="tab" data-tab="prices" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg><span>Prices</span></button>
+    <button type="button" role="tab" data-tab="links" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6"/></svg><span>Partner pages</span></button>
+    <button type="button" role="tab" data-tab="design" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21a3 3 0 0 1 0-6h2"/></svg><span>Design</span></button>
+    <button type="button" role="tab" data-tab="business" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Business info</span></button>
+    <div class="side-label">Admin</div>
+    <button type="button" role="tab" data-tab="server" aria-selected="false" data-admin hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Server</span><span class="badge" id="srv-badge" hidden></span></button>
+    <button type="button" role="tab" data-tab="accounts" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6"/></svg><span>Accounts</span></button>
+  </nav>
+  <div class="sb-foot">
+    <a class="sb-link" href="/" target="_blank" rel="noopener">View visitor site ↗</a>
+    <div class="acct"><span class="avatar" id="avatar" aria-hidden="true"></span><span class="acct-who"><b id="who"></b><span id="who-role" class="muted"></span></span><button class="btn small ghost" id="logout" hidden>Log out</button></div>
   </div>
-</div>
+</aside>
+<div class="mtop" id="mtop" hidden><span class="sb-name" id="mbrand">Rentals</span><button class="btn small ghost" type="button" id="mmenu" aria-controls="sidebar" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg> Menu</button></div>
+<nav class="bnav" id="bnav" hidden aria-label="Main sections">
+  <button type="button" data-tab="quotes" aria-selected="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span>Quotes</span></button>
+  <button type="button" data-tab="requests" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H5l-1 4z"/></svg><span>Requests</span></button>
+  <button type="button" data-tab="pricecheck" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg><span>Price check</span></button>
+  <button type="button" data-tab="prices" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg><span>Prices</span></button>
+  <button type="button" id="bmore"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>More</span></button>
+</nav>
+<div class="sb-scrim" id="sb-scrim" hidden></div>
 
 <!-- Login -->
 <main class="wrap" id="login-view" hidden>
@@ -34,19 +54,7 @@
 </main>
 
 <!-- App -->
-<main class="wrap" id="app-view" hidden style="padding-top:20px">
-  <div class="tabs" role="tablist">
-    <button role="tab" data-tab="quotes" aria-selected="true">Quotes</button>
-    <button role="tab" data-tab="requests" aria-selected="false">Requests <span class="badge" id="req-badge" hidden></span></button>
-    <button role="tab" data-tab="pricecheck" aria-selected="false">Price check</button>
-    <button role="tab" data-tab="prices" aria-selected="false">Prices</button>
-    <button role="tab" data-tab="design" aria-selected="false">Design</button>
-    <button role="tab" data-tab="business" aria-selected="false">Business info</button>
-    <button role="tab" data-tab="links" aria-selected="false">Partner pages</button>
-    <button role="tab" data-tab="accounts" aria-selected="false">Accounts</button>
-    <button role="tab" data-tab="server" aria-selected="false" data-admin hidden>Server <span class="badge" id="srv-badge" hidden></span></button>
-  </div>
-
+<main class="wrap app-main" id="app-view" hidden>
   <!-- Quotes -->
   <section data-panel="quotes" class="panel">
     <h2>Build a quote</h2>

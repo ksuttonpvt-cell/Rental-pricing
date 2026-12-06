@@ -19,7 +19,18 @@
   const say = (el, msg, ok) => { el.className = ok ? "note-ok" : "note-err"; el.textContent = msg; };
 
   /* Login */
-  function showLogin() { $("login-view").hidden = false; $("app-view").hidden = true; $("logout").hidden = true; $("who").textContent = ""; }
+  function showLogin() {
+    $("login-view").hidden = false; $("app-view").hidden = true; $("logout").hidden = true; $("who").textContent = "";
+    ["sidebar", "mtop", "bnav"].forEach(id => $(id).hidden = true); document.body.classList.remove("in");
+  }
+  // Phone: the sidebar opens as a drawer from the Menu / More buttons.
+  const drawer = open => {
+    document.body.classList.toggle("drawer-open", open); $("sb-scrim").hidden = !open;
+    $("mmenu").setAttribute("aria-expanded", String(open));
+  };
+  ["mmenu", "bmore"].forEach(id => $(id).addEventListener("click", () => drawer(!document.body.classList.contains("drawer-open"))));
+  $("sb-scrim").addEventListener("click", () => drawer(false));
+  addEventListener("keydown", e => { if (e.key === "Escape") drawer(false); });
   $("login-form").addEventListener("submit", async e => {
     e.preventDefault();
     try {
@@ -32,14 +43,16 @@
 
   async function start() {
     $("login-view").hidden = true; $("app-view").hidden = false; $("logout").hidden = false;
-    $("who").textContent = `Logged in as ${me.username}${me.admin ? " (admin)" : ""}`;
+    ["sidebar", "mtop", "bnav"].forEach(id => $(id).hidden = false); document.body.classList.add("in");
+    $("who").textContent = me.username; $("who-role").textContent = me.admin ? "Admin" : "Staff";
+    $("avatar").textContent = me.username.slice(0, 2).toUpperCase();
     document.querySelectorAll("[data-admin]").forEach(el => el.hidden = !me.admin);
     await loadSite();
     loadRequests();
   }
   async function loadSite() {
     site = await api("/api/site");
-    $("brand").textContent = (site.settings && site.settings.businessName ? site.settings.businessName + " · " : "") + "Staff";
+    $("brand").textContent = $("mbrand").textContent = (site.settings && site.settings.businessName) || "Rentals";
     builder.setSite(R.staffView(site));
     renderPriceEditor();
     fillBiz();
@@ -49,7 +62,7 @@
     try {
       site = await api("/api/site", { method: "PUT", body: next });
       builder.setSite(R.staffView(site));
-      $("brand").textContent = (site.settings.businessName ? site.settings.businessName + " · " : "") + "Staff";
+      $("brand").textContent = $("mbrand").textContent = site.settings.businessName || "Rentals";
       return true;
     } catch (err) {
       if (err.status === 409) { alertInline("Someone else saved changes first. The latest version has been loaded; please make your change again."); await loadSite(); }
@@ -65,7 +78,8 @@
 
   /* Tabs */
   document.querySelectorAll("[data-tab]").forEach(t => t.addEventListener("click", () => {
-    document.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", x === t));
+    document.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", x.dataset.tab === t.dataset.tab));
+    drawer(false); scrollTo(0, 0);
     document.querySelectorAll("[data-panel]").forEach(p => p.hidden = p.dataset.panel !== t.dataset.tab);
     if (t.dataset.tab === "requests") loadRequests();
     if (t.dataset.tab === "pricecheck") openPriceCheck();
