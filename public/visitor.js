@@ -376,6 +376,8 @@
 
   // Design editor preview: the staff page puts its unsaved design in this browser's storage,
   // and this page (opened in the editor with ?preview=1) shows it and reloads when it changes.
+  // Footer: this page's printable brochure (/brochure or /<partner>/brochure).
+  { const sl = location.pathname.split("/").filter(Boolean)[0] || ""; const a = $("foot-brochure"); if (a) a.href = `/${sl ? sl + "/" : ""}brochure`; }
   const PREVIEW = new URLSearchParams(location.search).get("preview") === "1";
   if (PREVIEW) {
     let draft = null;

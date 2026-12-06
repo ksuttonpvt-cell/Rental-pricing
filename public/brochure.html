@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rent a Toyota brochure</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,75..100,600..900;1,75..100,800..900&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/brochure.css">
+</head>
+<body>
+<div class="bar" id="bar">
+  <span class="bar-title">Brochure <span id="bar-for"></span></span>
+  <div class="bar-acts">
+    <button type="button" class="ba primary" id="b-print"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/></svg>Print or save PDF</button>
+    <button type="button" class="ba" id="b-qr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2"/></svg>Show QR to scan</button>
+    <button type="button" class="ba" id="b-share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/></svg>Share</button>
+    <a class="ba" id="b-text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Text</a>
+    <a class="ba" id="b-mail"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6 9-6"/></svg>Email</a>
+  </div>
+  <span class="bar-msg" id="bar-msg" role="status"></span>
+</div>
+
+<main class="stage">
+  <article class="sheet" id="sheet" aria-label="Brochure">
+    <header class="b-top">
+      <div class="b-brand"><span class="b-dealer" id="b-dealer">Corwin Toyota Boulder</span><span class="b-rat">Rent a Toyota</span></div>
+      <div class="b-for"><img id="b-logo" alt="" hidden><span class="b-badge" id="b-badge"></span></div>
+    </header>
+
+    <section class="b-hero" id="b-hero">
+      <div class="b-hero-text">
+        <h1 id="b-headline"></h1>
+        <p id="b-sub"></p>
+        <div class="b-from" id="b-from"></div>
+      </div>
+    </section>
+
+    <section class="b-cars">
+      <h2 class="b-h" id="b-cars-title">Choose the right Toyota</h2>
+      <div class="b-grid" id="b-grid"></div>
+      <div class="b-weekly" id="b-weekly"></div>
+    </section>
+
+    <section class="b-two">
+      <div><h2 class="b-h sm" id="b-why-title">Why Rent a Toyota</h2><ul class="b-checks" id="b-why"></ul></div>
+      <div id="b-steps-wrap"><h2 class="b-h sm" id="b-steps-title">How it works</h2><ol class="b-steps" id="b-steps"></ol></div>
+    </section>
+
+    <footer class="b-contact">
+      <div class="b-call">
+        <span class="b-lbl">Rentals &amp; reservations</span>
+        <b id="b-phone"></b>
+        <span id="b-phone2"></span>
+        <span id="b-addr"></span>
+        <span id="b-hours"></span>
+        <span class="b-match" id="b-match"></span>
+      </div>
+      <div class="b-qr">
+        <div class="b-qr-img" id="b-qr-img"></div>
+        <div><b>Scan for prices</b><span>and to request your rental</span><span class="b-url" id="b-url"></span></div>
+      </div>
+    </footer>
+    <p class="b-fine" id="b-fine"></p>
+  </article>
+</main>
+
+<div class="qr-modal" id="qr-modal" hidden>
+  <div class="qr-card" role="dialog" aria-modal="true" aria-labelledby="qr-title">
+    <h2 id="qr-title">Take this brochure with you</h2>
+    <p>Point your phone camera at the code.</p>
+    <div class="qr-big" id="qr-big"></div>
+    <p class="qr-es">Escanee con la cámara de su teléfono.</p>
+    <button type="button" class="ba primary" id="qr-close">Done</button>
+  </div>
+</div>
+<script src="/vendor/qrcode.js"></script>
+<script src="/shared.js"></script>
+<script src="/brochure.js"></script>
+</body>
+</html>

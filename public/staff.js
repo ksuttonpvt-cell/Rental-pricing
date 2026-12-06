@@ -496,7 +496,7 @@
   }
 
   /* Partner pages: categories (e.g. Body shop) and their locations (e.g. ABC Collision) */
-  const RESERVED = ["staff", "api", "vendor", "logos", "healthz", "desk"];
+  const RESERVED = ["staff", "api", "vendor", "logos", "healthz", "desk", "brochure"];
   const slugify = v => String(v || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
   const pageUrl = slug => `${location.origin}/${slug || ""}`;
   const allSlugs = () => (site.partners || []).flatMap(c => [c.slug, ...(c.locations || []).map(l => l.slug)]);
@@ -517,8 +517,14 @@
     <span class="desk-links"><span class="dl-label"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/></svg> Kiosk</span>
       <a class="dl-act" href="${R.esc(deskUrl(slug))}" target="_blank" rel="noopener">Open</a>
       <button class="dl-act" type="button" data-act="copy" data-url="${R.esc(deskUrl(slug))}">Copy link</button>
-      <button class="dl-act" type="button" data-act="png" data-url="${R.esc(deskUrl(slug))}" data-name="${R.esc((slug || "main") + "-kiosk")}">QR code</button></span>`;
+      <button class="dl-act" type="button" data-act="png" data-url="${R.esc(deskUrl(slug))}" data-name="${R.esc((slug || "main") + "-kiosk")}">QR code</button></span>
+    <span class="desk-links"><span class="dl-label"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg> Brochure</span>
+      <a class="dl-act" href="${R.esc(broUrl(slug))}" target="_blank" rel="noopener">Open</a>
+      <a class="dl-act" href="${R.esc(broUrl(slug))}?print=1" target="_blank" rel="noopener">Print</a>
+      <button class="dl-act" type="button" data-act="copy" data-url="${R.esc(broUrl(slug))}">Copy link</button>
+      <button class="dl-act" type="button" data-act="png" data-url="${R.esc(broUrl(slug))}" data-name="${R.esc((slug || "main") + "-brochure")}">QR code</button></span>`;
   const deskUrl = slug => `${location.origin}/${slug ? slug + "/" : ""}desk`;
+  const broUrl = slug => `${location.origin}/${slug ? slug + "/" : ""}brochure`;
 
   function catEditorHtml(c) {
     return `<div class="pc-edit">
@@ -1184,6 +1190,7 @@
     ["showEmail", "Ask for email (optional)", ""],
     ["showQuestion", "“Ask a question” button", "On the welcome screen."],
     ["showCall", "“Call us” button", "Uses the direct phone number from Business info."],
+    ["showBrochure", "“Brochure on your phone” button", "Shows a QR code so guests can take this page's brochure with them."],
     ["showPerks", "Perks on the welcome screen", ""],
     ["perkMiles", "No mileage fee", "", "showPerks"],
     ["perkShuttle", "Free shuttle within the shuttle miles", "", "showPerks"],

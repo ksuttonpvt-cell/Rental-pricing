@@ -1,0 +1,110 @@
+/* Live brochure: /brochure (main page) or /<partner>/brochure. Built from the current prices and
+   page wording, so it is never out of date. Its QR code opens that partner's own page, so anyone
+   who scans it and sends a request counts for that partner in the report. */
+(() => {
+  "use strict";
+  const R = window.Rates;
+  const $ = id => document.getElementById(id);
+  const parts = location.pathname.toLowerCase().split("/").filter(Boolean);
+  const slug = parts.length === 2 ? parts[0] : "";
+
+  const MAIN_WHY = ["No mileage fee", "Free shuttle within 15 miles (call us to arrange)", "Reliable late-model Toyota vehicles", "Great for trips, visits, business travel, or while your car is in the shop", "Pickup at the Corwin Toyota Boulder service drive"];
+  const MAIN_STEPS = ["Scan the code to see your price", "Send a request or give us a call", "We confirm your Toyota and get you on the road"];
+
+  function qrSvg(text) {
+    const q = window.qrcode(0, "M"); q.addData(text); q.make();
+    const n = q.getModuleCount(), m = 2, size = n + m * 2;
+    let d = "";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="${size}" height="${size}" fill="#fff"/><path d="${d}" fill="#0f1f3a"/></svg>`;
+  }
+  const list = (el, items) => { el.innerHTML = items.map(x => `<li>${R.esc(x)}</li>`).join(""); };
+  const msg = t => { $("bar-msg").textContent = t; setTimeout(() => { if ($("bar-msg").textContent === t) $("bar-msg").textContent = ""; }, 3000); };
+
+  function render(site) {
+    const st = R.settingsOf(site), p = R.partnerOf(site, slug);
+    const cat = p ? (p.kind === "location" ? p.category : p) : null;
+    const c = p ? R.pageContent(site, slug) : null;
+    const design = R.designOf(site, slug);
+    const name = st.businessName || "Corwin Toyota Boulder";
+    document.documentElement.style.setProperty("--b-red", "#c8102e");
+
+    $("b-dealer").textContent = name;
+    $("bar-for").textContent = p ? `· ${p.label}` : "";
+    $("b-badge").textContent = p ? (p.kind === "location" ? `For ${p.label} ${R.groupOf(cat) === "leisure" ? "guests" : "customers"}` : (c.badge || cat.label)) : (st.tagline || "Car, SUV & truck rentals");
+    if (p && p.logo) { $("b-logo").src = `/logos/${p.logo}`; $("b-logo").hidden = false; }
+
+    const words = p ? c : (site.settings.design || {});
+    const head = p && p.kind === "location" ? R.categoryContent(cat).headline : p ? c.headline : words.headline;
+    $("b-headline").textContent = head || "Explore Colorado in a Toyota";
+    $("b-sub").textContent = (p ? c.sub : words.sub) || "Cars, SUVs, and trucks for your next adventure, business trip, or while your vehicle is in the shop.";
+    const photo = (c && c.photo) || design.photo || st.heroPhoto;
+    if (photo) $("b-hero").style.backgroundImage = `url("${R.photoUrl(photo)}")`;
+
+    // Vehicles and prices: exactly what this page shows visitors.
+    const view = R.pageView(site, slug), set = R.settingsOf(view);
+    const items = (view.sections || []).flatMap(sec => (sec.items || []).map(it => ({ it, special: sec.kind === "special" })));
+    $("b-cars-title").textContent = (c && c.pricingTitle) || "Choose the right Toyota";
+    $("b-grid").innerHTML = items.map(({ it, special }) => {
+      const r = R.rates(it, set), ph = R.itemPhoto(it);
+      return `<div class="b-car ${special ? "special" : ""}">
+        ${ph ? `<div class="b-car-ph" style="background-image:url('${R.esc(ph)}')"></div>` : ""}
+        <div class="b-car-tx"><b>${R.esc(it.name)}</b>${it.detail ? `<span>${R.esc(it.detail)}</span>` : ""}</div>
+        <div class="b-price"><span><strong>${R.fmt(r.daily)}</strong>/day</span>${r.week != null ? `<span><strong>${R.fmt(r.week)}</strong>/week</span>` : ""}</div></div>`;
+    }).join("");
+    $("b-grid").style.setProperty("--cols", items.length <= 6 ? items.length || 1 : Math.ceil(items.length / 2));
+    $("sheet").classList.toggle("many", items.length > 5);
+    $("b-grid").classList.toggle("few", items.length <= 2);
+    const low = items.length ? Math.min(...items.map(x => R.rates(x.it, set).daily)) : 0;
+    $("b-from").innerHTML = low ? `<span>From</span> <b>${R.fmt(low)}</b><span>/day</span>` : "";
+    $("b-from").hidden = !low;
+    const disc = Number(set.weeklyDiscount) || 0;
+    $("b-weekly").textContent = disc ? `Weekly savings: ${disc}% off seven daily rates  ·  No mileage fee` : "No mileage fee";
+
+    const why = (c && (c.benefits.length ? c.benefits : c.why)) || MAIN_WHY;
+    $("b-why-title").textContent = (c && !c.benefits.length && c.whyTitle) || "Why Rent a Toyota";
+    list($("b-why"), (why.length ? why : MAIN_WHY).slice(0, 6));
+    const steps = c ? c.steps : MAIN_STEPS;
+    $("b-steps-wrap").hidden = !steps.length;
+    $("b-steps-title").textContent = (c && c.stepsTitle) || "How it works";
+    list($("b-steps"), steps.slice(0, 4));
+
+    const direct = st.directPhone || st.phone;
+    $("b-phone").textContent = direct || "";
+    $("b-phone2").textContent = st.directPhone && st.phone && st.phone !== st.directPhone ? `Service backup: ${st.phone}` : "";
+    $("b-addr").textContent = [name, (st.address || "").split("\n")[0]].filter(Boolean).join(" · ");
+    $("b-hours").textContent = st.hours ? `Hours: ${st.hours.split("\n").join(" · ")}` : "";
+    $("b-match").textContent = st.priceMatchNote ? "Found a lower price? We'll match it." : "";
+
+    // The QR opens this partner's own page, so scans are credited to them.
+    const page = `${location.origin}/${slug}`;
+    $("b-qr-img").innerHTML = qrSvg(page);
+    $("b-url").textContent = page.replace(/^https?:\/\//, "");
+    const today = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+    $("b-fine").textContent = `Prices as of ${today}. Daily and weekly rates before taxes and fees. Vehicle models are examples; availability varies.`;
+
+    // Sharing
+    const here = location.origin + location.pathname.replace(/\/$/, "");
+    const title = `${name}: Rent a Toyota${p ? ` (${p.label})` : ""}`;
+    const body = `Here's the Rent a Toyota brochure from ${name}, with current prices: ${here}`;
+    $("b-text").href = `sms:?&body=${encodeURIComponent(body)}`;
+    $("b-mail").href = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+    $("b-share").addEventListener("click", async () => {
+      if (navigator.share) { try { await navigator.share({ title, text: body, url: here }); } catch {} return; }
+      try { await navigator.clipboard.writeText(here); msg("Link copied"); } catch { prompt("Copy this link:", here); }
+    });
+    $("qr-big").innerHTML = qrSvg(here);
+    document.title = title;
+  }
+
+  $("b-print").addEventListener("click", () => print());
+  const modal = open => { $("qr-modal").hidden = !open; if (open) $("qr-close").focus(); };
+  $("b-qr").addEventListener("click", () => modal(true));
+  $("qr-close").addEventListener("click", () => modal(false));
+  $("qr-modal").addEventListener("click", e => { if (e.target === $("qr-modal")) modal(false); });
+  addEventListener("keydown", e => { if (e.key === "Escape") modal(false); });
+  if (new URLSearchParams(location.search).get("print") === "1") addEventListener("load", () => setTimeout(print, 400));
+
+  fetch("/api/site").then(r => r.json()).then(render)
+    .catch(() => { $("sheet").innerHTML = "<p style='padding:24px'>The brochure couldn't load. Please refresh.</p>"; });
+})();

@@ -425,7 +425,7 @@ function cleanSite(input, version) {
     })).filter(it => it.name),
   }));
   const sections = cleanSections(input.sections);
-  const reserved = new Set(["staff", "api", "vendor", "logos", "healthz", "desk"]);
+  const reserved = new Set(["staff", "api", "vendor", "logos", "healthz", "desk", "brochure"]);
   const slugs = new Set();
   const slugOf = v => str(v, 40).toLowerCase().replace(/[^a-z0-9-]/g, "").replace(/^-+|-+$/g, "");
   const free = sl => sl && !reserved.has(sl) && !slugs.has(sl) && !!slugs.add(sl);
@@ -864,8 +864,8 @@ async function handle(req, res) {
   if (m !== "GET" && m !== "HEAD") return send(res, 405, "Method not allowed", { "Content-Type": "text/plain" });
   if (p === "/staff" || p === "/staff/") return serveFile(res, path.join(PUBLIC_DIR, "staff.html"));
   // Touch-friendly desk view: /desk at the dealership, /<partner>/desk at a hotel, shop or agency.
-  const dm = p.toLowerCase().match(/^\/(?:([a-z0-9-]+)\/)?desk\/?$/);
-  if (dm) return serveFile(res, path.join(PUBLIC_DIR, "desk.html"), !dm[1] || Rates.partnerOf(site, dm[1]) ? 200 : 404);
+  const dm = p.toLowerCase().match(/^\/(?:([a-z0-9-]+)\/)?(desk|brochure)\/?$/);
+  if (dm) return serveFile(res, path.join(PUBLIC_DIR, dm[2] + ".html"), !dm[1] || Rates.partnerOf(site, dm[1]) ? 200 : 404);
   if (p === "/robots.txt") return send(res, 200, "User-agent: *\nDisallow: /staff\nDisallow: /api/\n", { "Content-Type": "text/plain" });
 
   // uploaded partner logos

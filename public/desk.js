@@ -219,6 +219,16 @@
   ["pointerdown", "keydown", "input"].forEach(ev => document.addEventListener(ev, () => { idleAt = Date.now(); }, { passive: true }));
   setInterval(() => { if (!PREVIEW && current !== "welcome" && current !== "done" && Date.now() - idleAt > K.resetIdle * 1000) clearAll(); }, 5000);
 
+  /* ---------- brochure on your phone ---------- */
+  $("d-bro-btn").addEventListener("click", () => {
+    const url = `${location.origin}/${slug ? slug + "/" : ""}brochure`;
+    const q = window.qrcode(0, "M"); q.addData(url); q.make();
+    const n = q.getModuleCount(); let d = "";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + 2} ${r + 2}h1v1h-1z`;
+    $("d-bro-qr").innerHTML = `<svg viewBox="0 0 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${d}" fill="#0f1f3a"/></svg>`;
+    history = ["welcome"]; show("brochure", true);
+  });
+
   /* ---------- language and painting ---------- */
   function setLang(l) {
     lang = l; document.documentElement.lang = l;
@@ -234,6 +244,7 @@
     $("d-perks").innerHTML = perks.map(x => `<li>${R.esc(x)}</li>`).join("");
     $("d-perks").hidden = !K.showPerks || !perks.length;
     document.querySelector('[data-go="question"]').hidden = !K.showQuestion;
+    $("d-bro-btn").hidden = !K.showBrochure;
     $("d-ride-shuttle-sub").textContent = t("rideShuttleSub", { miles });
     $("d-ride-here").hidden = !atDealer;
     for (const id of ["d-call-1", "d-call-2"]) { const a = $(id); a.hidden = !tel || !K.showCall; if (tel) { a.href = "tel:" + tel.replace(/[^\d+]/g, ""); a.textContent = "📞 " + t("call", { phone: tel }); } }
@@ -269,6 +280,7 @@
       show(name) {
         if (!site) return;
         if (name === "welcome") { clearAll(); return; }
+        if (name === "brochure") { $("d-bro-btn").click(); return; }
         s.mode = name === "contact-question" ? "question" : "price"; s.want = s.mode === "question" ? "info" : "rent";
         if (!s.item) { const v = view(); const it = (v.sections || []).flatMap(x => x.items || [])[0]; if (it) s.item = it.id; }
         if (name === "done") {

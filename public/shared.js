@@ -196,6 +196,7 @@
     en: {
       welcomeTitle: "Rent a Toyota", welcomeSub: "See your price in a few taps, then we'll call you to confirm.",
       getPrice: "Get a price", askQuestion: "Ask a question", call: "Call us: {phone}",
+      brochureBtn: "Take our brochure on your phone", brochureTitle: "Take our brochure with you", brochureSub: "Point your phone camera at the code. You'll get our prices, photos and phone number.",
       perkMiles: "No mileage fee", perkShuttle: "Free shuttle within {miles} miles (we call to arrange it)", perkTaxes: "Prices include taxes and fees",
       reasonTitle: "What brings you in today?", leisure: "Leisure", leisureSub: "A trip, a visit, or just need a car",
       service: "Service rental", serviceSub: "My vehicle is being serviced or repaired",
@@ -232,6 +233,7 @@
     es: {
       welcomeTitle: "Renta un Toyota", welcomeSub: "Vea su precio en unos toques y le llamamos para confirmar.",
       getPrice: "Ver precio", askQuestion: "Hacer una pregunta", call: "Llámenos: {phone}",
+      brochureBtn: "Llévese nuestro folleto en su teléfono", brochureTitle: "Llévese nuestro folleto", brochureSub: "Apunte la cámara de su teléfono al código. Verá nuestros precios, fotos y teléfono.",
       perkMiles: "Sin cargo por millaje", perkShuttle: "Transporte gratis dentro de {miles} millas (lo coordinamos por teléfono)", perkTaxes: "Precios con impuestos y cargos incluidos",
       reasonTitle: "¿Qué le trae hoy?", leisure: "Paseo o viaje", leisureSub: "Un viaje, una visita o solo necesita un auto",
       service: "Renta por servicio", serviceSub: "Mi vehículo está en servicio o reparación",
@@ -269,6 +271,7 @@
   // Which screen each line belongs to, for the staff editor.
   const DESK_GROUPS = [
     { id: "welcome", label: "Welcome screen", keys: ["welcomeTitle", "welcomeSub", "getPrice", "askQuestion", "call", "perkMiles", "perkShuttle", "perkTaxes"] },
+    { id: "brochure", label: "Brochure on your phone", keys: ["brochureBtn", "brochureTitle", "brochureSub"] },
     { id: "reason", label: "Leisure or service (dealership)", keys: ["reasonTitle", "leisure", "leisureSub", "service", "serviceSub", "advisorLabel"] },
     { id: "car", label: "Vehicle and dates", keys: ["carTitle", "perDay", "special", "datesTitle", "pickUp", "return", "totalNote", "maxDays"] },
     { id: "ride", label: "Getting here (shuttle)", keys: ["rideTitle", "rideShuttle", "rideShuttleSub", "rideOwn", "rideOwnSub", "rideHere", "rideHereSub", "pickupLabel", "shuttleWarn"] },
@@ -283,7 +286,7 @@
     accent: "",           // "" = the page's design color
     theme: "light",       // light or dark
     size: "normal",       // normal or large text and buttons
-    showReason: true, showRide: true, showMatch: true, showQuestion: true, showCall: true,
+    showReason: true, showRide: true, showMatch: true, showQuestion: true, showCall: true, showBrochure: true,
     showPerks: true, perkMiles: true, perkShuttle: true, perkTaxes: true, showHelper: true, showEmail: true,
     resetDone: 30, resetIdle: 90,
     words: { en: {}, es: {} },

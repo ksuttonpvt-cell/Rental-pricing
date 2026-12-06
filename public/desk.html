@@ -31,6 +31,7 @@
       <div class="d-actions">
         <button type="button" class="d-big primary" data-go="price" data-t="getPrice"></button>
         <button type="button" class="d-big" data-go="question" data-t="askQuestion"></button>
+        <button type="button" class="d-big ghost" id="d-bro-btn" data-t="brochureBtn"></button>
         <a class="d-big ghost" id="d-call-1" hidden></a>
       </div>
     </section>
@@ -128,6 +129,14 @@
       <button type="button" class="d-back" data-back data-t="back"></button>
     </section>
 
+    <!-- Brochure on your phone -->
+    <section class="d-screen d-done" data-screen="brochure" hidden>
+      <h2 data-t="brochureTitle"></h2>
+      <p class="d-lead" data-t="brochureSub"></p>
+      <div class="d-qr" id="d-bro-qr"></div>
+      <button type="button" class="d-big" data-back data-t="back"></button>
+    </section>
+
     <!-- Sent -->
     <section class="d-screen d-done" data-screen="done" hidden>
       <div class="d-check" aria-hidden="true">✓</div>
@@ -139,6 +148,7 @@
     </section>
   </main>
 </div>
+<script src="/vendor/qrcode.js"></script>
 <script src="/shared.js"></script>
 <script src="/desk.js"></script>
 </body>

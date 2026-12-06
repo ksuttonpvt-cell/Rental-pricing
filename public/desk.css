@@ -92,6 +92,8 @@ button, input, textarea { font: inherit; color: inherit; }
 .d-done { justify-items: center; text-align: center; padding-top: 4vh; }
 .d-done .d-lead { max-width: 640px; }
 .d-done .d-big { max-width: 520px; }
+.d-qr { background: #fff; padding: 14px; border-radius: 18px; border: 1px solid var(--d-line); }
+.d-qr svg { width: min(300px, 62vw); height: auto; display: block; }
 .d-check { width: 92px; height: 92px; border-radius: 50%; background: var(--d-ok); color: #fff; display: grid; place-items: center; font-size: 52px; font-weight: 800; }
 
 /* Looks from Website → Kiosk */
