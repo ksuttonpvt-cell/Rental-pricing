@@ -58,11 +58,18 @@
   const source = () => slug || (s.reason === "service" ? R.servicePageOf(site) : "");
   // Lowest daily price on a price page ("" = main page), for "From $x/day".
   const fromPrice = src => {
-    const v = R.pageView(site, src), set = R.settingsOf(v);
+    const v = priceView(src), set = R.settingsOf(v);
     const d = (v.sections || []).flatMap(x => x.items || []).map(it => R.rates(it, set).daily).filter(n => n > 0);
     return d.length ? R.fmt(Math.min(...d)) : "";
   };
-  const view = () => R.pageView(site, source());
+  // At the dealership, service rentals show only the service page's own prices, even if that
+  // page is set to also list regular prices for website visitors.
+  const priceView = src => {
+    const v = R.pageView(site, src);
+    if (!slug && src) { const cat = R.partnerOf(site, src), own = v.sections.filter(x => ((cat && cat.sections) || []).includes(x)); if (own.length) v.sections = own; }
+    return v;
+  };
+  const view = () => priceView(source());
   const settings = () => R.settingsOf(view());
 
   /* ---------- vehicle ---------- */
