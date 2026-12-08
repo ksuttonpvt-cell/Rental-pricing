@@ -61,7 +61,8 @@ module.exports = function usage(dataDir, Rates) {
     return k;
   }
   function keyOk(given) {
-    const a = Buffer.from(String(given || "")), b = Buffer.from(key());
+    // Accept the key alone or after "Token " / "Bearer " (how some key forms send it).
+    const a = Buffer.from(String(given || "").trim().replace(/^(token|bearer)\s+/i, "")), b = Buffer.from(key());
     return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 
