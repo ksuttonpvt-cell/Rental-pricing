@@ -1054,6 +1054,23 @@
   });
   let logT; $("log-q").addEventListener("input", e => { clearTimeout(logT); logT = setTimeout(() => { logQ = e.target.value; loadLog(true); }, 300); });
 
+  /* Weekly report key (admins): lets the Thursday review read the anonymous usage summary. */
+  let rkKey = "";
+  async function rkLoad() { if (!rkKey) rkKey = (await api("/api/server/report-key")).key; return rkKey; }
+  $("rk-show").addEventListener("click", async () => {
+    try { const shown = $("rk-show").textContent === "Hide"; $("rk-key").textContent = shown ? "•".repeat(32) : await rkLoad(); $("rk-show").textContent = shown ? "Show" : "Hide"; }
+    catch (err) { say($("rk-out"), err.message); }
+  });
+  $("rk-copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(await rkLoad()); say($("rk-out"), "Copied. Paste it only into the secure key form.", true); }
+    catch (err) { say($("rk-out"), "Couldn't copy. Press Show and copy it by hand."); }
+  });
+  $("rk-new").addEventListener("click", async () => {
+    if (!confirm("Make a new key? The old key stops working, so the weekly review needs the new one.")) return;
+    try { rkKey = (await api("/api/server/report-key", { method: "POST" })).key; $("rk-key").textContent = "•".repeat(32); $("rk-show").textContent = "Show"; say($("rk-out"), "New key made. Copy it into the secure key form again.", true); }
+    catch (err) { say($("rk-out"), err.message); }
+  });
+
   function openServerTab() {
     fillSwitches(); loadServer(); loadUpdates(); loadBackups(); loadLog(true);
     clearInterval(srvTimer);

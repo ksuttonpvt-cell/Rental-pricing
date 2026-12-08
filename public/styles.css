@@ -618,3 +618,7 @@ body.staff #app-view:has([data-panel="kiosk"]:not([hidden])) { max-width: 1600px
 .frame-wrap.tablet { width: 820px; max-width: 100%; height: min(calc(100vh - 110px), 1000px); }
 @media (max-width: 560px) { .k-word-in { grid-template-columns: 1fr; } .lay-pick span { font-size: 11px; } }
 @media (max-width: 899px) { .sticky-save { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); } }
+
+/* Weekly report key */
+.rk-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rk-key { flex: 1 1 260px; min-width: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 13px; overflow-wrap: anywhere; }

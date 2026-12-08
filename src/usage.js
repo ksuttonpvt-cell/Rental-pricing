@@ -1,0 +1,124 @@
+// Anonymous usage counts for the weekly website review.
+// Counts page views per day, per page and per device type. Nothing about the visitor is kept:
+// no IP address, no cookie, no name. Bots, link previews and automated browsers are not counted.
+// The summary (with request totals, also without customer details) is only given out with the
+// report key, which the server makes on first start and admins can see in staff → Server.
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+
+const KEEP_DAYS = 400;
+const BOT = /bot|crawl|spider|slurp|preview|headless|lighthouse|monitor|curl|wget|python|node-fetch|axios|go-http|java\/|facebookexternalhit|whatsapp|embedly|skype|discord|telegram/i;
+
+module.exports = function usage(dataDir, Rates) {
+  const file = path.join(dataDir, "usage.json");
+  const keyFile = path.join(dataDir, "report-key.txt");
+  let data = { days: {} };
+  try { data = JSON.parse(fs.readFileSync(file, "utf8")); if (!data.days) data = { days: {} }; } catch {}
+  let dirty = false;
+
+  // Day in the server's own time zone (the dealership's PC), as YYYY-MM-DD.
+  const dayOf = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+
+  function save() {
+    if (!dirty) return;
+    dirty = false;
+    const keys = Object.keys(data.days).sort();
+    while (keys.length > KEEP_DAYS) delete data.days[keys.shift()];
+    try { const tmp = file + ".tmp"; fs.writeFileSync(tmp, JSON.stringify(data)); fs.renameSync(tmp, file); }
+    catch (e) { dirty = true; console.error("Could not save usage counts:", e.message); }
+  }
+  setInterval(save, 60 * 1000).unref();
+  process.on("exit", save);
+  // Save before a normal stop too (Ctrl+C, closing the window, or a stop signal).
+  for (const sig of ["SIGTERM", "SIGINT", "SIGBREAK", "SIGHUP"]) {
+    try { process.once(sig, () => { save(); process.exit(0); }); } catch {}
+  }
+
+  // kind: "page" (visitor page), "kiosk" or "brochure"; slug: partner link or "" for main.
+  function view(req, kind, slug) {
+    const ua = String(req.headers["user-agent"] || "");
+    if (!ua || BOT.test(ua)) return;
+    if (req.headers.purpose === "prefetch" || req.headers["sec-purpose"]) return;
+    const day = dayOf(Date.now());
+    const d = data.days[day] || (data.days[day] = { pages: {}, devices: {} });
+    const page = `${kind}:${slug || "main"}`;
+    d.pages[page] = (d.pages[page] || 0) + 1;
+    const device = /iPad|Tablet/i.test(ua) ? "tablet" : /Mobi|Android|iPhone/i.test(ua) ? "phone" : "computer";
+    d.devices[device] = (d.devices[device] || 0) + 1;
+    dirty = true;
+  }
+
+  /* ----- report key ----- */
+  function key() {
+    try { const k = fs.readFileSync(keyFile, "utf8").trim(); if (k.length >= 24) return k; } catch {}
+    return newKey();
+  }
+  function newKey() {
+    const k = crypto.randomBytes(24).toString("base64url");
+    fs.writeFileSync(keyFile, k + "\n", { mode: 0o600 });
+    return k;
+  }
+  function keyOk(given) {
+    const a = Buffer.from(String(given || "")), b = Buffer.from(key());
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+
+  /* ----- summary for the weekly review ----- */
+  function summary(site, requests, days) {
+    days = Math.min(120, Math.max(1, Math.round(Number(days) || 7)));
+    const end = new Date(); end.setHours(0, 0, 0, 0);
+    const list = [];
+    for (let i = days - 1; i >= 0; i--) list.push(dayOf(end.getTime() - i * 86400000 + 12 * 3600000));
+    const from = list[0], to = list[list.length - 1];
+    const nameOf = slug => slug === "main" ? "Main visitor page" : (Rates.sourceLabel(site, slug) || slug);
+    const KIND = { page: "Website page", kiosk: "Kiosk", brochure: "Brochure" };
+
+    const byPage = {}, devices = {}, byDay = [];
+    for (const day of list) {
+      const d = data.days[day] || { pages: {}, devices: {} };
+      let n = 0;
+      for (const [k, v] of Object.entries(d.pages)) { byPage[k] = (byPage[k] || 0) + v; n += v; }
+      for (const [k, v] of Object.entries(d.devices)) devices[k] = (devices[k] || 0) + v;
+      byDay.push({ date: day, views: n, requests: 0 });
+    }
+
+    // Requests in the same days. Counts only: no names, phone numbers, emails or messages.
+    const inRange = requests.filter(r => { const d = dayOf(r.createdAt); return d >= from && d <= to; });
+    const count = (arr, fn) => arr.reduce((m, r) => { const k = fn(r); if (k != null && k !== "") m[k] = (m[k] || 0) + 1; return m; }, {});
+    for (const r of inRange) { const row = byDay.find(x => x.date === dayOf(r.createdAt)); if (row) row.requests++; }
+    const reqBySource = count(inRange, r => r.source || "main");
+
+    const pages = Object.entries(byPage).map(([k, views]) => {
+      const [kind, slug] = k.split(":");
+      // The dealership kiosk (/desk) sends service rentals under the service price page.
+      const svc = Rates.servicePageOf(site);
+      const fromHere = r => kind === "kiosk" ? r.origin === "desk" && (slug === "main" ? !r.source || r.source === svc && r.reason === "service" : r.source === slug)
+        : kind === "page" ? r.origin !== "desk" && r.origin !== "staff" && (r.source || "main") === slug : false;
+      const requestsFromHere = inRange.filter(fromHere).length;
+      return { page: `${KIND[kind] || kind}: ${kind === "kiosk" && slug === "main" ? "Dealership counter" : nameOf(slug)}`, kind, link: kind === "page" ? `/${slug === "main" ? "" : slug}` : `/${slug === "main" ? "" : slug + "/"}${kind === "kiosk" ? "desk" : "brochure"}`, views, requests: requestsFromHere };
+    }).sort((a, b) => b.views - a.views);
+
+    const desk = inRange.filter(r => r.origin === "desk");
+    return {
+      about: "Anonymous counts only. Page views skip bots and automated browsers. Requests carry no customer details.",
+      period: { from, to, days },
+      views: { total: pages.reduce((s, p) => s + p.views, 0), devices, byDay, pages },
+      requests: {
+        total: inRange.length,
+        from: { website: inRange.filter(r => !r.origin || r.origin === "web").length, kiosk: desk.length, loggedByStaff: inRange.filter(r => r.origin === "staff").length },
+        bySource: Object.entries(reqBySource).map(([slug, n]) => ({ source: nameOf(slug), requests: n })).sort((a, b) => b.requests - a.requests),
+        readyToRent: inRange.filter(r => r.ready).length,
+        questionsOnly: inRange.filter(r => r.info).length,
+        priceMatch: inRange.filter(r => r.match).length,
+        shuttleWanted: inRange.filter(r => r.shuttle || r.ride === "shuttle").length,
+        stageNow: count(inRange, r => Rates.STAGE_NAMES[Rates.stageOf(r)] || Rates.stageOf(r)),
+        kiosk: { leisure: desk.filter(r => r.reason === "leisure").length, service: desk.filter(r => r.reason === "service").length, spanish: desk.filter(r => r.lang === "es").length },
+        vehiclesAskedFor: count(inRange.flatMap(r => r.options || []), o => o.itemName),
+      },
+    };
+  }
+
+  return { view, summary, key, newKey, keyOk, save };
+};

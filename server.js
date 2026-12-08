@@ -204,6 +204,8 @@ if (site && site.settings && site.settings.terms === "Taxes and applicable fees 
 }
 let users = readJson(FILES.users, []);
 let requests = readJson(FILES.requests, []);
+// Anonymous page-view counts and the weekly-review summary (see src/usage.js).
+const usage = require("./src/usage")(DATA_DIR, Rates);
 // Staff price checks: competitor quotes typed in by staff, compared with our own total.
 let pricechecks = readJson(FILES.pricechecks, { competitors: ["Enterprise", "Hertz", "Budget"], checks: [] });
 
@@ -537,6 +539,12 @@ async function handle(req, res) {
     const needUser = () => { if (!user) { json(res, 401, { error: "login_required" }); return true; } return false; };
 
     if (p === "/api/site" && m === "GET") return json(res, 200, user ? site : publicSite(site));
+    // Weekly review: anonymous counts, only with the report key from staff → Server.
+    if (p === "/api/usage-summary" && m === "GET") {
+      if (limited("usage:" + clientIp(req), 30, 3600e3)) return json(res, 429, { error: "rate_limited" });
+      if (!usage.keyOk(req.headers["x-report-token"])) return json(res, 401, { error: "bad_key", message: "Add the report key from staff → Server as the X-Report-Token header." });
+      return json(res, 200, usage.summary(site, requests, url.searchParams.get("days")));
+    }
 
     if (p === "/api/site" && m === "PUT") {
       if (needUser()) return;
@@ -819,6 +827,8 @@ async function handle(req, res) {
         const q = url.searchParams;
         return json(res, 200, { lines: logbook.recent({ after: Number(q.get("after")) || 0, level: q.get("level") || "", q: q.get("q") || "", limit: q.get("limit") || 500 }) });
       }
+      if (what === "report-key" && m === "GET") return json(res, 200, { key: usage.key() });
+      if (what === "report-key" && m === "POST") { console.warn(`${user} made a new report key. The old one stops working.`); return json(res, 200, { key: usage.newKey() }); }
       if (what === "updates" && m === "GET") return json(res, 200, { state: updater.state, history: await updater.history(15) });
       if (what === "check-updates" && m === "POST") {
         console.log(`${user} pressed Check for updates.`);
@@ -866,7 +876,11 @@ async function handle(req, res) {
   if (p === "/staff" || p === "/staff/") return serveFile(res, path.join(PUBLIC_DIR, "staff.html"));
   // Touch-friendly desk view: /desk at the dealership, /<partner>/desk at a hotel, shop or agency.
   const dm = p.toLowerCase().match(/^\/(?:([a-z0-9-]+)\/)?(desk|brochure)\/?$/);
-  if (dm) return serveFile(res, path.join(PUBLIC_DIR, dm[2] + ".html"), !dm[1] || Rates.partnerOf(site, dm[1]) ? 200 : 404);
+  if (dm) {
+    const ok = !dm[1] || !!Rates.partnerOf(site, dm[1]);
+    if (ok && m === "GET" && !url.searchParams.has("preview")) usage.view(req, dm[2] === "desk" ? "kiosk" : "brochure", dm[1] || "");
+    return serveFile(res, path.join(PUBLIC_DIR, dm[2] + ".html"), ok ? 200 : 404);
+  }
   if (p === "/robots.txt") return send(res, 200, "User-agent: *\nDisallow: /staff\nDisallow: /api/\n", { "Content-Type": "text/plain" });
 
   // uploaded partner logos
@@ -882,7 +896,10 @@ async function handle(req, res) {
   }
   // "/" and partner links like "/body-shop" all open the visitor page
   const slug = rel.replace(/\/+$/, "").toLowerCase();
-  if (!slug || Rates.partnerOf(site, slug)) return serveFile(res, path.join(PUBLIC_DIR, "index.html"));
+  if (!slug || Rates.partnerOf(site, slug)) {
+    if (m === "GET" && !url.searchParams.has("preview")) usage.view(req, "page", slug);
+    return serveFile(res, path.join(PUBLIC_DIR, "index.html"));
+  }
   return serveFile(res, path.join(PUBLIC_DIR, "index.html"), 404);
 }
 
