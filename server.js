@@ -214,6 +214,20 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time: roadside number is Toyota roadside assistance, (800) 444-4195, the number printed on
+// the Dealerware rental agreement (the old (800) 599-6766 was wrong). Only the old number is replaced.
+{
+  const marker = path.join(DATA_DIR, ".roadside-number-1");
+  if (site && site.settings && !fs.existsSync(marker)) {
+    if (String(site.settings.roadsidePhone || "").replace(/\D/g, "") === "8005996766") {
+      site.settings.roadsidePhone = "(800) 444-4195";
+      site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+      console.log("Roadside assistance number changed to (800) 444-4195 (Toyota roadside, matches the Dealerware agreement).");
+    }
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time: rental terms match the fees set in Dealerware (asked for by the owner). Only text
 // still exactly as it was is replaced, so wording staff changed in Business info is kept.
 {

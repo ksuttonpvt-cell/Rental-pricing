@@ -38,7 +38,7 @@
     return Object.assign({
       businessName: "", tagline: "", phone: "", email: "", address: "", hours: "", mapUrl: "",
       weeklyDiscount: 30, fuelPerGallon: 10, terms: "", contact: "",
-      directPhone: "", roadsidePhone: "(800) 599-6766",
+      directPhone: "", roadsidePhone: "(800) 444-4195",
       // Link to the rental software's own booking form. Blank: "Start your rental" opens our "I'm ready to rent" form.
       startUrl: "", startLabel: "Start your rental",
       // Shown in the estimator with links to other rental companies. Blank turns price matching off.
