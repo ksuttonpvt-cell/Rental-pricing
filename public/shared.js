@@ -11,18 +11,22 @@
     "Drivers must be 21 or older, with a valid driver's license and your own auto insurance.",
     "Vehicles may only be driven in Colorado. They have GPS and connected services.",
     "Rentals are shorter than 30 days. Return the vehicle by the due date and time.",
+    "Late returns: there's a 2-hour grace period, then $25 for each day late.",
+    "A $250 security deposit is held on your credit card when the rental starts.",
     "Return it with the same amount of fuel, or we refill it at the fuel price per gallon.",
-    "No smoking or vaping: $250 smoke removal and detailing fee.",
-    "No pets (service animals welcome): $250 cleaning fee.",
-    "Return it reasonably clean. Extra interior cleaning is $250; interior and exterior is $350.",
-    "You pay any tickets or violations, plus a $30 fee for each one. Tolls have a 3% processing fee.",
+    "No smoking or vaping: $350 cleaning fee.",
+    "No pets (service animals welcome): $350 cleaning fee.",
+    "Return it reasonably clean. If it needs more than a standard cleaning, the cleaning fee is $350.",
+    "Lost or missing key or key fob: $750.",
+    "Electric vehicles: $999.99 if the charging cord isn't returned.",
+    "You pay any tickets, tolls or violations.",
     "Service loaners: $25 per day if not returned within 24 hours after we tell you your car is ready.",
     "You're responsible for the vehicle until we check it in. We're not responsible for items left inside."
   ].join("\n");
 
   const DEFAULT_NEEDS = [
     "Driver's license | Valid and in the renter's name. Drivers 21 and older.",
-    "Credit card | In the renter's name, for the rental and any extra charges.",
+    "Credit card | In the renter's name, for the rental and any extra charges. A $250 deposit is held when the rental starts.",
     "Your auto insurance | Proof of your own auto insurance policy.",
     "Stay in Colorado | Rentals are under 30 days and stay in Colorado."
   ].join("\n");

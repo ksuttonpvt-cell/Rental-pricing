@@ -214,6 +214,24 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time: rental terms match the fees set in Dealerware (asked for by the owner). Only text
+// still exactly as it was is replaced, so wording staff changed in Business info is kept.
+{
+  const marker = path.join(DATA_DIR, ".dealerware-terms-1");
+  if (site && site.settings && !fs.existsSync(marker)) {
+    const OLD_TERMS = "Drivers must be 21 or older, with a valid driver's license and your own auto insurance.\nVehicles may only be driven in Colorado. They have GPS and connected services.\nRentals are shorter than 30 days. Return the vehicle by the due date and time.\nReturn it with the same amount of fuel, or we refill it at the fuel price per gallon.\nNo smoking or vaping: $250 smoke removal and detailing fee.\nNo pets (service animals welcome): $250 cleaning fee.\nReturn it reasonably clean. Extra interior cleaning is $250; interior and exterior is $350.\nYou pay any tickets or violations, plus a $30 fee for each one. Tolls have a 3% processing fee.\nService loaners: $25 per day if not returned within 24 hours after we tell you your car is ready.\nYou're responsible for the vehicle until we check it in. We're not responsible for items left inside.";
+    const OLD_CARD = "Credit card | In the renter's name, for the rental and any extra charges.", NEW_CARD = "Credit card | In the renter's name, for the rental and any extra charges. A $250 deposit is held when the rental starts.";
+    const changed = [];
+    if (String(site.settings.rentalTerms || "").trim() === OLD_TERMS) { site.settings.rentalTerms = Rates.settingsOf({}).rentalTerms; changed.push("rental terms"); }
+    if (String(site.settings.needs || "").includes(OLD_CARD)) { site.settings.needs = site.settings.needs.replace(OLD_CARD, NEW_CARD); changed.push("what to bring"); }
+    if (changed.length) {
+      site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+      console.log(`Updated to match the Dealerware fees: ${changed.join(" and ")}.`);
+    } else console.log("Rental terms were already changed by staff, so the Dealerware fee update was skipped. Check Business info.");
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time: moved from HyperDrive to Dealerware, so "Start your rental" opens our own
 // "I'm ready to rent" form instead of the old HyperDrive link.
 if (site && site.settings && /^https:\/\/hyperdrivepro\.com\//.test(site.settings.startUrl || "")) {
