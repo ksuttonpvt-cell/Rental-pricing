@@ -52,7 +52,7 @@
         },
         {
           "id": "csuv",
-          "name": "Compact SUVs & Crossovers",
+          "name": "Compacts SUVs & Crossover",
           "detail": "RAV4, C-HR, bZ4X",
           "daily": 64.99,
           "weekly": 318.45,
@@ -61,7 +61,7 @@
         },
         {
           "id": "adventure",
-          "name": "Adventure Vehicles",
+          "name": "Adventure Vehicle",
           "detail": "Tacoma, 4Runner",
           "daily": 69.99,
           "weekly": 342.95,

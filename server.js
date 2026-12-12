@@ -188,6 +188,32 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time: vehicle names match the Dealerware programs (asked for by the owner), so staff
+// pick the same name in Dealerware that the customer saw on the website. Only names still
+// exactly as they were are changed, and a marker file keeps this from running again.
+{
+  const marker = path.join(DATA_DIR, ".dealerware-names-1");
+  if (site && !fs.existsSync(marker)) {
+    const renames = [
+      ["main", "Compact SUVs & Crossovers", "Compacts SUVs & Crossover"],
+      ["main", "Adventure Vehicles", "Adventure Vehicle"],
+      ["service-rental", "Adventure Vehicle", "Adventure Vehicles"],
+    ];
+    const done = [];
+    for (const [where, from, to] of renames) {
+      const sections = where === "main" ? site.sections || [] : ((site.partners || []).find(c => c.slug === where) || {}).sections || [];
+      for (const sec of sections) if (sec.kind !== "special") for (const it of sec.items || []) {
+        if (it.name === from) { it.name = to; done.push(`${where === "main" ? "Regular" : where}: "${from}" → "${to}"`); }
+      }
+    }
+    if (done.length) {
+      site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+      console.log(`Vehicle names now match Dealerware: ${done.join("; ")}.`);
+    }
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time: moved from HyperDrive to Dealerware, so "Start your rental" opens our own
 // "I'm ready to rent" form instead of the old HyperDrive link.
 if (site && site.settings && /^https:\/\/hyperdrivepro\.com\//.test(site.settings.startUrl || "")) {
