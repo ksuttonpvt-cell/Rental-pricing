@@ -97,7 +97,7 @@
     const content = R.pageContent(site, slug);
     const design = R.designOf(site, slug);
     const pageTitle = content ? content.headline : (design.headline || "Explore Colorado in a Toyota");
-    document.title = st.businessName ? `${pageTitle} – ${st.businessName}` : pageTitle;
+    // The page title comes from the server (src/seo.js), so search engines and the browser tab agree.
     $("hero-title").textContent = pageTitle;
     if (st.visitorSiteOn === false) {
       $("brand").textContent = name;

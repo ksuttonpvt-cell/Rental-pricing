@@ -206,6 +206,8 @@ let users = readJson(FILES.users, []);
 let requests = readJson(FILES.requests, []);
 // Anonymous page-view counts and the weekly-review summary (see src/usage.js).
 const usage = require("./src/usage")(DATA_DIR, Rates);
+// Search engine tags, sitemap and robots.txt (see src/seo.js).
+const seo = require("./src/seo")(Rates);
 // Staff price checks: competitor quotes typed in by staff, compared with our own total.
 let pricechecks = readJson(FILES.pricechecks, { competitors: ["Enterprise", "Hertz", "Budget"], checks: [] });
 
@@ -514,11 +516,18 @@ const ASSET_VERSION = (() => {
   walk(PUBLIC_DIR);
   return h.digest("hex").slice(0, 10);
 })();
-async function serveFile(res, file, status = 200) {
+// Swap the visitor page's placeholder title and description for this page's search tags.
+function withSeo(html, slug, found) {
+  try {
+    return html.replace(/<title>[\s\S]*?<\/title>\s*<meta name="description"[^>]*>/, () => seo.head(site, slug, found));
+  } catch (e) { console.error("Search tags failed:", e.message); return html; }
+}
+async function serveFile(res, file, status = 200, transform) {
   try {
     let body = await fsp.readFile(file);
     const ext = path.extname(file);
     if (ext === ".html") body = body.toString("utf8").replace(/(src|href)="(\/[^"?#:]+\.(?:js|css))"/g, `$1="$2?v=${ASSET_VERSION}"`);
+    if (transform) body = transform(body);
     send(res, status, body, { "Content-Type": TYPES[ext] || "application/octet-stream", "Cache-Control": ext === ".html" ? "no-cache" : "public, max-age=300" });
   } catch { send(res, 404, "Not found", { "Content-Type": "text/plain" }); }
 }
@@ -881,7 +890,8 @@ async function handle(req, res) {
     if (ok && m === "GET" && !url.searchParams.has("preview")) usage.view(req, dm[2] === "desk" ? "kiosk" : "brochure", dm[1] || "");
     return serveFile(res, path.join(PUBLIC_DIR, dm[2] + ".html"), ok ? 200 : 404);
   }
-  if (p === "/robots.txt") return send(res, 200, "User-agent: *\nDisallow: /staff\nDisallow: /api/\n", { "Content-Type": "text/plain" });
+  if (p === "/robots.txt") return send(res, 200, seo.robots(), { "Content-Type": "text/plain; charset=utf-8" });
+  if (p === "/sitemap.xml") return send(res, 200, seo.sitemap(site), { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" });
 
   // uploaded partner logos
   const lm = p.match(/^\/logos\/([a-f0-9]{16}\.(?:png|jpg|webp))$/);
@@ -898,9 +908,9 @@ async function handle(req, res) {
   const slug = rel.replace(/\/+$/, "").toLowerCase();
   if (!slug || Rates.partnerOf(site, slug)) {
     if (m === "GET" && !url.searchParams.has("preview")) usage.view(req, "page", slug);
-    return serveFile(res, path.join(PUBLIC_DIR, "index.html"));
+    return serveFile(res, path.join(PUBLIC_DIR, "index.html"), 200, html => withSeo(html, slug, true));
   }
-  return serveFile(res, path.join(PUBLIC_DIR, "index.html"), 404);
+  return serveFile(res, path.join(PUBLIC_DIR, "index.html"), 404, html => withSeo(html, "", false));
 }
 
 const server = http.createServer((req, res) => {
