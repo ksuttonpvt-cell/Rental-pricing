@@ -75,7 +75,12 @@
     $("needs").innerHTML = needs.map(n => `<div class="need"><b>${R.esc(n.title)}</b>${n.text ? `<span>${R.esc(n.text)}</span>` : ""}</div>`).join("");
     $("needs-sec").hidden = !needs.length;
     const qa = [];
-    if (R.hasFees(st)) qa.push(["What's included in the price?", `Every estimate includes the Colorado daily rental fee (${R.fmt(Number(st.dailyRentalFee) || 0)} a day), ${Number(st.taxRate) || 0}% tax and the ${Number(st.servicesFeeRate) || 0}% connected services fee. Fuel, tolls, tickets and cleaning are extra only if they apply.`]);
+    if (R.hasFees(st)) {
+      // Only list the fees that are switched on (a fee set to 0 in Business info isn't mentioned).
+      const inc = [Number(st.dailyRentalFee) ? `the Colorado daily rental fee (${R.fmt(Number(st.dailyRentalFee))} a day)` : "", Number(st.taxRate) ? `${Number(st.taxRate)}% tax` : "", Number(st.servicesFeeRate) ? `the ${Number(st.servicesFeeRate)}% connected services fee` : ""].filter(Boolean);
+      const list = inc.length > 1 ? `${inc.slice(0, -1).join(", ")} and ${inc[inc.length - 1]}` : inc[0];
+      qa.push(["What's included in the price?", `Every estimate includes ${list}. Fuel, tolls, tickets and cleaning are extra only if they apply.`]);
+    }
     const disc = Number(st.weeklyDiscount) || 0;
     qa.push(["How do weekly and longer rentals work?", `A 7-day rental gets the weekly rate${disc ? ` (${disc}% off seven daily charges unless a special weekly price is listed)` : ""}. Longer rentals pay the weekly rate for each full week and the daily rate for extra days, never more than one more week. Rentals are shorter than 30 days.`]);
     const fuel = Number(st.fuelPerGallon);
