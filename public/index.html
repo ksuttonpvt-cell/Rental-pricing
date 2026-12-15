@@ -35,6 +35,10 @@
       <h1 id="hero-title">Explore Colorado in a Toyota</h1>
       <p class="lede" id="hero-lede">Cars, SUVs, and trucks for your next adventure, business trip, or while your vehicle is in the shop.</p>
       <div class="partner-banner" id="partner-banner" hidden></div>
+      <div class="starter" id="starter" hidden>
+        <p class="starter-q" id="starter-q">What brings you in?</p>
+        <div class="starter-opts" id="starter-opts" role="group" aria-labelledby="starter-q"></div>
+      </div>
       <ul class="chips" id="hero-chips"></ul>
     </div>
     <form class="qq" id="qq" aria-labelledby="qq-h" novalidate>
@@ -53,8 +57,8 @@
   </div>
 </header>
 <section class="wrap partner-info" id="partner-info" hidden aria-label="About this rental program"></section>
-<section class="wrap who" id="who" hidden aria-labelledby="who-h">
-  <div class="section-head"><h2 id="who-h">Who's renting?</h2><p>Pick yours for the right prices and steps.</p></div>
+<section class="wrap who" id="who" hidden aria-labelledby="who-h" tabindex="-1">
+  <div class="section-head"><h2 id="who-h"></h2><p id="who-p"></p></div>
   <div class="who-grid" id="who-grid"></div>
 </section>
 

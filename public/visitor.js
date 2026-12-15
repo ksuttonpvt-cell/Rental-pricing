@@ -52,22 +52,62 @@
     other: '<circle cx="12" cy="12" r="8"/><path d="M8 12h8M12 8v8"/>',
   };
   const iconFor = c => /body|repair|collision|shop/i.test(c.slug + c.label) ? "shop" : /hotel|guest|stay/i.test(c.slug + c.label) ? "hotel" : /travel|agen|business/i.test(c.slug + c.label) ? "travel" : /service|loaner/i.test(c.slug + c.label) ? "service" : "other";
-  function renderWho(st) {
+  // Starter on the main page: "What brings you in?" Hotel guests and shop customers pick their
+  // hotel or shop and go to its own page, so they see its prices (a special deal if it has one)
+  // and their request counts for that partner. A trip goes straight to the regular prices.
+  const fromPrice = (slug, st) => {
+    const d = R.allItems(R.pageView(site, slug)).map(x => R.rates(x.item, R.settingsOf(R.pageView(site, slug))).daily).filter(n => n > 0);
+    return d.length ? Math.min(...d) : 0;
+  };
+  const svg = k => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+  function starterGroups() {
     const cats = (site.partners || []).filter(c => c.slug && c.label);
-    if (!cats.length) { $("who").hidden = true; return; }
-    $("who-grid").innerHTML = cats.map(c => {
-      const items = R.allItems(R.pageView(site, c.slug)).map(x => R.rates(x.item, st).daily).filter(n => n > 0);
-      const from = items.length ? Math.min(...items) : 0;
-      const sub = R.categoryContent(c).sub || c.message || "";
-      return `<a class="who-tile" href="/${R.esc(c.slug)}">
-        <span class="who-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[iconFor(c)]}</svg></span>
-        <b>${R.esc(c.label)}</b>
-        ${sub ? `<span class="who-sub">${R.esc(sub)}</span>` : ""}
-        ${from ? `<span class="who-from money">From ${R.fmt(from)}/day</span>` : ""}
-      </a>`;
-    }).join("");
-    $("who").hidden = false;
+    const svc = R.servicePageOf(site);
+    const live = l => l.slug && l.active !== false;
+    const hotels = cats.filter(c => iconFor(c) === "hotel");
+    const shops = cats.filter(c => c.slug !== svc && iconFor(c) === "shop");
+    const others = cats.filter(c => !hotels.includes(c) && !shops.includes(c) && c.slug !== svc && R.groupOf(c) === "leisure");
+    const business = (c, l) => ({ slug: l.slug, name: l.name, logo: l.logo, own: !!l.useOwnPrices, cat: c });
+    return {
+      hotels: { cats: hotels, list: hotels.flatMap(c => (c.locations || []).filter(live).map(l => business(c, l))) },
+      shops: { cats: shops, list: shops.flatMap(c => (c.locations || []).filter(live).map(l => business(c, l))) },
+      svc, others,
+    };
   }
+  function renderWho(st) {
+    const g = starterGroups();
+    const opts = [{ id: "trip", ico: "travel", label: "A trip or visit" }];
+    if (g.hotels.cats.length) opts.push({ id: "hotel", ico: "hotel", label: "Staying at a hotel" });
+    if (g.shops.cats.length) opts.push({ id: "shop", ico: "shop", label: "My car is in the shop" });
+    if (g.svc) opts.push({ id: "service", ico: "service", label: "Service at Corwin", href: `/${g.svc}` });
+    g.others.forEach(c => opts.push({ id: "cat-" + c.slug, ico: iconFor(c), label: c.label, href: `/${c.slug}` }));
+    $("starter-opts").innerHTML = opts.map(o => o.href
+      ? `<a class="starter-opt" href="${R.esc(o.href)}">${svg(o.ico)}<span>${R.esc(o.label)}</span></a>`
+      : `<button type="button" class="starter-opt" data-start="${o.id}" aria-expanded="false">${svg(o.ico)}<span>${R.esc(o.label)}</span></button>`).join("");
+    $("starter").hidden = false;
+    $("who").hidden = true;
+  }
+  function showPicker(kind) {
+    const g = starterGroups(), st = R.settingsOf(site);
+    document.querySelectorAll("[data-start]").forEach(b => b.setAttribute("aria-expanded", String(b.dataset.start === kind)));
+    if (kind === "trip") { $("who").hidden = true; const t = $("sections"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    const grp = kind === "hotel" ? g.hotels : g.shops;
+    $("who-h").textContent = kind === "hotel" ? "Which hotel are you staying at?" : "Which shop has your car?";
+    $("who-p").textContent = kind === "hotel" ? "Pick your hotel to see your prices. Some hotels have a special rate for their guests." : "Pick your body shop or repair shop to see your partner prices.";
+    const card = (href, name, sub, from, logo, special) => `<a class="who-tile" href="${R.esc(href)}">
+        ${logo ? `<img class="who-logo" src="/logos/${R.esc(logo)}" alt="">` : `<span class="who-ico">${svg(kind === "hotel" ? "hotel" : "shop")}</span>`}
+        <b>${R.esc(name)}</b>${special ? `<span class="who-deal">Special rate</span>` : ""}
+        ${sub ? `<span class="who-sub">${R.esc(sub)}</span>` : ""}
+        ${from ? `<span class="who-from money">From ${R.fmt(from)}/day</span>` : ""}</a>`;
+    const tiles = grp.list.map(b => card(`/${b.slug}`, b.name, b.cat.label, fromPrice(b.slug, st), b.logo, b.own && fromPrice(b.slug, st) < fromPrice(b.cat.slug, st)));
+    // Not on the list: the general page for that kind (hotel guests, body shop, repair shop).
+    grp.cats.forEach(c => tiles.push(card(`/${c.slug}`, grp.list.length ? `My ${kind === "hotel" ? "hotel" : c.label.toLowerCase()} isn't listed` : c.label, grp.list.length ? `${c.label} prices` : "", fromPrice(c.slug, st), "", false)));
+    $("who-grid").innerHTML = tiles.join("");
+    $("who").hidden = false;
+    $("who").scrollIntoView({ behavior: "smooth", block: "start" });
+    $("who").focus({ preventScroll: true });
+  }
+  document.addEventListener("click", e => { const b = e.target.closest("[data-start]"); if (b) showPicker(b.dataset.start); });
 
   /* "What you need" cards and the questions list (both from Business info). */
   function renderNeedsAndFaq(st) {
