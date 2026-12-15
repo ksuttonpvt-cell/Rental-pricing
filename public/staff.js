@@ -1386,7 +1386,18 @@
     crCalc();
   }
   let crCopy = null;
+  function crFees() {
+    const s = R.settingsOf(site), parts = [];
+    parts.push(`Weekly discount ${Number(s.weeklyDiscount) || 0}%`);
+    parts.push(`Colorado daily fee ${R.fmt(Number(s.dailyRentalFee) || 0)}/day`);
+    parts.push(`Dealerware fee ${Number(s.dealerFeeRate) || 0}%`);
+    parts.push(`Tax ${Number(s.taxRate) || 0}%`);
+    if (Number(s.servicesFeeRate)) parts.push(`Connected services ${Number(s.servicesFeeRate)}%`);
+    $("cr-fees").innerHTML = `Using: ${parts.map(R.esc).join(" · ")}. <a href="#" id="cr-edit-fees">Change in Business info</a>`;
+  }
+  $("cr-fees").addEventListener("click", e => { if (e.target.id !== "cr-edit-fees") return; e.preventDefault(); document.querySelector('.sb-nav [data-tab="business"]').click(); setTimeout(() => { const f = $("b-dailyRentalFee"); if (f) { f.scrollIntoView({ block: "center" }); f.focus(); } }, 300); });
   function crCalc() {
+    crFees();
     const it = crItem(), days = Math.round(Number($("cr-days").value)), applied = Number($("cr-applied").value) || 0;
     const custom = $("cr-item").value === "custom";
     const st = Object.assign({}, R.settingsOf(site), custom ? { weeklyDiscount: Number($("cr-disc").value) || 0 } : {});
@@ -1396,11 +1407,19 @@
     const ours = R.priceFor(it, days, st);
     const credit = R.round2(charged - ours.rental), extra = R.round2(credit - applied);
     const row = (l, a, cls) => `<div class="cr-line ${cls || ""}"><span>${R.esc(l)}</span><b>${a}</b></div>`;
-    $("cr-lines").innerHTML = row(`Dealerware charges (${R.plural(days, "day")} × ${R.fmt(daily)})`, R.fmt(charged))
-      + `<div class="cr-sub">Our price</div>` + ours.lines.map(([l, a]) => row(l, R.fmt(a), "in")).join("")
-      + row("Our rental price", R.fmt(ours.rental), "tot")
-      + row("Weekly credit for this rental", R.fmt(credit))
-      + (applied ? row("Already applied", "−" + R.fmt(applied)) : "");
+    // The whole contract both ways: the state fee per day doesn't change; percentages follow the rental.
+    const before = R.feesFor(charged, days, st), after = ours;
+    $("cr-lines").innerHTML = `<div class="cr-sub">Before the credit (Dealerware)</div>`
+      + row(`${R.plural(days, "day")} × ${R.fmt(daily)}`, R.fmt(charged), "in")
+      + before.lines.map(([l, a]) => row(l, R.fmt(a), "in")).join("")
+      + row("Contract total", R.fmt(R.round2(charged + before.total)), "tot")
+      + `<div class="cr-sub">After the credit (our quoted price)</div>`
+      + ours.lines.map(([l, a]) => row(l, R.fmt(a), "in")).join("")
+      + after.feeLines.map(([l, a]) => row(l, R.fmt(a), "in")).join("")
+      + row("Contract total", R.fmt(after.total), "tot")
+      + row("Weekly credit on the rental rate", R.fmt(credit))
+      + (applied ? row("Already applied", "−" + R.fmt(applied)) : "")
+      + row("Customer saves in all", R.fmt(R.round2(charged + before.total - after.total)), "save");
     $("cr-credit").textContent = R.fmt(Math.max(0, extra));
     if (R.rates(it, st).week === null) { $("cr-warn").textContent = "This price has no weekly rate, so no credit is due."; return; }
     if (extra < -0.005) { $("cr-warn").textContent = `Credits already on the contract are ${R.fmt(-extra)} more than due. Check the invoice before adding anything.`; return; }

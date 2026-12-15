@@ -46,7 +46,7 @@
       // Shuttle ride to come pick up the rental.
       shuttleUrl: "https://corwinshuttleservice.com/request", shuttleMiles: 15,
       // Taxes and fees, worked out like page 1 of the rental agreement.
-      dailyRentalFee: 5.57, taxRate: 9.195, servicesFeeRate: 3.95,
+      dailyRentalFee: 5.57, taxRate: 9.195, servicesFeeRate: 3.95, dealerFeeRate: 0,
       rentalTerms: DEFAULT_TERMS,
       needs: DEFAULT_NEEDS,
       heroPhoto: "/img/hero-4runner.jpg"
@@ -79,15 +79,18 @@
      daily rental fee per day, tax on the rental, then the connected services fee on all of that. */
   function feesFor(rental, days, settings) {
     const dailyFee = round2(days * (Number(settings.dailyRentalFee) || 0));
+    // Dealerware's percentage, charged on the rental rate (daily or weekly). 0 until it's known.
+    const dealer = round2(rental * (Number(settings.dealerFeeRate) || 0) / 100);
     const tax = round2(rental * (Number(settings.taxRate) || 0) / 100);
     const services = round2((rental + dailyFee + tax) * (Number(settings.servicesFeeRate) || 0) / 100);
     const lines = [];
     if (dailyFee) lines.push([`Colorado daily rental fee (${plural(days, "day")} × ${fmt(Number(settings.dailyRentalFee))})`, dailyFee]);
+    if (dealer) lines.push([`Rental service fee (${Number(settings.dealerFeeRate)}% of the rental)`, dealer]);
     if (tax) lines.push([`Tax (${Number(settings.taxRate)}%)`, tax]);
     if (services) lines.push([`Connected services fee (${Number(settings.servicesFeeRate)}%)`, services]);
-    return { lines, total: round2(dailyFee + tax + services) };
+    return { lines, total: round2(dailyFee + dealer + tax + services) };
   }
-  const hasFees = settings => !!(Number(settings.dailyRentalFee) || Number(settings.taxRate) || Number(settings.servicesFeeRate));
+  const hasFees = settings => !!(Number(settings.dailyRentalFee) || Number(settings.taxRate) || Number(settings.servicesFeeRate) || Number(settings.dealerFeeRate));
   const totalNote = settings => hasFees(settings) ? "with taxes and fees" : "before taxes and fees";
   // p.total is what the customer pays (with taxes and fees); p.rental is the rental before them.
   function priceFor(item, days, settings) {

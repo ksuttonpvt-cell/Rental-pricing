@@ -794,7 +794,9 @@ body.staff #app-view:has([data-panel="kiosk"]:not([hidden])) { max-width: 1600px
 .cr-line { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; font-variant-numeric: tabular-nums; }
 .cr-line span { color: var(--muted); }
 .cr-line.in { padding-left: 14px; font-size: 14px; }
-.cr-line.tot { border-top: 1px solid var(--line); }
+.cr-line.tot { border-top: 1px solid var(--line); font-weight: 700; }
+.cr-line.save b { color: #0f8a3c; }
+.cr-fees { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
 .cr-sub { font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
 .cr-result { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: var(--bg); display: grid; gap: 8px; }
 .cr-result > span { font-weight: 700; }
