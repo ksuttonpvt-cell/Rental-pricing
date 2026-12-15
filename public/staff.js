@@ -1270,7 +1270,32 @@
     } catch {}
   }
   addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.deskReady) kGoScreen(); });
+  /* Dealership kiosk passcode (kept on the server, never in the site data). */
+  async function loadKioskPass() {
+    try {
+      const r = await api("/api/kiosk/pass");
+      $("k-pass-status").innerHTML = r.set
+        ? `<b class="k-on">On</b> since ${R.esc(new Date(r.setAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }))}. Tablets that haven't entered it show a lock screen.`
+        : `<b class="k-off">Off</b>. Anyone with the link can open your counter kiosk.`;
+      $("k-pass-off").hidden = !r.set;
+      $("k-pass-save").textContent = r.set ? "Change passcode" : "Set passcode";
+    } catch (err) { $("k-pass-status").textContent = err.message; }
+  }
+  $("k-pass-save").addEventListener("click", async () => {
+    const code = $("k-pass-code").value.trim();
+    if (!/^[A-Za-z0-9]{4,12}$/.test(code)) return say($("k-pass-msg"), "Use 4 to 12 letters or numbers.");
+    const changing = $("k-pass-save").textContent.startsWith("Change");
+    if (changing && !confirm("Change the passcode? Every kiosk tablet will lock until someone enters the new one.")) return;
+    try { await api("/api/kiosk/pass", { method: "POST", body: { code } }); $("k-pass-code").value = ""; say($("k-pass-msg"), "Passcode saved. Enter it once on each counter tablet.", true); loadKioskPass(); }
+    catch (err) { say($("k-pass-msg"), err.message); }
+  });
+  $("k-pass-off").addEventListener("click", async () => {
+    if (!confirm("Turn off the passcode? Anyone with the link could open the counter kiosk and see service prices.")) return;
+    try { await api("/api/kiosk/pass", { method: "DELETE" }); say($("k-pass-msg"), "Passcode turned off.", true); loadKioskPass(); }
+    catch (err) { say($("k-pass-msg"), err.message); }
+  });
   async function openKiosk() {
+    loadKioskPass();
     if (!kDraft || !kDirty) { kDraft = R.kioskOf(site); kDirty = false; }
     if (!dUploads.length) { try { dUploads = (await api("/api/logos")).files || []; } catch {} }
     $("k-group").innerHTML = R.DESK_GROUPS.map(g => `<option value="${g.id}">${R.esc(g.label)}</option>`).join("");

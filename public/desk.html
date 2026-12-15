@@ -26,6 +26,19 @@
   <div class="d-progress" id="d-progress" aria-hidden="true"></div>
 
   <main class="d-body">
+    <!-- Locked: the dealership kiosk needs the passcode once on each tablet -->
+    <section class="d-screen d-done d-lock" data-screen="lock" hidden>
+      <div class="d-lock-ico" aria-hidden="true">🔒</div>
+      <h2>Ask a Corwin team member to unlock this screen.</h2>
+      <p class="d-lead">Pídale a un miembro del equipo de Corwin que desbloquee esta pantalla.</p>
+      <form class="d-lock-form" id="d-lock-form" autocomplete="off">
+        <label for="d-lock-code">Staff passcode</label>
+        <input id="d-lock-code" type="password" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button type="submit" class="d-big primary" id="d-lock-go">Unlock</button>
+        <p class="d-err" id="d-lock-err" role="alert"></p>
+      </form>
+    </section>
+
     <!-- Welcome -->
     <section class="d-screen" data-screen="welcome">
       <div class="d-hero" id="d-hero"><div><h1 data-t="welcomeTitle"></h1><p data-t="welcomeSub"></p></div></div>

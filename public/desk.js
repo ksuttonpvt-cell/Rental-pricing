@@ -247,7 +247,9 @@
 
   /* ---------- start over (privacy for the next guest) ---------- */
   let timer = null, idleAt = Date.now();
+  let locked = false; // the dealership kiosk is waiting for its passcode
   function clearAll() {
+    if (locked) { show("lock", true); return; }
     s = fresh(); history = []; rival = "";
     document.querySelectorAll(".desk input, .desk textarea").forEach(el => { if (el.type === "file") el.value = ""; else el.value = ""; });
     document.querySelectorAll("[aria-pressed]").forEach(el => { if (!el.dataset.lang) el.setAttribute("aria-pressed", "false"); });
@@ -263,7 +265,7 @@
   }
   $("d-new").addEventListener("click", () => { clearInterval(timer); clearAll(); });
   ["pointerdown", "keydown", "input"].forEach(ev => document.addEventListener(ev, () => { idleAt = Date.now(); }, { passive: true }));
-  setInterval(() => { if (!PREVIEW && current !== "welcome" && current !== "done" && Date.now() - idleAt > K.resetIdle * 1000) clearAll(); }, 5000);
+  setInterval(() => { if (!PREVIEW && current !== "welcome" && current !== "done" && current !== "lock" && Date.now() - idleAt > K.resetIdle * 1000) clearAll(); }, 5000);
 
   /* ---------- brochure on your phone ---------- */
   $("d-bro-btn").addEventListener("click", () => {
@@ -347,6 +349,21 @@
     };
   }
 
+  /* ---------- unlock (dealership kiosk passcode) ---------- */
+  $("d-lock-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const code = $("d-lock-code").value.trim(), err = $("d-lock-err");
+    if (!code) { err.textContent = "Enter the passcode."; return; }
+    $("d-lock-go").disabled = true; err.textContent = "";
+    try {
+      const r = await fetch("/api/kiosk/unlock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
+      if (r.ok) { location.reload(); return; }
+      err.textContent = r.status === 429 ? "Too many tries. Wait 15 minutes and try again." : "That passcode isn't right.";
+      $("d-lock-code").value = ""; $("d-lock-code").focus();
+    } catch { err.textContent = "Couldn't check the passcode. Check the internet connection."; }
+    finally { $("d-lock-go").disabled = false; }
+  });
+
   /* ---------- start ---------- */
   fetch("/api/site?for=desk").then(r => r.json()).then(data => {
     site = data; st = R.settingsOf(site);
@@ -358,6 +375,8 @@
     if (p && p.logo) { $("d-logo").src = `/logos/${p.logo}`; $("d-logo").hidden = false; $("d-mark").hidden = true; }
     else $("d-mark").textContent = ($("d-name").textContent.match(/\b\w/g) || ["R"]).slice(0, 2).join("").toUpperCase();
     applyLook();
+    // Dealership kiosk with a passcode set, on a tablet that hasn't been unlocked yet.
+    if (data.kioskLocked && atDealer) { locked = true; document.querySelector(".d-lang").hidden = true; show("lock", true); return; }
     show("welcome", true);
     if (PREVIEW) parent.postMessage({ deskReady: true }, location.origin);
   }).catch(() => { document.body.innerHTML = "<p style='padding:24px;font:18px system-ui'>Couldn't load. Please call us.</p>"; });

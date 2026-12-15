@@ -243,6 +243,18 @@
       <h2>Kiosk</h2>
       <p class="intro">How the kiosk (desk view) looks and what it asks, for your counter and every partner desk. The preview updates as you go. Nothing changes on the tablets until you save.</p>
 
+      <div class="k-pass" id="k-pass">
+        <h4 class="ed-h" style="margin-top:0">Dealership kiosk passcode</h4>
+        <p class="muted ed-note">Locks your counter kiosk (/desk), which shows service rental prices. Each tablet enters it once and stays unlocked. Hotel and shop kiosks stay open.</p>
+        <p class="k-pass-status" id="k-pass-status">Checking…</p>
+        <div class="k-pass-row">
+          <input id="k-pass-code" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="New passcode" aria-label="New passcode (4 to 12 letters or numbers)">
+          <button class="btn small primary" type="button" id="k-pass-save">Set passcode</button>
+          <button class="btn small ghost" type="button" id="k-pass-off" hidden>Turn off</button>
+        </div>
+        <p id="k-pass-msg" role="status"></p>
+      </div>
+
       <h4 class="ed-h">Layout</h4>
       <div class="lay-pick" id="k-layout" role="group" aria-label="Welcome screen layout">
         <button type="button" data-layout="top" aria-pressed="false"><i class="lp lp-top" aria-hidden="true"><b></b><s></s><s></s></i><span>Photo on top</span></button>

@@ -280,6 +280,8 @@ let users = readJson(FILES.users, []);
 let requests = readJson(FILES.requests, []);
 // Anonymous page-view counts and the weekly-review summary (see src/usage.js).
 const usage = require("./src/usage")(DATA_DIR, Rates);
+// Passcode for the dealership kiosk (see src/kioskpass.js).
+const kioskPass = require("./src/kioskpass")(DATA_DIR);
 // Search engine tags, sitemap and robots.txt (see src/seo.js).
 const seo = require("./src/seo")(Rates);
 // Staff price checks: competitor quotes typed in by staff, compared with our own total.
@@ -631,7 +633,34 @@ async function handle(req, res) {
     const user = currentUser(req);
     const needUser = () => { if (!user) { json(res, 401, { error: "login_required" }); return true; } return false; };
 
-    if (p === "/api/site" && m === "GET") return json(res, 200, user ? site : publicSite(site, url.searchParams.get("for") === "desk"));
+    if (p === "/api/site" && m === "GET") {
+      if (user) return json(res, 200, site);
+      // The dealership kiosk gets "Only at Corwin" prices once the tablet is unlocked with the passcode.
+      const forDesk = url.searchParams.get("for") === "desk", open = forDesk && kioskPass.unlocked(getCookie(req, kioskPass.COOKIE));
+      return json(res, 200, Object.assign(publicSite(site, open), forDesk && !open ? { kioskLocked: true } : {}));
+    }
+    // Unlock this tablet as the dealership kiosk.
+    if (p === "/api/kiosk/unlock" && m === "POST") {
+      if (limited("kiosk:" + clientIp(req), 10, 15 * 60e3)) return json(res, 429, { error: "rate_limited" });
+      const b = await readBody(req, 2000);
+      if (!kioskPass.isSet()) return json(res, 200, { ok: true });
+      if (!kioskPass.check(b && b.code)) { console.warn("Wrong kiosk passcode entered."); return json(res, 401, { error: "wrong_code" }); }
+      console.log("A tablet was unlocked as the dealership kiosk.");
+      return json(res, 200, { ok: true }, { "Set-Cookie": kioskPass.cookie(isHttps(req)) });
+    }
+    // Staff: set, change or remove the dealership kiosk passcode.
+    if (p === "/api/kiosk/pass") {
+      if (needUser()) return;
+      if (m === "GET") return json(res, 200, { set: kioskPass.isSet(), setAt: kioskPass.setAt() });
+      if (m === "DELETE") { kioskPass.clear(); console.warn(`${user} turned off the kiosk passcode.`); return json(res, 200, { set: false }); }
+      if (m === "POST") {
+        const b = await readBody(req, 2000);
+        if (!kioskPass.valid(b && b.code)) return json(res, 400, { error: "bad_code", message: "Use 4 to 12 letters or numbers." });
+        kioskPass.set(b.code);
+        console.warn(`${user} set a new kiosk passcode. Every kiosk tablet needs the new code.`);
+        return json(res, 200, { set: true, setAt: kioskPass.setAt() });
+      }
+    }
     // Weekly review: anonymous counts, only with the report key from staff → Server.
     if (p === "/api/usage-summary" && m === "GET") {
       if (limited("usage:" + clientIp(req), 30, 3600e3)) return json(res, 429, { error: "rate_limited" });

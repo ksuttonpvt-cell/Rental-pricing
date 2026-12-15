@@ -773,3 +773,12 @@ body.staff #app-view:has([data-panel="kiosk"]:not([hidden])) { max-width: 1600px
   .cmp2-table .cmp-money { width: 104px; }
   .est-form-fields { grid-template-columns: 1fr; }
 }
+
+/* Kiosk passcode */
+.k-pass { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 8px; background: var(--bg); }
+.k-pass-status { margin: 0 0 10px; font-size: 14px; }
+.k-pass .k-on { color: #0f8a3c; } .k-pass .k-off { color: var(--muted); }
+.k-pass-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.k-pass-row input { flex: 1 1 140px; min-width: 0; letter-spacing: .08em; }
+#k-pass-msg { margin: 8px 0 0; font-size: 13px; }
+#k-pass-msg:empty { display: none; }
