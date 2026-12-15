@@ -83,6 +83,7 @@
     document.querySelectorAll("[data-panel]").forEach(p => p.hidden = p.dataset.panel !== t.dataset.tab);
     if (t.dataset.tab === "requests") loadRequests();
     if (t.dataset.tab === "pricecheck") openPriceCheck();
+    if (t.dataset.tab === "credit") openCredit();
     if (t.dataset.tab === "report") openReport();
     if (t.dataset.tab === "quotes") drawLogBox();
     if (t.dataset.tab === "accounts" && me.admin) loadUsers();
@@ -1354,6 +1355,66 @@
     } catch (err) { say($("k-msg"), err.message); }
     finally { $("k-save").disabled = false; }
   });
+
+  /* Weekly credit: Dealerware bills every day at the daily rate, so staff enter a credit that brings
+     the rental down to the price the website quotes (same rules: weekly rate per full week, extra
+     days capped at the weekly rate, special weekly prices, daily-only specials). */
+  let crList = [];
+  function openCredit() {
+    const st = R.settingsOf(site);
+    const keep = $("cr-item").value;
+    crList = R.allSections(site).filter(sec => (sec.items || []).length).map(sec => ({ title: sec.title, items: sec.items }));
+    $("cr-item").innerHTML = crList.map((g, gi) => `<optgroup label="${R.esc(g.title)}">${g.items.map((it, ii) => {
+      const r = R.rates(it, st);
+      return `<option value="${gi}:${ii}">${R.esc(it.name)} – ${R.fmt(r.daily)}/day${r.week === null ? " (no weekly rate)" : ` · ${R.fmt(r.week)}/week`}</option>`;
+    }).join("")}</optgroup>`).join("") + `<option value="custom">Another daily rate…</option>`;
+    if (keep && [...$("cr-item").options].some(o => o.value === keep)) $("cr-item").value = keep;
+    if (!$("cr-disc").value) $("cr-disc").value = String(Number(st.weeklyDiscount) || 0);
+    crPick();
+  }
+  function crItem() {
+    const v = $("cr-item").value;
+    if (v === "custom" || !v) return { daily: Number($("cr-rate").value) || 0, weekly: "", noWeekly: false, name: "Another daily rate" };
+    const [g, i] = v.split(":").map(Number);
+    return crList[g] && crList[g].items[i];
+  }
+  function crPick() {
+    const custom = $("cr-item").value === "custom", it = crItem();
+    $("cr-rate").readOnly = !custom; $("cr-disc-wrap").hidden = !custom;
+    $("cr-rate-hint").textContent = custom ? "Type the rate on the contract" : "From the price list";
+    if (!custom && it) $("cr-rate").value = String(it.daily);
+    crCalc();
+  }
+  let crCopy = null;
+  function crCalc() {
+    const it = crItem(), days = Math.round(Number($("cr-days").value)), applied = Number($("cr-applied").value) || 0;
+    const custom = $("cr-item").value === "custom";
+    const st = Object.assign({}, R.settingsOf(site), custom ? { weeklyDiscount: Number($("cr-disc").value) || 0 } : {});
+    crCopy = null; $("cr-copy").disabled = true; $("cr-warn").textContent = ""; $("cr-msg").textContent = "";
+    if (!it || !(Number(it.daily) > 0) || !(days >= 1)) { $("cr-lines").innerHTML = `<p class="muted">Pick the vehicle and type the billed days.</p>`; $("cr-credit").textContent = "–"; return; }
+    const daily = Number(it.daily), charged = R.round2(days * daily);
+    const ours = R.priceFor(it, days, st);
+    const credit = R.round2(charged - ours.rental), extra = R.round2(credit - applied);
+    const row = (l, a, cls) => `<div class="cr-line ${cls || ""}"><span>${R.esc(l)}</span><b>${a}</b></div>`;
+    $("cr-lines").innerHTML = row(`Dealerware charges (${R.plural(days, "day")} × ${R.fmt(daily)})`, R.fmt(charged))
+      + `<div class="cr-sub">Our price</div>` + ours.lines.map(([l, a]) => row(l, R.fmt(a), "in")).join("")
+      + row("Our rental price", R.fmt(ours.rental), "tot")
+      + row("Weekly credit for this rental", R.fmt(credit))
+      + (applied ? row("Already applied", "−" + R.fmt(applied)) : "");
+    $("cr-credit").textContent = R.fmt(Math.max(0, extra));
+    if (R.rates(it, st).week === null) { $("cr-warn").textContent = "This price has no weekly rate, so no credit is due."; return; }
+    if (extra < -0.005) { $("cr-warn").textContent = `Credits already on the contract are ${R.fmt(-extra)} more than due. Check the invoice before adding anything.`; return; }
+    if (extra < 0.005) { $("cr-warn").textContent = credit < 0.005 ? "Under a week and cheaper than the weekly rate, so no credit is due." : "The full weekly credit is already applied."; return; }
+    crCopy = extra.toFixed(2); $("cr-copy").disabled = false;
+  }
+  $("cr-item").addEventListener("change", crPick);
+  ["cr-rate", "cr-days", "cr-applied", "cr-disc"].forEach(id => $(id).addEventListener("input", crCalc));
+  $("cr-copy").addEventListener("click", async () => {
+    if (crCopy === null) return;
+    try { await navigator.clipboard.writeText(crCopy); say($("cr-msg"), "Copied " + crCopy, true); }
+    catch { say($("cr-msg"), "Copy it by hand: " + crCopy); }
+  });
+  $("cr-reset").addEventListener("click", () => { $("cr-days").value = ""; $("cr-applied").value = "0"; crCalc(); $("cr-days").focus(); });
 
   /* Price check: competitor quotes vs. our total for the same vehicle and days */
   let pc = { competitors: [], checks: [] };
