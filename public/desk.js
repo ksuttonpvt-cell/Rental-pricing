@@ -166,11 +166,34 @@
       $("d-proof-preview").src = s.proof; $("d-proof-preview").hidden = false; $("d-proof-text").textContent = t("matchProofDone");
     } catch { s.proof = ""; $("d-match-err").textContent = t("errPhoto"); }
   });
+  /* Compare: our total for what they picked next to the total they found elsewhere. */
+  function drawCompare() {
+    const q = s.mode === "price" ? priced() : null;
+    $("d-cmp-ours").hidden = !q;
+    if (!q) { $("d-cmp-result").hidden = true; return; }
+    const perDay = R.round2(q.p.total / q.days);
+    $("d-cmp-total").textContent = R.fmt(q.p.total);
+    $("d-cmp-sub").textContent = t("cmpOursSub", { days: DAYS[lang](q.days), car: q.f.item.name, perDay: R.fmt(perDay) });
+    const theirs = Number($("d-rival-total").value), out = $("d-cmp-result");
+    const co = rival === "other" ? ($("d-rival-other").value.trim() || t("other")) : rival;
+    if (!(theirs > 0) || !co) { out.hidden = true; return; }
+    const diff = R.round2(theirs - q.p.total);
+    out.hidden = false;
+    out.className = "d-cmp-result " + (diff < -0.005 ? "match" : "good");
+    const head = diff > 0.005 ? t("cmpLess", { diff: R.fmt(diff), co }) : diff < -0.005 ? t("cmpMore", { diff: R.fmt(-diff), co }) : t("cmpSame");
+    const sub = diff < -0.005 ? t("cmpMatchNote") : t("cmpPerDay", { co, theirs: R.fmt(R.round2(theirs / q.days)), ours: R.fmt(perDay) });
+    out.innerHTML = `<b>${R.esc(head)}</b><span>${R.esc(sub)}</span>`;
+  }
+  ["d-rival-total", "d-rival-other"].forEach(id => $(id).addEventListener("input", drawCompare));
+  $("d-rivals").addEventListener("click", () => setTimeout(drawCompare, 0));
   $("d-match-next").addEventListener("click", () => {
     const company = rival === "other" ? $("d-rival-other").value.trim() : rival, total = Number($("d-rival-total").value);
     if (!company) { $("d-match-err").textContent = t("errCompany"); return; }
     if (!(total > 0)) { $("d-match-err").textContent = t("errTotal"); $("d-rival-total").focus(); return; }
     $("d-match-err").textContent = "";
+    // Their price is higher than ours: nothing to match, so it isn't sent as a price-match claim.
+    const q = priced();
+    if (q && total >= q.p.total) { s.matchOn = false; s.match = null; show("contact"); return; }
     s.match = { company, total, url: "", proof: s.proof };
     show("contact");
   });
@@ -279,7 +302,7 @@
     $("d-match-note").textContent = st.priceMatchNote || "";
     if (current === "car") drawCars();
     if (current === "dates") drawDates();
-    if (current === "match") drawRivals();
+    if (current === "match") { drawRivals(); drawCompare(); }
     if (current === "contact") drawContact();
   }
 
