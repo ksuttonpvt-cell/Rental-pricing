@@ -65,91 +65,120 @@
 <main class="wrap">
   <div id="sections"><div class="empty">Loading prices…</div></div>
 
-  <section class="panel" id="estimate" aria-labelledby="est-h">
+  <section class="panel est" id="estimate" aria-labelledby="est-h">
     <h2 id="est-h">Estimate your rental</h2>
-    <p class="intro">Add each vehicle and rental length you'd like to compare. Estimates include taxes and fees.</p>
-    <div class="quote">
-      <div>
-        <div class="opts" id="opts"></div>
-        <div class="actions" style="margin-bottom:16px"><button class="btn" type="button" id="add-opt">+ Compare another vehicle</button></div>
-        <label class="check" id="combined-wrap" hidden><input type="checkbox" id="q-combined"> I'm renting all of these (show a combined total)</label>
+    <p class="intro">Pick a vehicle and how long. Prices include taxes and fees.</p>
+    <div class="est-top">
+      <div class="est-pick">
+        <span class="est-lbl" id="est-veh-lbl">Vehicle</span>
+        <button type="button" class="est-veh" id="est-veh" aria-haspopup="dialog" aria-labelledby="est-veh-lbl est-veh-name">
+          <span class="est-veh-txt"><b id="est-veh-name">Loading…</b><small id="est-veh-sub"></small></span>
+          <span class="est-veh-cta">Compare vehicles <span aria-hidden="true">▾</span></span>
+        </button>
+        <div class="est-len-head">
+          <span class="est-lbl">How long</span>
+          <div class="seg" role="group" aria-label="Rental length by" id="est-mode">
+            <button type="button" data-mode="days" aria-pressed="true">Days</button>
+            <button type="button" data-mode="dates" aria-pressed="false">Dates</button>
+          </div>
+        </div>
+        <div id="est-days-wrap">
+          <div class="est-stepper">
+            <button type="button" class="btn" id="est-minus" aria-label="One day less">−</button>
+            <input id="est-days" type="number" min="1" max="29" inputmode="numeric" aria-label="Number of days">
+            <button type="button" class="btn" id="est-plus" aria-label="One day more">+</button>
+          </div>
+          <div class="quick" id="est-quick"></div>
+        </div>
+        <div class="two" id="est-dates-wrap" hidden>
+          <div class="field"><label for="est-start">Pick-up</label><input type="date" id="est-start"></div>
+          <div class="field"><label for="est-end">Return</label><input type="date" id="est-end"></div>
+        </div>
+        <p class="est-note" id="est-note" hidden></p>
       </div>
-      <div class="result" aria-live="polite">
+      <div class="est-right" aria-live="polite">
         <div class="total-box" id="total-box">
-          <div class="t-label" id="q-total-label">Estimated total</div>
+          <div class="t-label" id="q-total-label">Your total</div>
           <div class="total money" id="q-total">$0.00</div>
           <p class="sub" id="q-sub"></p>
+          <details class="est-brk" id="est-brk"><summary>See what's included</summary><ul class="summary money" id="q-summary" aria-label="Price breakdown"></ul></details>
         </div>
-        <ul class="summary money" id="q-summary" aria-label="Estimate summary"></ul>
-
-        <div class="start-box" id="start-box" hidden>
-          <h3>Ready to rent?</h3>
-          <p>Fill in your details ahead of time, so pick-up is quick.</p>
-          <a class="btn primary" id="start-link" target="_blank" rel="noopener">Start your rental</a>
+        <div class="est-acts">
+          <a class="btn primary" id="start-link" hidden>Start your rental</a>
+          <button class="btn" type="button" id="est-email">Email me this quote</button>
         </div>
-        <div class="pm-box cmp" id="pm-box" hidden aria-labelledby="cmp-h">
-          <h3 id="cmp-h">Compare with other companies</h3>
-          <p id="pm-note"></p>
-          <div class="cmp-ours">
-            <span class="cmp-lbl">Our price</span>
-            <b class="money" id="cmp-ours">$0.00</b>
-            <small id="cmp-ours-sub"></small>
-            <div class="field" id="cmp-opt-wrap" hidden><label for="cmp-opt">Compare</label><select id="cmp-opt"></select></div>
-          </div>
-          <ol class="cmp-steps">
-            <li><span>Look up the same kind of vehicle for the same days:</span><span class="cmp-rivals" id="pm-rivals"></span></li>
-            <li><span>Type their total, with taxes and fees:</span>
-              <div class="cmp-row">
-                <select id="cmp-company" aria-label="Company"></select>
-                <label class="cmp-money"><span aria-hidden="true">$</span><input id="cmp-total" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Their total" aria-label="Their total with taxes and fees"></label>
-              </div>
-            </li>
-          </ol>
-          <div class="cmp-result" id="cmp-result" role="status" hidden></div>
-          <ul class="cmp-incl" id="cmp-incl"></ul>
-          <button class="btn small" type="button" id="pm-open">I found a lower price</button>
-        </div>
-        <div class="shuttle-box" id="shuttle-box" hidden>
-          <div>
-            <h3>Need a ride to pick up your rental?</h3>
-            <p id="shuttle-note">Request a shuttle ride.</p>
-          </div>
-          <a class="btn" id="shuttle-link" target="_blank" rel="noopener">Request a free shuttle</a>
-        </div>
-        <form id="req-form" class="panel" style="margin:0;padding:18px" novalidate>
-          <h3 style="font-size:20px;margin-bottom:4px" id="r-title">Request this quote</h3>
-          <p class="muted" style="margin:0 0 12px;font-size:14px" id="r-intro">Send us these options and we'll get back to you to confirm.</p>
-          <div class="kind" role="radiogroup" aria-label="What would you like?">
-            <label><input type="radio" name="r-kind" value="quote" checked> Just a quote</label>
-            <label><input type="radio" name="r-kind" value="ready" id="r-ready"> I'm ready to rent</label>
-          </div>
-          <label class="check" id="r-shuttle-wrap" hidden><input type="checkbox" id="r-shuttle"> <span id="r-shuttle-text">I'd like the free shuttle ride to pick it up</span></label>
-          <details class="pm-fields" id="pm-fields" hidden>
-            <summary>I found a lower price <span class="hint">(price match)</span></summary>
-            <div class="two">
-              <div class="field"><label for="pm-company">Company</label><select id="pm-company"></select></div>
-              <div class="field"><label for="pm-total">Their total, with taxes &amp; fees</label><input id="pm-total" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></div>
-            </div>
-            <div class="field" id="pm-other-wrap" hidden><label for="pm-other">Which company?</label><input id="pm-other" maxlength="60"></div>
-            <div class="field"><label for="pm-url">Link to their quote <span class="hint">(optional)</span></label><input id="pm-url" type="url" maxlength="500" placeholder="https://"></div>
-            <div class="field"><label for="pm-proof">Screenshot of their price <span class="hint">(optional, helps us match it fast)</span></label><input id="pm-proof" type="file" accept="image/*"></div>
-            <p class="muted" style="font-size:13px;margin:0">Same kind of vehicle and dates, please. We'll check it and confirm the matched price with you.</p>
-          </details>
-          <div class="field"><label for="r-name">Your name</label><input id="r-name" name="name" required maxlength="80" autocomplete="name"></div>
-          <div class="two" style="margin-bottom:14px">
-            <div class="field"><label for="r-phone">Phone</label><input id="r-phone" name="phone" type="tel" maxlength="40" autocomplete="tel"></div>
-            <div class="field"><label for="r-email">Email</label><input id="r-email" name="email" type="email" maxlength="120" autocomplete="email"></div>
-          </div>
-          <div class="field"><label for="r-msg">Anything else? <span class="hint">(optional)</span></label><textarea id="r-msg" name="message" rows="3" maxlength="1000"></textarea></div>
-          <input type="text" name="company" id="r-company" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
-          <div class="actions">
-            <button class="btn primary" type="submit" id="r-send">Send request</button>
-            <span id="r-msg-out" role="status"></span>
-          </div>
-        </form>
+        <p class="est-ride" id="est-ride" hidden></p>
       </div>
     </div>
+
+    <div class="cmp2" id="pm-box" hidden aria-labelledby="cmp-h">
+      <div class="cmp2-head"><h3 id="cmp-h">Compare with other companies</h3><p id="pm-note"></p></div>
+      <div class="cmp2-cos" id="pm-rivals" role="group" aria-label="Pick a company"></div>
+      <div class="cmp2-other" id="cmp-other-wrap" hidden><label for="cmp-other">Company name</label><input id="cmp-other" maxlength="60"></div>
+      <table class="cmp2-table">
+        <thead><tr><th scope="col" id="cmp-days-h">Same days</th><th scope="col" class="n">Total</th><th scope="col" class="n">Per day</th></tr></thead>
+        <tbody>
+          <tr class="ours"><td class="who2"><b id="cmp-us">Corwin Toyota</b><small id="cmp-ours-car"></small></td><td class="n"><b class="money" id="cmp-ours">$0.00</b></td><td class="n money" id="cmp-ours-day"></td></tr>
+          <tr><td class="who2" id="cmp-them"><b>Their price</b></td>
+            <td class="n"><label class="cmp-money"><span aria-hidden="true">$</span><input id="cmp-total" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Their total" aria-label="Their total with taxes and fees"></label></td>
+            <td class="n money" id="cmp-them-day">–</td></tr>
+        </tbody>
+      </table>
+      <p class="cmp2-result" id="cmp-result" role="status"></p>
+      <ul class="cmp-incl" id="cmp-incl"></ul>
+    </div>
+
+    <div class="shuttle-box" id="shuttle-box" hidden>
+      <div>
+        <h3>Need a ride to pick up your rental?</h3>
+        <p id="shuttle-note">Request a shuttle ride.</p>
+      </div>
+      <a class="btn" id="shuttle-link" target="_blank" rel="noopener">Request a free shuttle</a>
+    </div>
+
+    <form id="req-form" class="est-form" hidden novalidate>
+      <div class="est-form-head">
+        <h3 id="r-title">Request this quote</h3>
+        <p class="muted" id="r-intro">Send us these options and we'll get back to you to confirm.</p>
+      </div>
+      <div class="kind" role="radiogroup" aria-label="What would you like?">
+        <label><input type="radio" name="r-kind" value="quote" checked> Just a quote</label>
+        <label><input type="radio" name="r-kind" value="ready" id="r-ready"> I'm ready to rent</label>
+      </div>
+      <label class="check" id="r-shuttle-wrap" hidden><input type="checkbox" id="r-shuttle"> <span id="r-shuttle-text">I'd like the free shuttle ride to pick it up</span></label>
+      <details class="pm-fields" id="pm-fields" hidden>
+        <summary>I found a lower price <span class="hint">(price match)</span></summary>
+        <div class="two">
+          <div class="field"><label for="pm-company">Company</label><select id="pm-company"></select></div>
+          <div class="field"><label for="pm-total">Their total, with taxes &amp; fees</label><input id="pm-total" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></div>
+        </div>
+        <div class="field" id="pm-other-wrap" hidden><label for="pm-other">Which company?</label><input id="pm-other" maxlength="60"></div>
+        <div class="field"><label for="pm-url">Link to their quote <span class="hint">(optional)</span></label><input id="pm-url" type="url" maxlength="500" placeholder="https://"></div>
+        <div class="field"><label for="pm-proof">Screenshot of their price <span class="hint">(optional, helps us match it fast)</span></label><input id="pm-proof" type="file" accept="image/*"></div>
+        <p class="muted" style="font-size:13px;margin:0">Same kind of vehicle and dates, please. We'll check it and confirm the matched price with you.</p>
+      </details>
+      <div class="est-form-fields">
+        <div class="field"><label for="r-name">Your name</label><input id="r-name" name="name" required maxlength="80" autocomplete="name"></div>
+        <div class="field"><label for="r-phone">Phone</label><input id="r-phone" name="phone" type="tel" maxlength="40" autocomplete="tel"></div>
+        <div class="field"><label for="r-email">Email</label><input id="r-email" name="email" type="email" maxlength="120" autocomplete="email"></div>
+      </div>
+      <div class="field"><label for="r-msg">Anything else? <span class="hint">(optional, like a specific model)</span></label><textarea id="r-msg" name="message" rows="2" maxlength="1000"></textarea></div>
+      <input type="text" name="company" id="r-company" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+      <div class="actions">
+        <button class="btn primary" type="submit" id="r-send">Send request</button>
+        <button class="btn ghost" type="button" id="r-cancel">Cancel</button>
+        <span id="r-msg-out" role="status"></span>
+      </div>
+    </form>
   </section>
+
+  <dialog class="veh-dlg" id="veh-dlg" aria-labelledby="veh-dlg-h">
+    <div class="veh-dlg-head">
+      <div><h3 id="veh-dlg-h">Compare our vehicles</h3><p id="veh-dlg-sub"></p></div>
+      <button type="button" class="btn small ghost" id="veh-dlg-close" aria-label="Close">✕</button>
+    </div>
+    <div class="veh-list" id="veh-list" role="listbox" aria-labelledby="veh-dlg-h"></div>
+  </dialog>
 
   <section class="needs-sec" id="needs-sec" aria-labelledby="needs-h" hidden>
     <div class="section-head"><h2 id="needs-h">What you need</h2><p>Bring these when you pick up.</p></div>
@@ -192,7 +221,6 @@
 </footer>
 
 <script src="/shared.js"></script>
-<script src="/quote-builder.js"></script>
 <script src="/visitor.js"></script>
 </body>
 </html>

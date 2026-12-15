@@ -5,26 +5,86 @@
   const slug = location.pathname.replace(/^\/+|\/+$/g, "").toLowerCase();
 
   const PREVIEW_PAGE = new URLSearchParams(location.search).get("preview") === "1";
+  /* Estimate: one vehicle and one rental length. The vehicle button opens a window comparing every
+     vehicle on this page for the same days. "builder" keeps the calls the rest of the page makes. */
   let lastRows = [];
-  const builder = window.QuoteBuilder($("opts"), (rows, count) => {
-    lastRows = rows; if (site) renderCompare();
-    $("combined-wrap").hidden = count < 2;
-    const combined = rows.length > 1 && $("q-combined").checked;
-    const sum = R.round2(rows.reduce((s, r) => s + r.p.total, 0));
-    if (!rows.length) { $("total-box").hidden = true; $("q-summary").innerHTML = ""; return; }
-    if (rows.length === 1 || combined) {
-      $("total-box").hidden = false;
-      $("q-total-label").textContent = combined ? "Combined total" : "Estimated total";
-      $("q-total").textContent = R.fmt(combined ? sum : rows[0].p.total);
-      const note = R.totalNote(R.settingsOf(site));
-      $("q-sub").textContent = combined ? `${rows.length} rentals · ${note}` : `${R.lenName(rows[0].days)} · ${R.optionLabel(rows[0])} · ${note}`;
-    } else $("total-box").hidden = true;
-    $("q-summary").innerHTML = rows.map(r => `<li><span><b>Option ${r.n}:</b> ${R.esc(R.optionLabel(r))}, ${R.esc(R.lenName(r.days))}</span><span class="amt">${R.fmt(r.p.total)}</span></li>`
-        + (rows.length === 1 && r.p.feeLines.length ? [["Rental", r.p.rental], ...r.p.feeLines].map(([l, a]) => `<li class="fee"><span>${R.esc(l)}</span><span>${R.fmt(a)}</span></li>`).join("") : "")).join("")
-      + (combined ? `<li class="combined"><span>Combined total</span><span class="amt">${R.fmt(sum)}</span></li>` : "");
-  });
-  $("add-opt").addEventListener("click", () => builder.add());
-  $("q-combined").addEventListener("change", () => builder.setSite(R.pageView(site, slug)));
+  const DAY = 86400000;
+  const todayIso = () => { const t = new Date(); return R.isoDate(new Date(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()))); };
+  const addIso = (iso, n) => R.isoDate(new Date(R.parseDate(iso).getTime() + n * DAY));
+  const QUICK = [[1, "1 day"], [2, "2 days"], [3, "3 days"], [7, "1 week"], [14, "2 weeks"], [21, "3 weeks"]];
+  const est = { view: null, itemId: "", mode: "days", days: 3, start: "", end: "" };
+  const estDays = () => est.mode === "dates" ? R.daysBetween(est.start, est.end) : R.cleanDays(est.days);
+  const priceOf = (item, days) => R.priceFor(item, days, R.settingsOf(est.view));
+  function estRows() {
+    if (!est.view) return [];
+    const f = R.findItem(est.view, est.itemId); if (!f) return [];
+    const days = estDays();
+    return [{ n: 1, id: "est", item: f.item, section: f.section, model: "", days, mode: est.mode, start: est.start, end: est.end, p: priceOf(f.item, days) }];
+  }
+  function estRender() {
+    const rows = estRows(); lastRows = rows;
+    const r = rows[0];
+    $("est-quick").innerHTML = QUICK.map(([n, l]) => `<button type="button" data-days="${n}" aria-pressed="${est.mode === "days" && R.cleanDays(est.days) === n}">${l}</button>`).join("");
+    $("est-mode").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === est.mode)));
+    $("est-days-wrap").hidden = est.mode !== "days"; $("est-dates-wrap").hidden = est.mode !== "dates";
+    if (document.activeElement !== $("est-days")) $("est-days").value = String(R.cleanDays(est.days));
+    $("est-start").value = est.start; $("est-end").value = est.end; $("est-start").min = todayIso();
+    const asked = est.mode === "dates" ? Math.round((R.parseDate(est.end) - R.parseDate(est.start)) / DAY) : Math.round(Number(est.days));
+    $("est-note").hidden = !(asked > R.MAX_DAYS);
+    $("est-note").textContent = `Rentals must be shorter than 30 days, so this is priced for ${R.MAX_DAYS}.`;
+    if (!r) { $("est-veh-name").textContent = "Pick a vehicle"; $("q-total").textContent = "–"; return; }
+    const st = R.settingsOf(est.view), daily = R.rates(r.item, st).daily;
+    $("est-veh-name").textContent = r.item.name;
+    $("est-veh-sub").textContent = [r.item.detail, `${R.fmt(daily)}/day`].filter(Boolean).join(" · ");
+    $("q-total-label").textContent = `Your total · ${R.lenName(r.days)}`;
+    $("q-total").textContent = R.fmt(r.p.total);
+    $("q-sub").textContent = `${R.fmt(R.round2(r.p.total / r.days))}/day ${R.hasFees(st) ? "with taxes and fees" : ""} · No mileage fee`;
+    $("q-summary").innerHTML = [...r.p.lines, ...r.p.feeLines].map(([l, a]) => `<li><span>${R.esc(l)}</span><span>${R.fmt(a)}</span></li>`).join("")
+      + `<li class="combined"><span>Total</span><span class="amt">${R.fmt(r.p.total)}</span></li>`;
+    renderCompare();
+    if ($("veh-dlg").open) renderVehList();
+  }
+  const builder = {
+    setSite(v) {
+      est.view = v;
+      if (!est.start) { est.start = addIso(todayIso(), 1); est.end = addIso(est.start, 3); }
+      const items = R.allItems(v);
+      if (!R.findItem(v, est.itemId) && items.length) est.itemId = items[0].item.id;
+      estRender();
+    },
+    rows: estRows,
+    quote(id) { est.itemId = id; estRender(); },
+    quoteDates(id, start, end) { est.itemId = id; if (start && end && end > start) { est.mode = "dates"; est.start = start; est.end = end; } estRender(); },
+  };
+  $("est-mode").addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (!b) return; if (b.dataset.mode === "dates" && est.mode === "days") { est.end = addIso(est.start, R.cleanDays(est.days)); } if (b.dataset.mode === "days" && est.mode === "dates") est.days = R.daysBetween(est.start, est.end); est.mode = b.dataset.mode; estRender(); });
+  $("est-quick").addEventListener("click", e => { const b = e.target.closest("[data-days]"); if (!b) return; est.mode = "days"; est.days = Number(b.dataset.days); estRender(); });
+  $("est-minus").addEventListener("click", () => { est.days = Math.max(1, R.cleanDays(est.days) - 1); estRender(); });
+  $("est-plus").addEventListener("click", () => { est.days = Math.min(R.MAX_DAYS, R.cleanDays(est.days) + 1); estRender(); });
+  $("est-days").addEventListener("input", () => { const n = Number($("est-days").value); if (n > 0) { est.days = n; estRender(); } });
+  ["est-start", "est-end"].forEach(id => $(id).addEventListener("change", () => {
+    est.start = $("est-start").value || est.start; est.end = $("est-end").value || est.end;
+    if (est.end <= est.start) est.end = addIso(est.start, 1);
+    estRender();
+  }));
+
+  /* Vehicle window: every vehicle on this page, priced for the same days, with taxes and fees. */
+  function renderVehList() {
+    const days = estDays(), st = R.settingsOf(est.view);
+    $("veh-dlg-sub").textContent = `Same ${R.lenName(days)} for each one${R.hasFees(st) ? ", with taxes and fees" : ""}. Tap one to pick it.`;
+    const secs = (est.view.sections || []).filter(s => (s.items || []).length);
+    $("veh-list").innerHTML = secs.map(sec => `${secs.length > 1 ? `<div class="veh-group">${R.esc(sec.title)}</div>` : ""}` + sec.items.map(it => {
+      const p = priceOf(it, days), on = it.id === est.itemId, ph = R.itemPhoto(it);
+      return `<button type="button" class="veh-row${on ? " on" : ""}" role="option" aria-selected="${on}" data-pick="${R.esc(it.id)}">
+        ${ph ? `<img src="${R.esc(ph)}" alt="">` : `<span class="veh-ph" aria-hidden="true"></span>`}
+        <span class="veh-name"><b>${R.esc(it.name)}</b>${sec.kind === "special" ? ` <em class="veh-tag">Special</em>` : ""}${it.detail ? `<small>${R.esc(it.detail)}</small>` : ""}</span>
+        <span class="veh-price money"><b>${R.fmt(p.total)}</b><small>${R.fmt(R.round2(p.total / days))}/day</small></span>
+        <span class="veh-check" aria-hidden="true">${on ? "✓" : ""}</span></button>`;
+    }).join("")).join("");
+  }
+  $("est-veh").addEventListener("click", () => { if (!est.view) return; renderVehList(); $("veh-dlg").showModal(); const on = $("veh-list").querySelector(".on"); if (on) on.focus(); });
+  $("veh-dlg-close").addEventListener("click", () => $("veh-dlg").close());
+  $("veh-dlg").addEventListener("click", e => { if (e.target === $("veh-dlg")) $("veh-dlg").close(); });
+  $("veh-list").addEventListener("click", e => { const b = e.target.closest("[data-pick]"); if (!b) return; est.itemId = b.dataset.pick; $("veh-dlg").close(); estRender(); $("est-veh").focus(); });
 
   let photoFor = it => R.itemPhoto(it);
   /* Page look from the design editor: accent color, photo side, background photo, price-row photos. */
@@ -253,17 +313,16 @@
       for (const id of ["start-link", "top-start"]) {
         const a = $(id); a.textContent = st.startLabel || "Start your rental"; a.hidden = false;
         if (ownStart) { a.href = "#req-form"; a.removeAttribute("target"); a.onclick = e => { e.preventDefault(); goReady(); }; }
-        else a.href = st.startUrl;
+        else { a.href = st.startUrl; a.target = "_blank"; a.rel = "noopener"; }
       }
-      if (ownStart) $("start-box").querySelector("p").textContent = "Tell us you're ready and we'll reach out to confirm and get your paperwork started, so pick-up is quick.";
-      $("start-box").hidden = false;
     }
     setupPriceMatch(st);
     // Brochure QR codes open /<page>#compare: go straight to the compare box once prices are in.
     if (location.hash === "#compare" && !PREVIEW_PAGE) setTimeout(() => {
       const box = !$("pm-box").hidden ? $("pm-box") : $("estimate");
       box.scrollIntoView({ behavior: "auto", block: "start" });
-      if (!$("pm-box").hidden && matchMedia("(pointer: fine)").matches) $("cmp-company").focus({ preventScroll: true });
+      const first = $("pm-rivals").querySelector("button");
+      if (!$("pm-box").hidden && first && matchMedia("(pointer: fine)").matches) first.focus({ preventScroll: true });
     }, 150);
     if (st.shuttleOn !== false && /^https:\/\//.test(st.shuttleUrl || "")) {
       const miles = Number(st.shuttleMiles);
@@ -278,8 +337,8 @@
       const tel = st.directPhone || st.phone;
       const miles = Number(st.shuttleMiles) || 15;
       $("shuttle-note").textContent = `We offer a free shuttle within ${miles} miles. Call us to arrange it. When we're busy it can take a little longer, so call ahead.`;
-      const a = $("shuttle-link"); a.href = telHref(tel); a.removeAttribute("target"); a.textContent = `Call ${tel}`;
-      $("shuttle-box").hidden = false;
+      $("est-ride").innerHTML = `Need a ride? Free shuttle within ${miles} miles. <a href="${R.esc(telHref(tel))}">Call ${R.esc(tel)}</a> to arrange it. When we're busy it can take a little longer.`;
+      $("est-ride").hidden = false;
     }
     renderNeedsAndFaq(st);
     if (st.directPhone) { $("v-direct-wrap").hidden = false; $("v-direct").textContent = st.directPhone; $("v-direct").href = telHref(st.directPhone); }
@@ -293,6 +352,7 @@
     $("visit-card").hidden = !(st.address || st.phone || st.email || st.hours);
 
     if (st.requestsOn === false) {
+      $("est-email").hidden = true; $("req-form").hidden = false;
       $("req-form").innerHTML = `<h3 style="font-size:20px;margin-bottom:4px">Ready to book?</h3><p class="muted" style="margin:0;font-size:14px">${st.phone ? `Call us at <a href="${R.esc(telHref(st.phone))}">${R.esc(st.phone)}</a> and mention these options.` : "Contact us and mention these options."}</p>`;
     }
     builder.setSite(view);
@@ -336,80 +396,79 @@
   }
 
   const smooth = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-  // Request form: "Just a quote" or "I'm ready to rent".
+  // Request form: "Just a quote" or "I'm ready to rent". It stays closed until one of the buttons opens it.
   function setKind() {
     const ready = $("r-ready").checked;
-    $("r-title").textContent = ready ? "Ready to rent" : "Request this quote";
-    $("r-intro").textContent = ready ? "Send us your details and we'll reach out to confirm and get your paperwork started." : "Send us these options and we'll get back to you to confirm.";
-    $("r-send").textContent = ready ? "Send: I'm ready to rent" : "Send request";
+    $("r-title").textContent = ready ? "Ready to rent" : "Email me this quote";
+    $("r-intro").textContent = ready ? "Send us your details and we'll reach out to confirm and get your paperwork started." : "Leave your email (or phone) and we'll send you this quote and answer any questions.";
+    $("r-send").textContent = ready ? "Send: I'm ready to rent" : "Send me the quote";
   }
   document.querySelectorAll('input[name="r-kind"]').forEach(r => r.addEventListener("change", setKind));
-  function goReady() {
-    $("r-ready").checked = true; setKind();
+  function openForm(ready, focusId) {
+    $("req-form").hidden = false;
+    if (ready) $("r-ready").checked = true; else $("req-form").querySelector('input[value="quote"]').checked = true;
+    setKind();
     $("req-form").scrollIntoView({ behavior: smooth(), block: "start" });
-    setTimeout(() => $("r-name").focus({ preventScroll: true }), 400);
+    setTimeout(() => { const f = $(focusId || "r-name"); if (f) f.focus({ preventScroll: true }); }, 400);
   }
+  function goReady() { openForm(true); }
+  $("est-email").addEventListener("click", () => openForm(false));
+  $("r-cancel").addEventListener("click", () => { $("req-form").hidden = true; $("estimate").scrollIntoView({ behavior: smooth(), block: "start" }); });
 
-  /* Price match: links to other companies, and the "I found a lower price" fields. */
+  /* Compare with other companies: our estimate on one line, theirs on the next. */
+  let rival = "";
   function setupPriceMatch(st) {
     const on = !!st.priceMatchNote;
     $("pm-box").hidden = !on;
     $("pm-fields").hidden = !on || st.requestsOn === false;
     if (!on) return;
     $("pm-note").textContent = st.priceMatchNote;
-    $("pm-rivals").innerHTML = R.RIVALS.map(r => `<a class="cmp-rival" href="${R.esc(r.url)}" target="_blank" rel="noopener">${R.esc(r.name)} <span aria-hidden="true">↗</span></a>`).join("");
-    $("pm-open").hidden = st.requestsOn === false;
-    $("cmp-company").innerHTML = `<option value="">Company…</option>` + R.RIVALS.map(r => `<option>${R.esc(r.name)}</option>`).join("") + `<option value="other">Another company</option>`;
+    $("cmp-us").textContent = st.businessName ? st.businessName.replace(/ Boulder$/, "") : "Us";
+    $("pm-rivals").innerHTML = [...R.RIVALS.map(r => r.name), "Other"].map(n => `<button type="button" class="cmp2-co" data-co="${R.esc(n)}" aria-pressed="false">${R.esc(n)}</button>`).join("");
     const miles = Number(st.shuttleMiles) || 0;
-    $("cmp-incl").innerHTML = ["No mileage fee", R.hasFees(st) ? "Taxes and fees already included" : "", miles ? `Free shuttle within ${miles} miles (call to arrange)` : ""]
+    $("cmp-incl").innerHTML = ["No mileage fee", R.hasFees(st) ? "Taxes and fees included" : "", miles ? `Free shuttle within ${miles} miles (call)` : ""]
       .filter(Boolean).map(x => `<li>${R.esc(x)}</li>`).join("");
-    renderCompare();
     $("pm-company").innerHTML = `<option value="">Pick one…</option>` + R.RIVALS.map(r => `<option>${R.esc(r.name)}</option>`).join("") + `<option value="other">Another company</option>`;
+    renderCompare();
   }
-  /* Compare: our estimate next to the total the customer found elsewhere. */
-  function cmpRow() {
-    const i = Number($("cmp-opt").value) || 0;
-    return lastRows[i] || lastRows[0] || null;
-  }
+  const rivalName = () => rival === "Other" ? ($("cmp-other").value.trim() || "the other company") : rival;
   function renderCompare() {
     if ($("pm-box").hidden) return;
-    const keep = $("cmp-opt").value;
-    $("cmp-opt-wrap").hidden = lastRows.length < 2;
-    $("cmp-opt").innerHTML = lastRows.map((r, i) => `<option value="${i}">Option ${r.n}: ${R.esc(R.optionLabel(r))}, ${R.esc(R.lenName(r.days))}</option>`).join("");
-    if (keep && Number(keep) < lastRows.length) $("cmp-opt").value = keep;
-    const r = cmpRow();
+    const r = lastRows[0];
+    $("pm-rivals").querySelectorAll("[data-co]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.co === rival)));
+    $("cmp-other-wrap").hidden = rival !== "Other";
+    $("cmp-days-h").textContent = r ? `Same ${R.lenName(r.days)}` : "Same days";
+    $("cmp-ours-car").textContent = r ? r.item.name : "";
     $("cmp-ours").textContent = r ? R.fmt(r.p.total) : "–";
-    $("cmp-ours-sub").textContent = r ? `${R.lenName(r.days)} · ${R.optionLabel(r)} · ${R.fmt(R.round2(r.p.total / r.days))}/day with taxes and fees` : "Pick a vehicle above to see our price.";
-    const theirs = Number($("cmp-total").value), co = $("cmp-company").value === "other" ? "the other company" : ($("cmp-company").value || "them");
-    const out = $("cmp-result");
-    if (!r || !(theirs > 0)) { out.hidden = true; $("pm-open").textContent = "I found a lower price"; return; }
-    const diff = R.round2(theirs - r.p.total), perDay = R.fmt(R.round2(theirs / r.days));
-    out.hidden = false;
-    if (diff > 0.005) {
-      out.className = "cmp-result good";
-      out.innerHTML = `<b>We're ${R.fmt(diff)} less</b> than ${R.esc(co)} for ${R.esc(R.lenName(r.days))}.<span>${R.esc(co === "them" ? "Theirs" : co)}: ${perDay}/day · Ours: ${R.fmt(R.round2(r.p.total / r.days))}/day</span>`;
-      $("pm-open").textContent = "Ready to rent? Send a request";
-    } else if (diff < -0.005) {
-      out.className = "cmp-result match";
-      out.innerHTML = `<b>${R.esc(co === "them" ? "They're" : co + " is")} ${R.fmt(-diff)} less. We'll match it.</b><span>Send it to us with a screenshot of their price and we'll confirm.</span>`;
-      $("pm-open").textContent = "Send it for a price match";
+    $("cmp-ours-day").textContent = r ? R.fmt(R.round2(r.p.total / r.days)) : "";
+    const link = R.RIVALS.find(x => x.name === rival);
+    $("cmp-them").innerHTML = rival ? `<b>${R.esc(rivalName())}</b>${link ? `<a href="${R.esc(link.url)}" target="_blank" rel="noopener">Look up their price ↗</a>` : "<small>Type their total</small>"}` : `<b>Their price</b><small>Pick a company above</small>`;
+    const theirs = Number($("cmp-total").value), out = $("cmp-result");
+    $("cmp-them-day").textContent = r && theirs > 0 ? R.fmt(R.round2(theirs / r.days)) : "–";
+    const reqOn = !$("pm-fields").hidden;
+    if (!r || !(theirs > 0)) { out.className = "cmp2-result"; out.textContent = "Pick a company, look up the same kind of vehicle and days, and type their total."; return; }
+    const diff = R.round2(theirs - r.p.total), co = rival ? rivalName() : "them";
+    if (diff < -0.005) {
+      out.className = "cmp2-result match";
+      out.innerHTML = `<b>${R.esc(co)} is ${R.fmt(-diff)} less. We'll match it.</b>${reqOn ? ` <button type="button" class="linkish" id="cmp-send">Send it for a price match →</button>` : ""}`;
     } else {
-      out.className = "cmp-result good";
-      out.innerHTML = `<b>Same price.</b><span>And ours has no mileage fee.</span>`;
-      $("pm-open").textContent = "Ready to rent? Send a request";
+      out.className = "cmp2-result good";
+      out.innerHTML = `<b>✓ ${diff > 0.005 ? `We're ${R.fmt(diff)} less than ${R.esc(co)}.` : "Same price, and ours has no mileage fee."}</b> <span>If theirs is ever lower, we'll match it.</span>`;
     }
   }
-  ["cmp-total", "cmp-company", "cmp-opt"].forEach(id => $(id).addEventListener(id === "cmp-total" ? "input" : "change", renderCompare));
+  $("pm-rivals").addEventListener("click", e => { const b = e.target.closest("[data-co]"); if (!b) return; rival = b.dataset.co; renderCompare(); if (rival === "Other") $("cmp-other").focus(); else $("cmp-total").focus(); });
+  ["cmp-total", "cmp-other"].forEach(id => $(id).addEventListener("input", renderCompare));
   $("pm-company").addEventListener("change", () => { $("pm-other-wrap").hidden = $("pm-company").value !== "other"; });
-  $("pm-open").addEventListener("click", () => {
-    // Carry what they typed in the comparison into the price-match request.
-    const theirs = Number($("cmp-total").value), r = cmpRow();
-    if (r && theirs > 0 && theirs >= r.p.total) { $("req-form").scrollIntoView({ behavior: smooth(), block: "start" }); return; }
-    if ($("cmp-company").value) { $("pm-company").value = $("cmp-company").value; $("pm-other-wrap").hidden = $("pm-company").value !== "other"; }
+  // Lower price found: carry the company and total into the price-match request.
+  $("pm-box").addEventListener("click", e => {
+    if (!e.target.closest("#cmp-send")) return;
+    const theirs = Number($("cmp-total").value);
+    if (rival && rival !== "Other") $("pm-company").value = rival;
+    else if (rival === "Other") { $("pm-company").value = "other"; $("pm-other").value = $("cmp-other").value.trim(); }
+    $("pm-other-wrap").hidden = $("pm-company").value !== "other";
     if (theirs > 0) $("pm-total").value = String(theirs);
     $("pm-fields").open = true;
-    $("pm-fields").scrollIntoView({ behavior: smooth(), block: "center" });
-    setTimeout(() => $("pm-company").focus({ preventScroll: true }), 400);
+    openForm(false, "pm-proof");
   });
   // Shrinks a photo or screenshot so it uploads fast (and drops hidden photo details like location).
   async function proofImage(file) {
@@ -454,7 +513,7 @@
         body: JSON.stringify({
           name, phone, email, message: $("r-msg").value.trim(), company: $("r-company").value,
           ready: $("r-ready").checked, shuttle: !$("r-shuttle-wrap").hidden && $("r-shuttle").checked, ...(match ? { match } : {}),
-          source: slug || "", combined: rows.length > 1 && $("q-combined").checked,
+          source: slug || "", combined: false,
           options: rows.map(r => ({ itemId: r.item.id, model: r.model, mode: r.mode, days: r.days, start: r.start, end: r.end }))
         })
       });
