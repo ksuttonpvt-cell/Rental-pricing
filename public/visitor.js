@@ -4,6 +4,7 @@
   let site = null;
   const slug = location.pathname.replace(/^\/+|\/+$/g, "").toLowerCase();
 
+  const PREVIEW_PAGE = new URLSearchParams(location.search).get("preview") === "1";
   let lastRows = [];
   const builder = window.QuoteBuilder($("opts"), (rows, count) => {
     lastRows = rows; if (site) renderCompare();
@@ -258,6 +259,12 @@
       $("start-box").hidden = false;
     }
     setupPriceMatch(st);
+    // Brochure QR codes open /<page>#compare: go straight to the compare box once prices are in.
+    if (location.hash === "#compare" && !PREVIEW_PAGE) setTimeout(() => {
+      const box = !$("pm-box").hidden ? $("pm-box") : $("estimate");
+      box.scrollIntoView({ behavior: "auto", block: "start" });
+      if (!$("pm-box").hidden && matchMedia("(pointer: fine)").matches) $("cmp-company").focus({ preventScroll: true });
+    }, 150);
     if (st.shuttleOn !== false && /^https:\/\//.test(st.shuttleUrl || "")) {
       const miles = Number(st.shuttleMiles);
       $("shuttle-note").textContent = `Our free shuttle can bring you to pick it up${miles ? ` if you're within ${miles} miles` : ""}.`;

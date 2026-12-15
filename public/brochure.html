@@ -19,6 +19,7 @@
     <button type="button" class="ba primary" id="b-print"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/></svg>Print or save PDF</button>
     <button type="button" class="ba" id="b-qr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2"/></svg>Show QR to scan</button>
     <button type="button" class="ba" id="b-share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/></svg>Share</button>
+    <a class="ba" id="b-compare" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M11 3l4 4-4 4M20 17H9M13 13l-4 4 4 4"/></svg>Compare prices</a>
     <a class="ba" id="b-text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Text</a>
     <a class="ba" id="b-mail"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6 9-6"/></svg>Email</a>
   </div>
@@ -62,7 +63,7 @@
       </div>
       <div class="b-qr">
         <div class="b-qr-img" id="b-qr-img"></div>
-        <div><b>Scan for prices</b><span>and to request your rental</span><span class="b-url" id="b-url"></span></div>
+        <div><b id="b-qr-head">Scan for prices</b><span id="b-qr-sub">and to request your rental</span><span class="b-url" id="b-url"></span></div>
       </div>
     </footer>
     <p class="b-fine" id="b-fine"></p>

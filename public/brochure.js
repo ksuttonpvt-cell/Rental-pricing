@@ -74,12 +74,17 @@
     $("b-phone2").textContent = st.directPhone && st.phone && st.phone !== st.directPhone ? `Service backup: ${st.phone}` : "";
     $("b-addr").textContent = [name, (st.address || "").split("\n")[0]].filter(Boolean).join(" · ");
     $("b-hours").textContent = st.hours ? `Hours: ${st.hours.split("\n").join(" · ")}` : "";
-    $("b-match").textContent = st.priceMatchNote ? "Found a lower price? We'll match it." : "";
+    // With price match on, the QR code invites a comparison and opens straight to the compare box.
+    const match = !!st.priceMatchNote;
+    $("b-match").textContent = match ? "We price match" : "";
+    $("b-qr-head").textContent = match ? "Seen a lower price?" : "Scan for prices";
+    $("b-qr-sub").textContent = match ? "Scan to compare. We'll match it." : "and to request your rental";
 
     // The QR opens this partner's own page, so scans are credited to them.
-    const page = `${location.origin}/${slug}`;
-    $("b-qr-img").innerHTML = qrSvg(page);
+    const page = `${location.origin}/${slug}`, target = match ? `${page}#compare` : page;
+    $("b-qr-img").innerHTML = qrSvg(target);
     $("b-url").textContent = page.replace(/^https?:\/\//, "");
+    $("b-compare").hidden = !match; $("b-compare").href = `/${slug}#compare`;
     const today = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
     $("b-fine").textContent = `Prices as of ${today}. Daily and weekly rates before taxes and fees. Vehicle models are examples; availability varies.`;
 
