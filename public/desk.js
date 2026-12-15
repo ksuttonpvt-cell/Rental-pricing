@@ -348,7 +348,7 @@
   }
 
   /* ---------- start ---------- */
-  fetch("/api/site").then(r => r.json()).then(data => {
+  fetch("/api/site?for=desk").then(r => r.json()).then(data => {
     site = data; st = R.settingsOf(site);
     if (PREVIEW) { const k = readDraft(); if (k) site.settings.kiosk = k; }
     K = R.kioskOf(site);

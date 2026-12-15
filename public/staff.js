@@ -562,6 +562,7 @@
       <div class="editor" id="pe-sections"></div>
       <label class="check"><input type="checkbox" id="ce-main" ${c.alsoMainSpecials ? "checked" : ""}> Also show the main page specials</label>
       <label class="check"><input type="checkbox" id="ce-regular" ${c.alsoRegular ? "checked" : ""}> Also show regular prices</label>
+      <label class="check"><input type="checkbox" id="ce-dealer" ${c.dealerOnly ? "checked" : ""}> Only at Corwin <span class="hint">(hidden from the public website; shown on the dealership kiosk and to staff)</span></label>
       <div class="sticky-save">
         <span id="pe-msg" role="status"></span>
         ${editing.isNew ? "" : `<button class="btn ghost danger" type="button" data-act="delete-cat">Delete category</button>`}
@@ -691,7 +692,7 @@
     if (editing.type === "cat") {
       const lines = id => v(id).split("\n").map(x => x.trim()).filter(Boolean);
       Object.assign(draft, { label: v("ce-label"), slug: slugify(v("ce-slug")), headline: v("ce-headline"), message: v("ce-message"),
-        alsoMainSpecials: $("ce-main").checked, alsoRegular: $("ce-regular").checked });
+        alsoMainSpecials: $("ce-main").checked, alsoRegular: $("ce-regular").checked, dealerOnly: $("ce-dealer").checked });
       draft.content = Object.assign({}, draft.content, {
         badge: v("ce-badge"), headline: v("ce-headline"), sub: v("ce-sub"),
         benefits: lines("ce-benefits"), stepsTitle: v("ce-stepsTitle"), steps: lines("ce-steps"),

@@ -214,6 +214,22 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time (asked for by the owner): service rental prices are only shown at Corwin, and their
+// price list is called "Service rental prices" instead of a second "Regular pricing".
+{
+  const marker = path.join(DATA_DIR, ".service-only-at-corwin-1");
+  if (site && Array.isArray(site.partners) && !fs.existsSync(marker)) {
+    const svc = site.partners.find(c => c.slug === Rates.servicePageOf(site));
+    if (svc) {
+      svc.dealerOnly = true;
+      for (const sec of svc.sections || []) if (sec.title === "Regular pricing") sec.title = "Service rental prices";
+      site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+      console.log(`${svc.label}: now only shown at Corwin (dealership kiosk and staff), prices titled "Service rental prices".`);
+    }
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time: roadside number is Toyota roadside assistance, (800) 444-4195, the number printed on
 // the Dealerware rental agreement (the old (800) 599-6766 was wrong). Only the old number is replaced.
 {
@@ -499,6 +515,8 @@ function cleanSite(input, version) {
     ...(p.group === "leisure" || p.group === "repair" ? { group: p.group } : {}),
     headline: str(p.headline, 100), message: str(p.message, 300),
     alsoMainSpecials: !!p.alsoMainSpecials, alsoRegular: !!p.alsoRegular,
+    // Only at Corwin: kept off the public website; shown on the dealership kiosk and to staff.
+    ...(p.dealerOnly ? { dealerOnly: true } : {}),
     sections: cleanSections(p.sections), _locations: Array.isArray(p.locations) ? p.locations : [],
     content: p.content ? cleanContent(p.content) : undefined,
     design: cleanDesign(p.design),
@@ -517,10 +535,18 @@ function cleanSite(input, version) {
 
 // What visitors may see: partner businesses without the staff-only contact details and notes.
 const PRIVATE_LOCATION = ["contact", "phone", "email", "notes", "active", "addedAt"];
-function publicSite(s) {
-  return Object.assign({}, s, { partners: (s.partners || []).map(c => Object.assign({}, c, {
+// What logged-out visitors get. "Only at Corwin" pages (like service rental prices) are left out,
+// except for the kiosk (?for=desk), which runs at the dealership.
+function publicSite(s, forDesk) {
+  return Object.assign({}, s, { partners: (s.partners || []).filter(c => forDesk || !c.dealerOnly).map(c => Object.assign({}, c, {
     locations: (c.locations || []).map(l => Object.fromEntries(Object.entries(l).filter(([k]) => !PRIVATE_LOCATION.includes(k)))),
   })) });
+}
+// Is this page (or the category of this business) set to "Only at Corwin"?
+function dealerOnly(slug) {
+  const p = Rates.partnerOf(site, slug);
+  const c = p && (p.kind === "location" ? p.category : p);
+  return !!(c && c.dealerOnly);
 }
 // The referral snapshot kept on a request (see docs/partner-report.md).
 function refSnapshot(slug) {
@@ -605,7 +631,7 @@ async function handle(req, res) {
     const user = currentUser(req);
     const needUser = () => { if (!user) { json(res, 401, { error: "login_required" }); return true; } return false; };
 
-    if (p === "/api/site" && m === "GET") return json(res, 200, user ? site : publicSite(site));
+    if (p === "/api/site" && m === "GET") return json(res, 200, user ? site : publicSite(site, url.searchParams.get("for") === "desk"));
     // Weekly review: anonymous counts, only with the report key from staff → Server.
     if (p === "/api/usage-summary" && m === "GET") {
       if (limited("usage:" + clientIp(req), 30, 3600e3)) return json(res, 429, { error: "rate_limited" });
@@ -944,7 +970,7 @@ async function handle(req, res) {
   // Touch-friendly desk view: /desk at the dealership, /<partner>/desk at a hotel, shop or agency.
   const dm = p.toLowerCase().match(/^\/(?:([a-z0-9-]+)\/)?(desk|brochure)\/?$/);
   if (dm) {
-    const ok = !dm[1] || !!Rates.partnerOf(site, dm[1]);
+    const ok = !dm[1] || (!!Rates.partnerOf(site, dm[1]) && (dm[2] === "desk" || !dealerOnly(dm[1]) || !!currentUser(req)));
     if (ok && m === "GET" && !url.searchParams.has("preview")) usage.view(req, dm[2] === "desk" ? "kiosk" : "brochure", dm[1] || "");
     return serveFile(res, path.join(PUBLIC_DIR, dm[2] + ".html"), ok ? 200 : 404);
   }
@@ -964,7 +990,7 @@ async function handle(req, res) {
   }
   // "/" and partner links like "/body-shop" all open the visitor page
   const slug = rel.replace(/\/+$/, "").toLowerCase();
-  if (!slug || Rates.partnerOf(site, slug)) {
+  if (!slug || (Rates.partnerOf(site, slug) && (!dealerOnly(slug) || currentUser(req)))) {
     if (m === "GET" && !url.searchParams.has("preview")) usage.view(req, "page", slug);
     return serveFile(res, path.join(PUBLIC_DIR, "index.html"), 200, html => withSeo(html, slug, true));
   }
