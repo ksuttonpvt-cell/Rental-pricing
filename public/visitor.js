@@ -4,7 +4,9 @@
   let site = null;
   const slug = location.pathname.replace(/^\/+|\/+$/g, "").toLowerCase();
 
+  let lastRows = [];
   const builder = window.QuoteBuilder($("opts"), (rows, count) => {
+    lastRows = rows; if (site) renderCompare();
     $("combined-wrap").hidden = count < 2;
     const combined = rows.length > 1 && $("q-combined").checked;
     const sum = R.round2(rows.reduce((s, r) => s + r.p.total, 0));
@@ -348,12 +350,56 @@
     $("pm-fields").hidden = !on || st.requestsOn === false;
     if (!on) return;
     $("pm-note").textContent = st.priceMatchNote;
-    $("pm-rivals").innerHTML = R.RIVALS.map(r => `<a href="${R.esc(r.url)}" target="_blank" rel="noopener">${R.esc(r.name)}</a>`).join(" · ");
+    $("pm-rivals").innerHTML = R.RIVALS.map(r => `<a class="cmp-rival" href="${R.esc(r.url)}" target="_blank" rel="noopener">${R.esc(r.name)} <span aria-hidden="true">↗</span></a>`).join("");
     $("pm-open").hidden = st.requestsOn === false;
+    $("cmp-company").innerHTML = `<option value="">Company…</option>` + R.RIVALS.map(r => `<option>${R.esc(r.name)}</option>`).join("") + `<option value="other">Another company</option>`;
+    const miles = Number(st.shuttleMiles) || 0;
+    $("cmp-incl").innerHTML = ["No mileage fee", R.hasFees(st) ? "Taxes and fees already included" : "", miles ? `Free shuttle within ${miles} miles (call to arrange)` : ""]
+      .filter(Boolean).map(x => `<li>${R.esc(x)}</li>`).join("");
+    renderCompare();
     $("pm-company").innerHTML = `<option value="">Pick one…</option>` + R.RIVALS.map(r => `<option>${R.esc(r.name)}</option>`).join("") + `<option value="other">Another company</option>`;
   }
+  /* Compare: our estimate next to the total the customer found elsewhere. */
+  function cmpRow() {
+    const i = Number($("cmp-opt").value) || 0;
+    return lastRows[i] || lastRows[0] || null;
+  }
+  function renderCompare() {
+    if ($("pm-box").hidden) return;
+    const keep = $("cmp-opt").value;
+    $("cmp-opt-wrap").hidden = lastRows.length < 2;
+    $("cmp-opt").innerHTML = lastRows.map((r, i) => `<option value="${i}">Option ${r.n}: ${R.esc(R.optionLabel(r))}, ${R.esc(R.lenName(r.days))}</option>`).join("");
+    if (keep && Number(keep) < lastRows.length) $("cmp-opt").value = keep;
+    const r = cmpRow();
+    $("cmp-ours").textContent = r ? R.fmt(r.p.total) : "–";
+    $("cmp-ours-sub").textContent = r ? `${R.lenName(r.days)} · ${R.optionLabel(r)} · ${R.fmt(R.round2(r.p.total / r.days))}/day with taxes and fees` : "Pick a vehicle above to see our price.";
+    const theirs = Number($("cmp-total").value), co = $("cmp-company").value === "other" ? "the other company" : ($("cmp-company").value || "them");
+    const out = $("cmp-result");
+    if (!r || !(theirs > 0)) { out.hidden = true; $("pm-open").textContent = "I found a lower price"; return; }
+    const diff = R.round2(theirs - r.p.total), perDay = R.fmt(R.round2(theirs / r.days));
+    out.hidden = false;
+    if (diff > 0.005) {
+      out.className = "cmp-result good";
+      out.innerHTML = `<b>We're ${R.fmt(diff)} less</b> than ${R.esc(co)} for ${R.esc(R.lenName(r.days))}.<span>${R.esc(co === "them" ? "Theirs" : co)}: ${perDay}/day · Ours: ${R.fmt(R.round2(r.p.total / r.days))}/day</span>`;
+      $("pm-open").textContent = "Ready to rent? Send a request";
+    } else if (diff < -0.005) {
+      out.className = "cmp-result match";
+      out.innerHTML = `<b>${R.esc(co === "them" ? "They're" : co + " is")} ${R.fmt(-diff)} less. We'll match it.</b><span>Send it to us with a screenshot of their price and we'll confirm.</span>`;
+      $("pm-open").textContent = "Send it for a price match";
+    } else {
+      out.className = "cmp-result good";
+      out.innerHTML = `<b>Same price.</b><span>And ours has no mileage fee.</span>`;
+      $("pm-open").textContent = "Ready to rent? Send a request";
+    }
+  }
+  ["cmp-total", "cmp-company", "cmp-opt"].forEach(id => $(id).addEventListener(id === "cmp-total" ? "input" : "change", renderCompare));
   $("pm-company").addEventListener("change", () => { $("pm-other-wrap").hidden = $("pm-company").value !== "other"; });
   $("pm-open").addEventListener("click", () => {
+    // Carry what they typed in the comparison into the price-match request.
+    const theirs = Number($("cmp-total").value), r = cmpRow();
+    if (r && theirs > 0 && theirs >= r.p.total) { $("req-form").scrollIntoView({ behavior: smooth(), block: "start" }); return; }
+    if ($("cmp-company").value) { $("pm-company").value = $("cmp-company").value; $("pm-other-wrap").hidden = $("pm-company").value !== "other"; }
+    if (theirs > 0) $("pm-total").value = String(theirs);
     $("pm-fields").open = true;
     $("pm-fields").scrollIntoView({ behavior: smooth(), block: "center" });
     setTimeout(() => $("pm-company").focus({ preventScroll: true }), 400);

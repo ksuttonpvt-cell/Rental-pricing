@@ -87,10 +87,26 @@
           <p>Fill in your details ahead of time, so pick-up is quick.</p>
           <a class="btn primary" id="start-link" target="_blank" rel="noopener">Start your rental</a>
         </div>
-        <div class="pm-box" id="pm-box" hidden>
-          <h3>We price match</h3>
+        <div class="pm-box cmp" id="pm-box" hidden aria-labelledby="cmp-h">
+          <h3 id="cmp-h">Compare with other companies</h3>
           <p id="pm-note"></p>
-          <p class="pm-links">Compare: <span id="pm-rivals"></span></p>
+          <div class="cmp-ours">
+            <span class="cmp-lbl">Our price</span>
+            <b class="money" id="cmp-ours">$0.00</b>
+            <small id="cmp-ours-sub"></small>
+            <div class="field" id="cmp-opt-wrap" hidden><label for="cmp-opt">Compare</label><select id="cmp-opt"></select></div>
+          </div>
+          <ol class="cmp-steps">
+            <li><span>Look up the same kind of vehicle for the same days:</span><span class="cmp-rivals" id="pm-rivals"></span></li>
+            <li><span>Type their total, with taxes and fees:</span>
+              <div class="cmp-row">
+                <select id="cmp-company" aria-label="Company"></select>
+                <label class="cmp-money"><span aria-hidden="true">$</span><input id="cmp-total" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Their total" aria-label="Their total with taxes and fees"></label>
+              </div>
+            </li>
+          </ol>
+          <div class="cmp-result" id="cmp-result" role="status" hidden></div>
+          <ul class="cmp-incl" id="cmp-incl"></ul>
           <button class="btn small" type="button" id="pm-open">I found a lower price</button>
         </div>
         <div class="shuttle-box" id="shuttle-box" hidden>
