@@ -43,6 +43,10 @@
 
     // Vehicles and prices: exactly what this page shows visitors.
     const view = R.pageView(site, slug), set = R.settingsOf(view);
+    // A page with prices of its own (service, body shop, a business with its own rate) shows only
+    // those on the brochure, even if the website page also lists regular prices for visitors.
+    const own = (view.sections || []).filter(sec => !(site.sections || []).includes(sec) && (sec.items || []).length);
+    if (slug && own.length) view.sections = own;
     const items = (view.sections || []).flatMap(sec => (sec.items || []).map(it => ({ it, special: sec.kind === "special" })));
     $("b-cars-title").textContent = (c && c.pricingTitle) || "Choose the right Toyota";
     $("b-grid").innerHTML = items.map(({ it, special }) => {
