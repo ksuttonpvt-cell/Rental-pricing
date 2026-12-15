@@ -414,51 +414,79 @@
     return L;
   }
 
-  /* rows: [{n, item, section, model, days, start, end, mode, p}] */
+  /* rows: [{n, item, section, model, days, start, end, mode, p}]
+     The estimate email staff copy from the quote builder: plain text, the total first, then the
+     breakdown, other lengths, what to do next and the rental rules as short bullets. */
   function buildEmail(site, rows, opt) {
     const st = settingsOf(site);
     const combined = rows.length > 1 && opt.combined;
     const sum = round2(rows.reduce((s, r) => s + r.p.total, 0));
+    const name = st.businessName || "us";
+    const rule = "────────────────────────────";
+    const incl = hasFees(st) ? "Includes taxes and fees · No mileage fee" : "No mileage fee";
+    const tel = st.directPhone || st.phone;
+    const disc = Number(st.weeklyDiscount) || 0;
+    const what = r => `${optionLabel(r)}${r.section.kind !== "special" && r.item.detail ? ` (${r.item.detail})` : ""}`;
+    const when = r => r.mode === "dates" && r.start && r.end ? `${niceDate(r.start)} to ${niceDate(r.end)}, ${lenName(r.days)}` : lenName(r.days);
     const L = [];
-    L.push(opt.name ? `Hi ${opt.name},` : "Hi,");
-    L.push("");
-    L.push(rows.length === 1
-      ? `Here is an estimate for your rental${st.businessName ? " with " + st.businessName : ""}.`
-      : `Here are the rental estimates you asked about${st.businessName ? " from " + st.businessName : ""}.`);
-    if (rows.length > 1) {
-      L.push("", "SUMMARY");
-      rows.forEach(r => L.push(`  Option ${r.n}: ${optionLabel(r)}, ${lenName(r.days)}: ${fmt(r.p.total)}`));
-      if (combined) L.push(`  Combined total: ${fmt(sum)}`);
+    L.push(opt.name ? `Hi ${opt.name},` : "Hi,", "");
+    L.push(`Thanks for asking about a rental with ${name}. ${rows.length === 1 ? "Here's your estimate." : "Here are the options you asked about."}`, "");
+
+    // The headline: one total, or each option's total.
+    L.push(rule);
+    if (rows.length === 1) {
+      const r = rows[0];
+      L.push(`YOUR ESTIMATE: ${fmt(r.p.total)}`, what(r), when(r), incl);
+    } else {
+      L.push("YOUR OPTIONS");
+      rows.forEach(r => L.push(`${r.n}. ${optionLabel(r)}, ${lenName(r.days)}: ${fmt(r.p.total)}`));
+      if (combined) L.push(`All ${rows.length} together: ${fmt(sum)}`);
+      L.push(incl);
     }
+    L.push(rule);
+
+    // What makes up each price.
     rows.forEach(r => {
-      const dateText = r.mode === "dates" && r.start && r.end ? ` (${niceDate(r.start)} to ${niceDate(r.end)})` : "";
-      L.push("");
-      L.push(rows.length > 1 ? `OPTION ${r.n}: ${optionLabel(r).toUpperCase()}` : `VEHICLE: ${optionLabel(r)}`);
-      if (r.item.detail) L.push(r.section.kind === "special" ? `  ${r.item.detail}` : `  Vehicle group: ${r.item.name} – ${r.item.detail}`);
-      if (r.section.kind === "special") L.push(`  Pricing: ${r.section.title}`);
-      L.push(`  Rental length: ${lenName(r.days)}${dateText}`);
-      r.p.lines.forEach(([l, a]) => L.push(`  ${l}: ${fmt(a)}`));
-      if (r.p.feeLines.length) {
-        L.push(`  Rental subtotal: ${fmt(r.p.rental)}`);
-        r.p.feeLines.forEach(([l, a]) => L.push(`  ${l}: ${fmt(a)}`));
-      }
-      L.push(`  Estimated total: ${fmt(r.p.total)} ${totalNote(st)}`);
+      L.push("", rows.length === 1 ? "What makes up the price" : `Option ${r.n}: ${what(r)}, ${when(r)}`);
+      if (r.section.kind === "special") L.push(`  ${r.section.title}${r.item.detail ? `: ${r.item.detail}` : ""}`);
+      [...r.p.lines, ...r.p.feeLines].forEach(([l, a]) => L.push(`  • ${l}: ${fmt(a)}`));
+      L.push(`  Total: ${fmt(r.p.total)}`);
       if (opt.compare) {
-        const others = COMPARE.filter(n => n !== r.days);
-        L.push(`  Other lengths: ${others.map(n => `${n % 7 === 0 ? plural(n / 7, "week") : plural(n, "day")} ${fmt(priceFor(r.item, n, st).total)}`).join(" · ")}`);
+        L.push("", rows.length === 1 ? "Other rental lengths (same vehicle)" : "  Other lengths:");
+        COMPARE.filter(n => n !== r.days).forEach(n => {
+          const label = n % 7 === 0 ? plural(n / 7, "week") : plural(n, "day");
+          L.push(`  • ${label}: ${fmt(priceFor(r.item, n, st).total)}${n === 7 && disc && rates(r.item, st).week !== null ? `  (weekly rate, ${disc}% off)` : ""}`);
+        });
       }
     });
-    if (combined) L.push("", `COMBINED TOTAL FOR ALL ${rows.length} RENTALS: ${fmt(sum)} ${totalNote(st)}`);
-    L.push("", "HOW PRICING WORKS");
-    howItWorks(st, rows).forEach(l => L.push("  " + l));
+    if (combined) L.push("", `All ${rows.length} rentals together: ${fmt(sum)}`);
+
+    // What to do next.
+    L.push("", "Next steps");
+    if (st.startUrl) L.push(`  • Ready to rent? ${st.startLabel || "Start your rental"} here: ${st.startUrl}`);
+    else L.push(`  • Ready to rent? Reply to this email${tel ? ` or call ${tel}` : ""}.`);
+    if (st.priceMatchNote) L.push("  • Found a lower price somewhere else? Send it to us and we'll match it.");
+    if (st.shuttleUrl && st.shuttleOn !== false) L.push(`  • Need a ride? Request a free shuttle${Number(st.shuttleMiles) ? ` (within ${Number(st.shuttleMiles)} miles)` : ""}: ${st.shuttleUrl}`);
+    else if (Number(st.shuttleMiles) && tel) L.push(`  • Need a ride? Free shuttle within ${Number(st.shuttleMiles)} miles. Call ${tel} to arrange it.`);
+
+    // How longer rentals are priced, only when it matters.
+    const long = rows.some(r => r.days >= 7) || opt.compare;
+    const dailyOnly = [...new Set(rows.filter(r => rates(r.item, st).week === null).map(r => r.item.name))];
+    if (long && disc) {
+      L.push("", "How weekly pricing works");
+      L.push(`  • 7 days gets the weekly rate: ${disc}% off seven daily charges (unless a special weekly price is listed).`);
+      L.push("  • Longer rentals: each full week at the weekly rate, extra days at the daily rate.");
+      if (dailyOnly.length) L.push(`  • ${dailyOnly.join(", ")}: daily rate only, no weekly discount.`);
+    }
+
+    // The rental rules, as short bullets.
     const terms = termLines(st);
-    if (terms.length) { L.push("", "GOOD TO KNOW BEFORE YOU RENT"); terms.forEach(t => L.push("  - " + t)); }
+    if (terms.length) { L.push("", "Good to know before you rent"); terms.forEach(t => L.push(`  • ${t}`)); }
     if (st.terms) L.push("", st.terms);
-    if (st.startUrl) L.push("", "READY TO RENT?", `  ${st.startLabel || "Start your rental"} ahead of time, so pick-up is quick:`, `  ${st.startUrl}`);
-    if (st.priceMatchNote) L.push("", "PRICE MATCH", `  ${st.priceMatchNote}`);
-    if (st.shuttleUrl && st.shuttleOn !== false) L.push("", `NEED A RIDE TO PICK UP YOUR RENTAL?`, `  Request a free shuttle ride${Number(st.shuttleMiles) ? ` (within ${Number(st.shuttleMiles)} miles)` : ""}:`, `  ${st.shuttleUrl}`);
-    const contact = [st.contact, st.businessName, st.phone && `Main: ${st.phone}`, st.directPhone && `Direct: ${st.directPhone}`, st.address].filter(Boolean);
-    if (contact.length) L.push("", ...contact);
+
+    // Signature.
+    const sig = [st.contact, st.businessName, st.directPhone && `Rentals direct: ${st.directPhone}`, st.phone && `Main: ${st.phone}`, st.address].filter(Boolean);
+    if (sig.length) L.push("", "Thanks,", ...sig);
     return L.join("\n");
   }
 
