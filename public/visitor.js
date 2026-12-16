@@ -307,7 +307,7 @@
           }).join("")}</div>`;
       }
       const heading = content && content.pricingTitle && sec === sections.find(x => (x.items || []).length) ? content.pricingTitle : sec.title;
-      el.innerHTML = `<div class="section-head"><h2>${R.esc(heading)}</h2>${sec.note ? `<p>${R.esc(sec.note)}</p>` : ""}</div>${body}`;
+      el.innerHTML = `<div class="section-head"><h2>${R.esc(heading)}</h2>${sec.note ? `<p>${R.esc(String(sec.note).split("{discount}").join(String(Number(st.weeklyDiscount) || 0)))}</p>` : ""}</div>${body}`;
       mount.appendChild(el);
     });
     mount.querySelectorAll("[data-quote]").forEach(b => b.addEventListener("click", () => {

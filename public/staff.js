@@ -330,12 +330,12 @@
             <option value="special" ${sec.kind === "special" ? "selected" : ""}>Specials (highlighted)</option></select></div>
           <button class="btn small danger" data-del-sec="${si}" type="button">Remove section</button>
         </div>
-        <div class="field"><label for="${P}-n-${si}">Section note <span class="hint">(optional)</span></label><input id="${P}-n-${si}" data-sec="${si}" data-k="note" value="${R.esc(sec.note)}"></div>
+        <div class="field"><label for="${P}-n-${si}">Section note <span class="hint">(optional; {discount} fills in the weekly %)</span></label><input id="${P}-n-${si}" data-sec="${si}" data-k="note" value="${R.esc(sec.note)}"></div>
         ${(sec.items || []).map((it, ii) => `<div class="ed-item">
           <div class="field wide"><label for="${P}-in-${si}-${ii}">Name</label><input id="${P}-in-${si}-${ii}" data-sec="${si}" data-item="${ii}" data-k="name" value="${R.esc(it.name)}"></div>
           <div class="field wide"><label for="${P}-id-${si}-${ii}">Details</label><input id="${P}-id-${si}-${ii}" data-sec="${si}" data-item="${ii}" data-k="detail" value="${R.esc(it.detail)}" placeholder="Models or who it's for"></div>
           <div class="field"><label for="${P}-ip-${si}-${ii}">Daily $</label><input id="${P}-ip-${si}-${ii}" type="number" min="0" step="0.01" data-sec="${si}" data-item="${ii}" data-k="daily" value="${R.esc(it.daily)}"></div>
-          <div class="field"><label for="${P}-iw-${si}-${ii}">7-day $ <span class="hint">blank = auto</span></label><input id="${P}-iw-${si}-${ii}" type="number" min="0" step="0.01" data-sec="${si}" data-item="${ii}" data-k="weekly" value="${R.esc(it.weekly ?? "")}" ${it.noWeekly ? "disabled" : ""}></div>
+          <div class="field"><label for="${P}-iw-${si}-${ii}">7-day $ <span class="hint">blank = ${R.esc(String(Number(R.settingsOf(site).weeklyDiscount) || 0))}% off</span></label><input id="${P}-iw-${si}-${ii}" type="number" min="0" step="0.01" data-sec="${si}" data-item="${ii}" data-k="weekly" value="${R.esc(it.weekly ?? "")}" placeholder="${Number(it.daily) > 0 ? R.esc(R.fmt(R.round2(Number(it.daily) * 7 * (1 - (Number(R.settingsOf(site).weeklyDiscount) || 0) / 100))).slice(1)) : ""}" title="Leave blank to use the weekly discount from Business info. A price typed here always wins over the %." ${it.noWeekly ? "disabled" : ""}></div>
           <button class="btn small danger" type="button" data-del-item="${si}-${ii}">Remove</button>
           <div class="opt actions">
             <span class="ed-photo">${R.itemPhoto(it) ? `<img src="${R.esc(R.itemPhoto(it))}" alt="">` : `<span class="muted">No photo</span>`}</span>

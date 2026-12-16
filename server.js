@@ -214,6 +214,31 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time (asked for by the owner): the weekly discount % didn't change anything, because each
+// regular vehicle had its 7-day price typed in (the old 30% math). Weekly prices that are exactly
+// that math become automatic, so they follow the % in Business info; real special weekly prices
+// stay. The price-list note fills in the current %.
+{
+  const marker = path.join(DATA_DIR, ".weekly-follows-discount-1");
+  if (site && !fs.existsSync(marker)) {
+    let n = 0;
+    const fix = secs => (secs || []).forEach(sec => {
+      if (typeof sec.note === "string") sec.note = sec.note.replace(/Weekly rates are \d+(?:\.\d+)?% off/i, () => { n++; return "Weekly rates are {discount}% off"; });
+      (sec.items || []).forEach(it => {
+        const w = Number(it.weekly), d = Number(it.daily);
+        if (it.weekly !== "" && it.weekly != null && w > 0 && !it.noWeekly && Math.abs(w - Math.round(d * 7 * 0.7 * 100) / 100) < 0.011) { it.weekly = ""; n++; }
+      });
+    });
+    fix(site.sections);
+    (site.partners || []).forEach(c => { fix(c.sections); (c.locations || []).forEach(l => fix(l.sections)); });
+    if (n) {
+      site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+      console.log(`Weekly prices now follow the weekly discount (${n} changes).`);
+    }
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time (asked for by the owner): service rental prices are only shown at Corwin, and their
 // price list is called "Service rental prices" instead of a second "Regular pricing".
 {

@@ -39,7 +39,7 @@
       "id": "regular",
       "title": "Regular pricing",
       "kind": "regular",
-      "note": "Weekly rates are 30% off seven daily charges.",
+      "note": "Weekly rates are {discount}% off seven daily charges.",
       "items": [
         {
           "id": "compact",
