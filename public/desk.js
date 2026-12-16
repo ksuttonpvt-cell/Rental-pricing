@@ -115,11 +115,17 @@
     const q = priced(); if (!q) return;
     $("d-total-what").textContent = `${q.f.item.name} · ${DAYS[lang](q.days)}`;
     $("d-total").textContent = R.fmt(q.p.total);
-    $("d-total-more").textContent = q.asked > R.MAX_DAYS ? t("maxDays", { max: R.MAX_DAYS }) : "";
+    $("d-total-more").textContent = q.asked > R.MAX_DAYS || s.clamped ? t("maxDays", { max: R.MAX_DAYS }) : "";
   }
   ["d-start", "d-end"].forEach(id => $(id).addEventListener("change", () => {
+    if ($("d-start").value === s.start && $("d-end").value === s.end) return; // nothing changed (keeps the note)
     s.start = $("d-start").value || s.start; s.end = $("d-end").value || s.end;
+    // Pick-up today or later, return after pick-up, and at most MAX_DAYS days.
+    const today = (() => { const n = new Date(); return R.isoDate(new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()))); })();
+    if (s.start < today) s.start = today;
     if (s.end <= s.start) s.end = R.isoDate(new Date(R.parseDate(s.start).getTime() + DAY));
+    s.clamped = Math.round((R.parseDate(s.end) - R.parseDate(s.start)) / DAY) > R.MAX_DAYS; // raw days (daysBetween caps)
+    if (s.clamped) s.end = R.isoDate(new Date(R.parseDate(s.start).getTime() + R.MAX_DAYS * DAY));
     drawDates();
   }));
   $("d-dates-next").addEventListener("click", () => show(nextOf("dates")));
@@ -216,6 +222,7 @@
     const question = $("d-question").value.trim();
     if (!name) { err.textContent = t("errName"); $("d-cname").focus(); return; }
     if (!phone && !email) { err.textContent = t("errPhone"); $("d-cphone").focus(); return; }
+    if (phone.replace(/\D/g, "").length < 7 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = t("errContact"); $(phone ? "d-cphone" : "d-cemail").focus(); return; }
     if (s.mode === "question" && !question) { err.textContent = t("errQuestion"); $("d-question").focus(); return; }
     if (PREVIEW) { err.textContent = "Preview only: nothing is sent from the Kiosk editor."; return; }
     err.textContent = ""; $("d-send").disabled = true; $("d-send").textContent = t("sending");
@@ -235,13 +242,15 @@
       const day = iso => new Date(iso + "T12:00:00").toLocaleDateString(lang === "es" ? "es-US" : "en-US", { weekday: "short", month: "short", day: "numeric" });
       const dates = q ? `${day(s.start)} – ${day(s.end)}` : "";
       $("d-done-title").textContent = t(s.mode === "question" ? "doneInfo" : "doneRent", { name: name.split(" ")[0] });
-      $("d-done-text").textContent = (s.mode === "question" ? t("doneTextInfo", { phone: last4 ? ` (···${last4})` : "" })
-        : t("doneTextRent", { phone: last4 ? ` (···${last4})` : "", car: q.f.item.name, dates }))
+      // No phone given: we'll reply by email, so don't promise a call.
+      const byEmail = !last4;
+      $("d-done-text").textContent = (s.mode === "question" ? t(byEmail ? "doneTextInfoEmail" : "doneTextInfo", { phone: last4 ? ` (···${last4})` : "" })
+        : t(byEmail ? "doneTextRentEmail" : "doneTextRent", { phone: last4 ? ` (···${last4})` : "", car: q.f.item.name, dates }))
         + (s.ride === "shuttle" ? t("doneShuttle") : "") + (s.match ? t("doneMatch") : "");
       show("done");
       if (!PREVIEW) countdown(K.resetDone);
     } catch (e) {
-      err.textContent = e.message === "rate_limited" ? t("errRate") : t("errSend");
+      err.textContent = e.message === "rate_limited" ? t("errRate") : e.message === "bad_contact" ? t("errContact") : t("errSend");
     } finally { $("d-send").disabled = false; $("d-send").textContent = t("send"); }
   });
 
@@ -292,6 +301,10 @@
     $("d-perks").innerHTML = perks.map(x => `<li>${R.esc(x)}</li>`).join("");
     $("d-perks").hidden = !K.showPerks || !perks.length;
     document.querySelector('[data-go="question"]').hidden = !K.showQuestion;
+    // Requests switched off in staff → Server: nothing can be sent, so the kiosk only offers a call.
+    const off = st.requestsOn === false;
+    document.querySelectorAll('[data-screen="welcome"] [data-go]').forEach(b => { if (off) b.hidden = true; });
+    if (off) { document.querySelector('[data-screen="welcome"] h1').textContent = t("offTitle"); document.querySelector('[data-screen="welcome"] p').textContent = t("offSub"); }
     $("d-bro-btn").hidden = !K.showBrochure;
     $("d-ride-shuttle-sub").textContent = t("rideShuttleSub", { miles });
     $("d-ride-here").hidden = !atDealer;
@@ -300,7 +313,7 @@
       $("d-from-leisure").textContent = fromPrice("") ? t("fromPrice", { price: fromPrice("") }) : "";
       $("d-from-service").textContent = sp && fromPrice(sp) ? t("fromPrice", { price: fromPrice(sp) }) : "";
     }
-    for (const id of ["d-call-1", "d-call-2"]) { const a = $(id); a.hidden = !tel || !K.showCall; if (tel) { a.href = "tel:" + tel.replace(/[^\d+]/g, ""); a.textContent = "📞 " + t("call", { phone: tel }); } }
+    for (const id of ["d-call-1", "d-call-2"]) { const a = $(id); a.hidden = !tel || (!K.showCall && st.requestsOn !== false); /* always offer the call when requests are off */ if (tel) { a.href = "tel:" + tel.replace(/[^\d+]/g, ""); a.textContent = "📞 " + t("call", { phone: tel }); } }
     $("d-match-note").textContent = st.priceMatchNote || "";
     if (current === "car") drawCars();
     if (current === "dates") drawDates();

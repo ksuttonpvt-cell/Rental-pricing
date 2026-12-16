@@ -56,7 +56,7 @@
   function rates(item, settings) {
     const daily = Number(item.daily) || 0;
     if (item.noWeekly) return { daily, week: null, custom: false };
-    const custom = item.weekly !== "" && item.weekly != null && !isNaN(Number(item.weekly));
+    const custom = item.weekly !== "" && item.weekly != null && Number(item.weekly) > 0; // 0 or junk = automatic
     const disc = Number(settings.weeklyDiscount) || 0;
     const week = custom ? Number(item.weekly) : round2(daily * 7 * (1 - disc / 100));
     return { daily, week, custom };
@@ -211,7 +211,7 @@
       advisorLabel: "Your service advisor's name", next: "Next", back: "← Back",
       carTitle: "What would you like to drive?", perDay: "/day", special: "Special",
       datesTitle: "When do you need it?", pickUp: "Pick up", return: "Return",
-      totalNote: "Estimated total with taxes and fees", maxDays: "Rentals are under {max} days, so this is for {max} days.",
+      totalNote: "Estimated total with taxes and fees", maxDays: "Rentals are {max} days at most, so we set the return date to fit.",
       rideTitle: "How are you getting to us?", rideShuttle: "I need a ride", rideOwn: "I have a ride",
       rideOwnSub: "I'll drive, or someone is bringing me", rideHere: "I'm already here", rideHereSub: "I'm at the dealership now",
       rideShuttleSub: "Free shuttle within {miles} miles. We'll call you to set it up.",
@@ -232,11 +232,13 @@
       questionLabel: "Questions or notes", questionLabelInfo: "What would you like to know?",
       helperPartner: "Staff member helping you", helperDealer: "Corwin team member helping you",
       send: "Send to Corwin Toyota", sending: "Sending…",
-      errName: "Please enter your name.", errPhone: "Please enter a phone number or email.", errQuestion: "Please type your question.",
+      errName: "Please enter your name.", errPhone: "Please enter a phone number or email.", errQuestion: "Please type your question.", errContact: "Please check the phone number or email so we can reach you.",
+      offTitle: "Call us to rent", offSub: "We'll set up your rental by phone.",
       errRate: "Too many requests from this device. Please call us.", errSend: "Couldn't send. Please try again or call us.",
       doneRent: "Thanks, {name}! You're all set.", doneInfo: "Thanks, {name}! We got your question.",
       doneTextRent: "We'll call you{phone} to confirm your {car} for {dates}.",
       doneTextInfo: "We'll call you{phone} with answers soon.",
+      doneTextRentEmail: "We'll email you to confirm your {car} for {dates}.", doneTextInfoEmail: "We'll email you with answers soon.",
       doneShuttle: " We'll set up your shuttle ride on that call. When we're busy it can take a little longer.",
       doneMatch: " We'll check the lower price you found and confirm the match.",
       startOver: "Start over", resetIn: "This screen clears itself in {s} seconds for the next guest.",
@@ -252,7 +254,7 @@
       advisorLabel: "Nombre de su asesor de servicio", next: "Siguiente", back: "← Atrás",
       carTitle: "¿Qué le gustaría manejar?", perDay: "/día", special: "Especial",
       datesTitle: "¿Cuándo lo necesita?", pickUp: "Recoger", return: "Devolver",
-      totalNote: "Total estimado con impuestos y cargos", maxDays: "Las rentas son de menos de {max} días, así que esto es por {max} días.",
+      totalNote: "Total estimado con impuestos y cargos", maxDays: "Las rentas son de {max} días como máximo, así que ajustamos la fecha de devolución.",
       rideTitle: "¿Cómo llegará con nosotros?", rideShuttle: "Necesito transporte", rideOwn: "Tengo cómo llegar",
       rideOwnSub: "Voy manejando o alguien me lleva", rideHere: "Ya estoy aquí", rideHereSub: "Estoy en el concesionario",
       rideShuttleSub: "Transporte gratis dentro de {miles} millas. Le llamamos para coordinarlo.",
@@ -273,11 +275,13 @@
       questionLabel: "Preguntas o notas", questionLabelInfo: "¿Qué le gustaría saber?",
       helperPartner: "Empleado que le ayuda", helperDealer: "Miembro del equipo Corwin que le ayuda",
       send: "Enviar a Corwin Toyota", sending: "Enviando…",
-      errName: "Escriba su nombre.", errPhone: "Escriba un teléfono o correo.", errQuestion: "Escriba su pregunta.",
+      errName: "Escriba su nombre.", errPhone: "Escriba un teléfono o correo.", errQuestion: "Escriba su pregunta.", errContact: "Revise el teléfono o correo para que podamos contactarlo.",
+      offTitle: "Llámenos para rentar", offSub: "Le preparamos su renta por teléfono.",
       errRate: "Demasiadas solicitudes desde este equipo. Por favor llámenos.", errSend: "No se pudo enviar. Intente de nuevo o llámenos.",
       doneRent: "¡Gracias, {name}! Todo listo.", doneInfo: "¡Gracias, {name}! Recibimos su pregunta.",
       doneTextRent: "Le llamaremos{phone} para confirmar su {car} para {dates}.",
       doneTextInfo: "Le llamaremos{phone} pronto con respuestas.",
+      doneTextRentEmail: "Le enviaremos un correo para confirmar su {car} para {dates}.", doneTextInfoEmail: "Le enviaremos un correo pronto con respuestas.",
       doneShuttle: " Coordinaremos su transporte en esa llamada. Cuando estamos ocupados puede tardar un poco más.",
       doneMatch: " Revisaremos el precio más bajo que encontró y le confirmaremos.",
       startOver: "Empezar de nuevo", resetIn: "Esta pantalla se borra sola en {s} segundos para el siguiente cliente.",
@@ -291,8 +295,8 @@
     { id: "car", label: "Vehicle and dates", keys: ["carTitle", "perDay", "special", "datesTitle", "pickUp", "return", "totalNote", "maxDays"] },
     { id: "ride", label: "Getting here (shuttle)", keys: ["rideTitle", "rideShuttle", "rideShuttleSub", "rideOwn", "rideOwnSub", "rideHere", "rideHereSub", "pickupLabel", "shuttleWarn"] },
     { id: "match", label: "Lower price (price match)", keys: ["matchTitle", "matchNo", "matchYes", "matchCompany", "other", "otherPh", "matchTotal", "matchProof", "matchProofBtn", "matchProofDone", "matchFine", "errCompany", "errTotal", "errPhoto", "cmpOurs", "cmpOursSub", "cmpLess", "cmpMore", "cmpSame", "cmpPerDay", "cmpMatchNote"] },
-    { id: "contact", label: "Contact details", keys: ["contactTitle", "wantRent", "wantRentSub", "wantInfo", "wantInfoSub", "yourName", "yourPhone", "yourEmail", "optional", "questionLabel", "questionLabelInfo", "helperPartner", "helperDealer", "send", "sending", "errName", "errPhone", "errQuestion", "errRate", "errSend"] },
-    { id: "done", label: "Thank-you screen", keys: ["doneRent", "doneInfo", "doneTextRent", "doneTextInfo", "doneShuttle", "doneMatch", "startOver", "resetIn"] },
+    { id: "contact", label: "Contact details", keys: ["contactTitle", "wantRent", "wantRentSub", "wantInfo", "wantInfoSub", "yourName", "yourPhone", "yourEmail", "optional", "questionLabel", "questionLabelInfo", "helperPartner", "helperDealer", "send", "sending", "errName", "errPhone", "errQuestion", "errContact", "errRate", "errSend", "offTitle", "offSub"] },
+    { id: "done", label: "Thank-you screen", keys: ["doneRent", "doneInfo", "doneTextRent", "doneTextInfo", "doneTextRentEmail", "doneTextInfoEmail", "doneShuttle", "doneMatch", "startOver", "resetIn"] },
     { id: "buttons", label: "Shared buttons", keys: ["next", "back"] },
   ];
   const DEFAULT_KIOSK = {

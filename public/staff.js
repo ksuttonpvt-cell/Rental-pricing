@@ -1399,9 +1399,9 @@
   $("cr-fees").addEventListener("click", e => { if (e.target.id !== "cr-edit-fees") return; e.preventDefault(); document.querySelector('.sb-nav [data-tab="business"]').click(); setTimeout(() => { const f = $("b-dailyRentalFee"); if (f) { f.scrollIntoView({ block: "center" }); f.focus(); } }, 300); });
   function crCalc() {
     crFees();
-    const it = crItem(), days = Math.round(Number($("cr-days").value)), applied = Number($("cr-applied").value) || 0;
+    const it = crItem(), days = Math.round(Number($("cr-days").value)), applied = Math.max(0, Number($("cr-applied").value) || 0);
     const custom = $("cr-item").value === "custom";
-    const st = Object.assign({}, R.settingsOf(site), custom ? { weeklyDiscount: Number($("cr-disc").value) || 0 } : {});
+    const st = Object.assign({}, R.settingsOf(site), custom ? { weeklyDiscount: Math.min(100, Math.max(0, Number($("cr-disc").value) || 0)) } : {});
     crCopy = null; $("cr-copy").disabled = true; $("cr-warn").textContent = ""; $("cr-msg").textContent = "";
     if (!it || !(Number(it.daily) > 0) || !(days >= 1)) { $("cr-lines").innerHTML = `<p class="muted">Pick the vehicle and type the billed days.</p>`; $("cr-credit").textContent = "–"; return; }
     const daily = Number(it.daily), charged = R.round2(days * daily);

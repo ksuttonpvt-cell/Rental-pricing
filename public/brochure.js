@@ -63,7 +63,9 @@
     $("b-from").innerHTML = low ? `<span>From</span> <b>${R.fmt(low)}</b><span>/day</span>` : "";
     $("b-from").hidden = !low;
     const disc = Number(set.weeklyDiscount) || 0;
-    $("b-weekly").textContent = disc ? `Weekly savings: ${disc}% off seven daily rates  ·  No mileage fee` : "No mileage fee";
+    // Only mention weekly savings when at least one price here actually has a weekly rate.
+    const weekly = items.some(({ it }) => R.rates(it, set).week !== null);
+    $("b-weekly").textContent = disc && weekly ? `Weekly savings: ${disc}% off seven daily rates  ·  No mileage fee` : "No mileage fee";
 
     const why = (c && (c.benefits.length ? c.benefits : c.why)) || MAIN_WHY;
     $("b-why-title").textContent = (c && !c.benefits.length && c.whyTitle) || "Why Rent a Toyota";

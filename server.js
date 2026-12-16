@@ -500,7 +500,8 @@ function cleanSite(input, version) {
     items: (Array.isArray(sec.items) ? sec.items : []).slice(0, 100).map(it => ({
       id: uniq(it.id), name: str(it.name, 100), detail: str(it.detail, 200),
       daily: num(it.daily, 0, 100000),
-      weekly: it.weekly === "" || it.weekly == null ? "" : num(it.weekly, 0, 1000000),
+      // A weekly price must be above $0; blank, 0 or junk means "automatic" (the weekly discount).
+      weekly: Number(it.weekly) > 0 && it.weekly !== "" && it.weekly != null ? num(it.weekly, 0, 1000000) : "",
       noWeekly: !!it.noWeekly, tag: str(it.tag, 40),
       ...(it.photo === undefined || it.photo === null ? {} : { photo: photoOf(it.photo) }),
     })).filter(it => it.name),
@@ -562,7 +563,9 @@ function cleanOptions(list, source, staff = false) {
   return (Array.isArray(list) ? list : []).slice(0, 10).map(o => {
     const f = Rates.findItem(view, String(o.itemId));
     if (!f) return null;
-    const dates = o.mode === "dates" && /^\d{4}-\d{2}-\d{2}$/.test(o.start) && /^\d{4}-\d{2}-\d{2}$/.test(o.end);
+    let dates = o.mode === "dates" && /^\d{4}-\d{2}-\d{2}$/.test(o.start) && /^\d{4}-\d{2}-\d{2}$/.test(o.end) && !isNaN(Rates.parseDate(o.start)) && !isNaN(Rates.parseDate(o.end));
+    // Return before pick-up: swap them, so staff see the dates the right way round.
+    if (dates && o.end < o.start) o = Object.assign({}, o, { start: o.end, end: o.start });
     const days = dates ? Rates.daysBetween(o.start, o.end) : Rates.cleanDays(o.days);
     return {
       itemId: f.item.id, itemName: f.item.name, section: f.section.title, model: str(o.model, 60),
@@ -675,6 +678,10 @@ async function handle(req, res) {
       if (needUser()) return;
       const body = await readBody(req, 500_000);
       if (body.version !== site.version) return json(res, 409, { error: "conflict", message: "Prices changed since you opened them." });
+      // Every price customers can see needs a daily price above $0 (a $0 price would quote the rental as free).
+      const allItems = [...(body.sections || []), ...(body.partners || []).flatMap(c => [...(c.sections || []), ...(c.locations || []).flatMap(l => l.sections || [])])].flatMap(sec => (sec && sec.items) || []);
+      const free = allItems.find(it => it && !(Number(it.daily) > 0));
+      if (free) return json(res, 400, { error: "bad_price", message: `"${String(free.name || "A vehicle").slice(0, 60)}" needs a daily price above $0.` });
       const before = site.settings || {};
       site = cleanSite(body, (site.version || 0) + 1);
       if (!isAdmin(user)) for (const k of ["visitorSiteOn", "requestsOn", "offlineMessage"]) site.settings[k] = k === "offlineMessage" ? (before[k] || "") : before[k] !== false;
@@ -710,6 +717,9 @@ async function handle(req, res) {
       if (b.company) return json(res, 200, { ok: true }); // spam trap field
       const name = str(b.name, 80), phone = str(b.phone, 40), email = str(b.email, 120);
       if (!name || (!phone && !email)) return json(res, 400, { error: "missing_contact" });
+      // We need a way to reach them: a phone with at least 7 digits, or an email that looks like one.
+      const phoneOk = phone.replace(/\D/g, "").length >= 7, emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+      if (!phoneOk && !emailOk) return json(res, 400, { error: "bad_contact" });
       let source = str(b.source, 40).toLowerCase().replace(/[^a-z0-9-]/g, "");
       if (!Rates.partnerOf(site, source)) source = "";
       const options = cleanOptions(b.options, source);

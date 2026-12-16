@@ -12,7 +12,7 @@
   const todayIso = () => { const t = new Date(); return R.isoDate(new Date(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()))); };
   const addIso = (iso, n) => R.isoDate(new Date(R.parseDate(iso).getTime() + n * DAY));
   const QUICK = [[1, "1 day"], [2, "2 days"], [3, "3 days"], [7, "1 week"], [14, "2 weeks"], [21, "3 weeks"]];
-  const est = { view: null, itemId: "", mode: "days", days: 3, start: "", end: "" };
+  const est = { view: null, itemId: "", mode: "days", days: 3, start: "", end: "", clamped: false };
   const estDays = () => est.mode === "dates" ? R.daysBetween(est.start, est.end) : R.cleanDays(est.days);
   const priceOf = (item, days) => R.priceFor(item, days, R.settingsOf(est.view));
   function estRows() {
@@ -30,8 +30,8 @@
     if (document.activeElement !== $("est-days")) $("est-days").value = String(R.cleanDays(est.days));
     $("est-start").value = est.start; $("est-end").value = est.end; $("est-start").min = todayIso();
     const asked = est.mode === "dates" ? Math.round((R.parseDate(est.end) - R.parseDate(est.start)) / DAY) : Math.round(Number(est.days));
-    $("est-note").hidden = !(asked > R.MAX_DAYS);
-    $("est-note").textContent = `Rentals must be shorter than 30 days, so this is priced for ${R.MAX_DAYS}.`;
+    $("est-note").hidden = !(asked > R.MAX_DAYS || est.clamped);
+    $("est-note").textContent = est.clamped ? `Rentals are ${R.MAX_DAYS} days at most, so we moved the return date to fit.` : `Rentals must be shorter than 30 days, so this is priced for ${R.MAX_DAYS}.`;
     if (!r) { $("est-veh-name").textContent = "Pick a vehicle"; $("q-total").textContent = "–"; return; }
     const st = R.settingsOf(est.view), daily = R.rates(r.item, st).daily;
     $("est-veh-name").textContent = r.item.name;
@@ -54,18 +54,28 @@
     },
     rows: estRows,
     quote(id) { est.itemId = id; estRender(); },
-    quoteDates(id, start, end) { est.itemId = id; if (start && end && end > start) { est.mode = "dates"; est.start = start; est.end = end; } estRender(); },
+    quoteDates(id, start, end) { est.itemId = id; if (start && end && end > start) { est.mode = "dates"; est.start = start; est.end = end; fixDates(); } estRender(); },
   };
   $("est-mode").addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (!b) return; if (b.dataset.mode === "dates" && est.mode === "days") { est.end = addIso(est.start, R.cleanDays(est.days)); } if (b.dataset.mode === "days" && est.mode === "dates") est.days = R.daysBetween(est.start, est.end); est.mode = b.dataset.mode; estRender(); });
   $("est-quick").addEventListener("click", e => { const b = e.target.closest("[data-days]"); if (!b) return; est.mode = "days"; est.days = Number(b.dataset.days); estRender(); });
   $("est-minus").addEventListener("click", () => { est.days = Math.max(1, R.cleanDays(est.days) - 1); estRender(); });
   $("est-plus").addEventListener("click", () => { est.days = Math.min(R.MAX_DAYS, R.cleanDays(est.days) + 1); estRender(); });
   $("est-days").addEventListener("input", () => { const n = Number($("est-days").value); if (n > 0) { est.days = n; estRender(); } });
+  // Pick-up today or later, return after pick-up, and at most MAX_DAYS days.
+  function fixDates() {
+    est.clamped = false;
+    if (!est.start || est.start < todayIso()) est.start = todayIso();
+    if (!est.end || est.end <= est.start) est.end = addIso(est.start, 1);
+    // (daysBetween already caps at MAX_DAYS, so count the raw days here.)
+    if (Math.round((R.parseDate(est.end) - R.parseDate(est.start)) / DAY) > R.MAX_DAYS) { est.end = addIso(est.start, R.MAX_DAYS); est.clamped = true; }
+  }
   ["est-start", "est-end"].forEach(id => $(id).addEventListener("change", () => {
+    if ($("est-start").value === est.start && $("est-end").value === est.end) return; // nothing changed (keeps the note)
     est.start = $("est-start").value || est.start; est.end = $("est-end").value || est.end;
-    if (est.end <= est.start) est.end = addIso(est.start, 1);
-    estRender();
+    fixDates(); estRender();
   }));
+  // Days box: show the number we're actually pricing once they leave the box (0, -5, 2.5 or blank).
+  $("est-days").addEventListener("change", () => { est.days = R.cleanDays($("est-days").value || est.days); $("est-days").value = String(est.days); estRender(); });
 
   /* Vehicle window: every vehicle on this page, priced for the same days, with taxes and fees. */
   function renderVehList() {
@@ -302,6 +312,7 @@
     });
     mount.querySelectorAll("[data-quote]").forEach(b => b.addEventListener("click", () => {
       $("qq-car").value = b.dataset.quote; $("qq-car").dispatchEvent(new Event("change"));
+      builder.quote(b.dataset.quote);
       $("hero").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     }));
 
@@ -353,7 +364,7 @@
 
     if (st.requestsOn === false) {
       $("est-email").hidden = true; $("req-form").hidden = false;
-      $("req-form").innerHTML = `<h3 style="font-size:20px;margin-bottom:4px">Ready to book?</h3><p class="muted" style="margin:0;font-size:14px">${st.phone ? `Call us at <a href="${R.esc(telHref(st.phone))}">${R.esc(st.phone)}</a> and mention these options.` : "Contact us and mention these options."}</p>`;
+      $("req-form").innerHTML = `<h3 style="font-size:20px;margin-bottom:4px">Ready to book?</h3><p class="muted" style="margin:0;font-size:14px">${(st.directPhone || st.phone) ? `Call us at <a href="${R.esc(telHref(st.directPhone || st.phone))}">${R.esc(st.directPhone || st.phone)}</a> and mention these options.` : "Contact us and mention these options."}</p>`;
     }
     builder.setSite(view);
     setupQuickPrice(view, st);
@@ -445,7 +456,7 @@
     $("cmp-them").innerHTML = rival ? `<b>${R.esc(rivalName())}</b>${link ? `<a href="${R.esc(link.url)}" target="_blank" rel="noopener">Look up their price ↗</a>` : "<small>Type their total</small>"}` : `<b>Their price</b><small>Pick a company above</small>`;
     const theirs = Number($("cmp-total").value), out = $("cmp-result");
     $("cmp-them-day").textContent = r && theirs > 0 ? R.fmt(R.round2(theirs / r.days)) : "–";
-    const reqOn = !$("pm-fields").hidden;
+    const reqOn = !!$("pm-fields") && !$("pm-fields").hidden; // the form is replaced by a "call us" note when requests are off
     if (!r || !(theirs > 0)) { out.className = "cmp2-result"; out.textContent = "Pick a company, look up the same kind of vehicle and days, and type their total."; return; }
     const diff = R.round2(theirs - r.p.total), co = rival ? rivalName() : "them";
     if (diff < -0.005) {
@@ -497,16 +508,21 @@
     const name = $("r-name").value.trim(), phone = $("r-phone").value.trim(), email = $("r-email").value.trim();
     if (!name) { out.className = "note-err"; out.textContent = "Please enter your name."; $("r-name").focus(); return; }
     if (!phone && !email) { out.className = "note-err"; out.textContent = "Please enter a phone number or email so we can reach you."; $("r-phone").focus(); return; }
+    const phoneOk = phone.replace(/\D/g, "").length >= 7, emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    if (!phoneOk && !emailOk) { out.className = "note-err"; out.textContent = "Please check the phone number or email so we can reach you."; $(phone ? "r-phone" : "r-email").focus(); return; }
+    if ($("r-send").disabled) return; // already sending
+    $("r-send").disabled = true;
     const rows = builder.rows();
-    if (!rows.length) { out.className = "note-err"; out.textContent = "Pick at least one vehicle first."; return; }
+    if (!rows.length) { out.className = "note-err"; out.textContent = "Pick at least one vehicle first."; $("r-send").disabled = false; return; }
     let match = null;
     try { match = await readMatch(); } catch (err) {
       out.className = "note-err";
       out.textContent = err.message === "proof_bad" ? "We couldn't read that picture. Try a screenshot (PNG or JPG)." : err.message;
       if (err.el) $(err.el).focus();
+      $("r-send").disabled = false;
       return;
     }
-    $("r-send").disabled = true; out.className = ""; out.textContent = "Sending…";
+    out.className = ""; out.textContent = "Sending…";
     try {
       const res = await fetch("/api/requests", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -525,6 +541,7 @@
     } catch (err) {
       out.className = "note-err";
       out.textContent = err.message === "rate_limited" ? "Too many requests. Please call us instead."
+        : err.message === "bad_contact" ? "Please check the phone number or email so we can reach you."
         : err.message === "proof_too_big" ? "That screenshot is too large. Try a smaller one, or send the link instead."
         : err.message === "proof_bad" ? "We couldn't read that picture. Try a screenshot (PNG or JPG)."
         : "Couldn't send. Please try again or call us.";
