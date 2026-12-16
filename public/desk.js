@@ -275,6 +275,15 @@
   $("d-new").addEventListener("click", () => { clearInterval(timer); clearAll(); });
   ["pointerdown", "keydown", "input"].forEach(ev => document.addEventListener(ev, () => { idleAt = Date.now(); }, { passive: true }));
   setInterval(() => { if (!PREVIEW && current !== "welcome" && current !== "done" && current !== "lock" && Date.now() - idleAt > K.resetIdle * 1000) clearAll(); }, 5000);
+  // Prices or kiosk settings changed in staff? A tablet left on all day checks every 5 minutes, and
+  // reloads only while it's sitting on the welcome screen with nobody using it.
+  setInterval(async () => {
+    if (PREVIEW || !site || current !== "welcome" || Date.now() - idleAt < 60000) return;
+    try {
+      const fresh = await (await fetch("/api/site?for=desk", { cache: "no-store" })).json();
+      if (fresh && fresh.version !== site.version && current === "welcome" && Date.now() - idleAt >= 60000) location.reload();
+    } catch {}
+  }, 5 * 60000);
 
   /* ---------- brochure on your phone ---------- */
   $("d-bro-btn").addEventListener("click", () => {
