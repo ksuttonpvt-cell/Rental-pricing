@@ -1273,6 +1273,7 @@
   addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.deskReady) kGoScreen(); });
   /* Dealership kiosk passcode (kept on the server, never in the site data). */
   async function loadKioskPass() {
+    if (!me.admin) return; // the passcode box is admin-only (hidden via data-admin)
     try {
       const r = await api("/api/kiosk/pass");
       $("k-pass-status").innerHTML = r.set

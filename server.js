@@ -417,7 +417,7 @@ function readBody(req, limit = 200_000) {
     if (!(req.headers["content-type"] || "").includes("application/json")) return reject(Object.assign(new Error("Expected JSON"), { status: 415 }));
     let size = 0; const chunks = [];
     req.on("data", c => { size += c.length; if (size > limit) { reject(Object.assign(new Error("Too large"), { status: 413 })); req.destroy(); } else chunks.push(c); });
-    req.on("end", () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}")); } catch { reject(Object.assign(new Error("Bad JSON"), { status: 400 })); } });
+    req.on("end", () => { try { const v = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"); resolve(v && typeof v === "object" && !Array.isArray(v) ? v : {}); } catch { reject(Object.assign(new Error("Bad JSON"), { status: 400 })); } });
     req.on("error", reject);
   });
 }
@@ -650,7 +650,10 @@ async function handle(req, res) {
     }
     // Staff: set, change or remove the dealership kiosk passcode.
     if (p === "/api/kiosk/pass") {
+      // The kiosk lock protects service pricing, so only admins manage it. (needAdmin is defined
+      // later as a const, so the check is inlined here to stay in scope.)
       if (needUser()) return;
+      if (!isAdmin(user)) return json(res, 403, { error: "admin_only", message: "Only admins can change the kiosk passcode." });
       if (m === "GET") return json(res, 200, { set: kioskPass.isSet(), setAt: kioskPass.setAt() });
       if (m === "DELETE") { kioskPass.clear(); console.warn(`${user} turned off the kiosk passcode.`); return json(res, 200, { set: false }); }
       if (m === "POST") {
