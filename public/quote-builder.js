@@ -12,11 +12,17 @@
     const newOpt = itemId => ({ id: uid(), itemId: itemId || "", model: "", mode: "days", days: 3, start: isoDate(today), end: isoDate(new Date(today.getTime() + 3 * 86400000)), touched: false,
       // Custom price (staff): any daily rate, optional weekly price. Fee choices: off = fees turned off,
       // picks = optional custom fees added, oneOff = fees typed in just for this quote.
-      cName: "Custom price", cDaily: "", cWeekly: "", cNoWeekly: false, off: [], picks: [], oneOff: [], feesOpen: false });
+      cName: "Custom price", cDaily: "", cWeekly: "", cNoWeekly: false, off: [], picks: [], oneOff: [], feesOpen: false,
+      askVals: {} }); // price and taxed choice typed for "set per quote" fees, by fee id
     const customItem = o => ({ id: "custom", name: (o.cName || "").trim() || "Custom price", detail: "", daily: Number(o.cDaily) || 0, weekly: Number(o.cWeekly) > 0 ? Number(o.cWeekly) : "", noWeekly: !!o.cNoWeekly, tag: "" });
     function feeOpt(o) {
       const st = settingsOf(site), optional = customFeesOf(st).filter(f => !f.auto);
-      return { off: [...o.off], extra: [...optional.filter(f => o.picks.includes(f.id)), ...o.oneOff] };
+      const picked = optional.filter(f => o.picks.includes(f.id)).map(f => {
+        if (!f.ask) return f;
+        const v = o.askVals[f.id] || {};
+        return Number(v.amount) > 0 ? Object.assign({}, f, { amount: Number(v.amount), taxable: v.taxable !== undefined ? !!v.taxable : !!f.taxable, ask: false }) : null;
+      }).filter(Boolean);
+      return { off: [...o.off], extra: [...picked, ...o.oneOff] };
     }
     const optDays = o => o.mode === "dates" ? daysBetween(o.start, o.end) : cleanDays(o.days);
 
@@ -91,7 +97,13 @@
         <div class="fee-grid">
           ${std.map(([k, l]) => `<label class="check"><input type="checkbox" data-feeoff="${k}" ${o.off.includes(k) ? "" : "checked"}> ${esc(l)}</label>`).join("")}
           ${all.filter(f => f.auto).map(f => `<label class="check"><input type="checkbox" data-feeoff="${esc(f.id)}" ${o.off.includes(f.id) ? "" : "checked"}> ${esc(f.name)} (${esc(what(f))})</label>`).join("")}
-          ${all.filter(f => !f.auto).map(f => `<label class="check"><input type="checkbox" data-feepick="${esc(f.id)}" ${o.picks.includes(f.id) ? "checked" : ""}> ${esc(f.name)} (${esc(what(f))}) <span class="hint">optional</span></label>`).join("")}
+          ${all.filter(f => !f.auto).map(f => {
+            const on = o.picks.includes(f.id), v = o.askVals[f.id] || {};
+            if (!f.ask) return `<label class="check"><input type="checkbox" data-feepick="${esc(f.id)}" ${on ? "checked" : ""}> ${esc(f.name)} (${esc(what(f))}) <span class="hint">optional</span></label>`;
+            return `<div class="fee-ask"><label class="check"><input type="checkbox" data-feepick="${esc(f.id)}" ${on ? "checked" : ""}> ${esc(f.name)} <span class="hint">${esc(FEE_KINDS[f.kind])}, you set the price</span></label>
+              ${on ? `<input type="number" min="0" step="0.01" inputmode="decimal" placeholder="Amount" data-askamt="${esc(f.id)}" value="${esc(v.amount || "")}" aria-label="${esc(f.name)} amount">
+              <label class="check"><input type="checkbox" data-asktax="${esc(f.id)}" ${(v.taxable !== undefined ? v.taxable : f.taxable) ? "checked" : ""}> Taxed</label>` : ""}</div>`;
+          }).join("")}
           ${o.oneOff.map((f, i) => `<div class="fee-one"><span>${esc(f.name)} (${esc(what(f))})${f.taxable ? " · taxed" : ""}</span><button class="btn small ghost" type="button" data-feedel="${i}">Remove</button></div>`).join("")}
         </div>
         <div class="fee-add">
@@ -127,9 +139,15 @@
       if (t.dataset.feeoff !== undefined) { o.off = t.checked ? o.off.filter(x => x !== t.dataset.feeoff) : [...o.off, t.dataset.feeoff]; render(); }
       else if (t.dataset.feepick !== undefined) { o.picks = t.checked ? [...o.picks, t.dataset.feepick] : o.picks.filter(x => x !== t.dataset.feepick); render(); }
       else if (t.matches("[data-cnoweekly]")) { o.cNoWeekly = t.checked; render(); }
+      else if (t.dataset.asktax !== undefined) { o.askVals[t.dataset.asktax] = Object.assign({}, o.askVals[t.dataset.asktax], { taxable: t.checked }); update(); }
       else if (t.dataset.k === "itemId") { render(); }
     });
     container.addEventListener("input", e => {
+      if (e.target.dataset.askamt !== undefined) {
+        const c = e.target.closest("[data-opt]"), o = opts.find(x => x.id === c.dataset.opt);
+        o.askVals[e.target.dataset.askamt] = Object.assign({}, o.askVals[e.target.dataset.askamt], { amount: e.target.value });
+        update(); return;
+      }
       const card = e.target.closest("[data-opt]"), k = e.target.dataset.k;
       if (!card || !k) return;
       const o = opts.find(x => x.id === card.dataset.opt);
@@ -193,7 +211,12 @@
       addSaved(o) {
         const n = newOpt(o.custom ? CUSTOM : o.itemId);
         if (o.custom) Object.assign(n, { cName: o.custom.name || "Custom price", cDaily: String(o.custom.daily || ""), cWeekly: o.custom.weekly ? String(o.custom.weekly) : "", cNoWeekly: !!o.custom.noWeekly });
-        if (o.fees) Object.assign(n, { off: [...(o.fees.off || [])], oneOff: (o.fees.extra || []).filter(f => !customFeesOf(settingsOf(site)).some(x => x.id === f.id && !x.auto)), picks: (o.fees.extra || []).filter(f => customFeesOf(settingsOf(site)).some(x => x.id === f.id && !x.auto)).map(f => f.id) });
+        if (o.fees) {
+          const saved = customFeesOf(settingsOf(site)), isSaved = f => saved.some(x => x.id === f.id && !x.auto);
+          const extra = o.fees.extra || [];
+          Object.assign(n, { off: [...(o.fees.off || [])], oneOff: extra.filter(f => !isSaved(f)), picks: extra.filter(isSaved).map(f => f.id) });
+          extra.filter(f => saved.some(x => x.id === f.id && x.ask)).forEach(f => { n.askVals[f.id] = { amount: String(f.amount), taxable: !!f.taxable }; });
+        }
         Object.assign(n, { mode: o.mode === "dates" ? "dates" : "days", days: o.days || 3, start: o.start || n.start, end: o.end || n.end, model: o.model || "", touched: true });
         const only = opts.length === 1 && !opts[0].touched;
         if (only) opts = [n]; else opts.push(n);

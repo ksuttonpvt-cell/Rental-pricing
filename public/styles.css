@@ -828,3 +828,5 @@ body.staff #app-view:has([data-panel="kiosk"]:not([hidden])) { max-width: 1600px
 .fee-add input[data-fn] { grid-column: 1 / -1; }
 .fee-add .check { margin: 0; font-size: 13px; white-space: nowrap; }
 @media (max-width: 420px) { .fee-add { grid-template-columns: 1fr 1fr; } }
+.fee-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.fee-ask input[type="number"] { width: 110px; }

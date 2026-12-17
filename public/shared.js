@@ -81,7 +81,8 @@
      { id, name, amount, kind: "day" (per day) | "rental" (once) | "percent" (of the rental), taxable, auto }
      "auto" fees are on every quote, website and kiosk too; the others are picked per quote by staff. */
   const FEE_KINDS = { day: "per day", rental: "per rental", percent: "% of the rental" };
-  const customFeesOf = settings => (Array.isArray(settings && settings.customFees) ? settings.customFees : []).filter(f => f && f.name && Number(f.amount) > 0);
+  // "ask" fees (like Delivery) have no set price: staff type the amount on each quote.
+  const customFeesOf = settings => (Array.isArray(settings && settings.customFees) ? settings.customFees : []).filter(f => f && f.name && (Number(f.amount) > 0 || f.ask));
   const feeAmount = (f, rental, days) => round2(f.kind === "day" ? Number(f.amount) * days : f.kind === "percent" ? rental * Number(f.amount) / 100 : Number(f.amount));
   const feeLabel = (f, days) => f.kind === "day" ? `${f.name} (${plural(days, "day")} × ${fmt(Number(f.amount))})` : f.kind === "percent" ? `${f.name} (${Number(f.amount)}% of the rental)` : f.name;
   /* Taxes and fees, in the same order as the rental agreement: the state fee per day, custom fees,
@@ -90,7 +91,7 @@
   function feesFor(rental, days, settings, opt) {
     const off = new Set((opt && opt.off) || []);
     const dailyFee = off.has("daily") ? 0 : round2(days * (Number(settings.dailyRentalFee) || 0));
-    const customs = [...customFeesOf(settings).filter(f => f.auto && !off.has(f.id)), ...((opt && opt.extra) || []).filter(f => f && f.name && Number(f.amount) > 0)]
+    const customs = [...customFeesOf(settings).filter(f => f.auto && !f.ask && !off.has(f.id)), ...((opt && opt.extra) || []).filter(f => f && f.name && Number(f.amount) > 0)]
       .map(f => ({ f, amt: feeAmount(f, rental, days) })).filter(x => x.amt > 0);
     const customTotal = round2(customs.reduce((s, x) => s + x.amt, 0));
     const taxedCustom = round2(customs.filter(x => x.f.taxable).reduce((s, x) => s + x.amt, 0));
@@ -106,7 +107,7 @@
     if (services) lines.push([`Connected services fee (${Number(settings.servicesFeeRate)}%)`, services]);
     return { lines, total: round2(dailyFee + customTotal + dealer + tax + services) };
   }
-  const hasFees = settings => !!(Number(settings.dailyRentalFee) || Number(settings.taxRate) || Number(settings.servicesFeeRate) || Number(settings.dealerFeeRate) || customFeesOf(settings).some(f => f.auto));
+  const hasFees = settings => !!(Number(settings.dailyRentalFee) || Number(settings.taxRate) || Number(settings.servicesFeeRate) || Number(settings.dealerFeeRate) || customFeesOf(settings).some(f => f.auto && !f.ask));
   const totalNote = settings => hasFees(settings) ? "with taxes and fees" : "before taxes and fees";
   // p.total is what the customer pays (with taxes and fees); p.rental is the rental before them.
   function priceFor(item, days, settings, opt) {

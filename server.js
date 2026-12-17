@@ -214,6 +214,21 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time (asked for by the owner): a Delivery fee in Business info → Custom fees. Its price is typed
+// on each quote, it's only added when staff pick it, and tax is a checkbox each time.
+{
+  const marker = path.join(DATA_DIR, ".delivery-fee-1");
+  if (site && site.settings && !fs.existsSync(marker)) {
+    const fees = Array.isArray(site.settings.customFees) ? site.settings.customFees : [];
+    if (!fees.some(f => f && /^delivery$/i.test(String(f.name || "").trim()))) {
+      site.settings.customFees = [...fees, { id: "delivery", name: "Delivery", amount: 0, kind: "rental", taxable: false, auto: false, ask: true }];
+      site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+      console.log("Added a Delivery fee to Business info (price set on each quote).");
+    }
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time (asked for by the owner): the weekly discount % didn't change anything, because each
 // regular vehicle had its 7-day price typed in (the old 30% math). Weekly prices that are exactly
 // that math become automatic, so they follow the % in Business info; real special weekly prices
@@ -481,9 +496,11 @@ function cleanContent(c) {
 function cleanFee(f, i) {
   if (!f || typeof f !== "object") return null;
   const name = str(f.name, 60), amount = num(f.amount, 0, 100000);
-  if (!name || !(amount > 0)) return null;
+  // "ask": no set price, typed on each quote (only for fees picked per quote, never "every quote").
+  const ask = f.ask === true && !(amount > 0);
+  if (!name || (!(amount > 0) && !ask)) return null;
   const kind = ["day", "rental", "percent"].includes(f.kind) ? f.kind : "rental";
-  return { id: str(f.id, 24).toLowerCase().replace(/[^a-z0-9-]/g, "") || `fee${i + 1}`, name, amount: kind === "percent" ? Math.min(amount, 100) : amount, kind, taxable: f.taxable === true, auto: f.auto === true };
+  return { id: str(f.id, 24).toLowerCase().replace(/[^a-z0-9-]/g, "") || `fee${i + 1}`, name, amount: ask ? 0 : kind === "percent" ? Math.min(amount, 100) : amount, kind, taxable: f.taxable === true, auto: f.auto === true && !ask, ...(ask ? { ask: true } : {}) };
 }
 // Kiosk (desk view) settings from Website → Kiosk (see DEFAULT_KIOSK in public/shared.js).
 function cleanKiosk(k) {

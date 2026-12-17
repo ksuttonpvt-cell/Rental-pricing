@@ -418,7 +418,7 @@
     f = f || { id: "", name: "", amount: "", kind: "rental", taxable: false, auto: false };
     const row = document.createElement("div"); row.className = "cf-row"; row.dataset.id = f.id || "";
     row.innerHTML = `<input data-cf="name" placeholder="Fee name, e.g. Additional driver" maxlength="60" value="${R.esc(f.name)}" aria-label="Fee name">
-      <input data-cf="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Amount" value="${R.esc(f.amount)}" aria-label="Amount">
+      <input data-cf="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Set per quote" value="${f.ask ? "" : R.esc(f.amount)}" aria-label="Amount (blank = you type it on each quote)">
       <select data-cf="kind" aria-label="How it's charged">${Object.entries(R.FEE_KINDS).map(([k, l]) => `<option value="${k}" ${f.kind === k ? "selected" : ""}>${R.esc(l)}</option>`).join("")}</select>
       <label class="check"><input type="checkbox" data-cf="taxable" ${f.taxable ? "checked" : ""}> Taxed</label>
       <label class="check"><input type="checkbox" data-cf="auto" ${f.auto ? "checked" : ""}> Every quote</label>
@@ -433,10 +433,11 @@
     return [...$("cf-list").querySelectorAll(".cf-row")].map(row => {
       const v = k => row.querySelector(`[data-cf="${k}"]`);
       const name = v("name").value.trim(), amount = Number(v("amount").value);
-      if (!name || !(amount > 0)) return null;
+      if (!name) return null;
+      const ask = !(amount > 0); // blank amount: you type the price on each quote
       let id = row.dataset.id || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 20) || "fee";
       while (used.has(id)) id += "x"; used.add(id);
-      return { id, name, amount, kind: v("kind").value, taxable: v("taxable").checked, auto: v("auto").checked };
+      return { id, name, amount: ask ? 0 : amount, kind: v("kind").value, taxable: v("taxable").checked, auto: ask ? false : v("auto").checked, ...(ask ? { ask: true } : {}) };
     }).filter(Boolean);
   }
   $("biz-form").addEventListener("submit", async e => {
