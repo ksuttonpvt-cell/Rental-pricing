@@ -477,6 +477,14 @@ function cleanContent(c) {
     whyTitle: str(c.whyTitle, 80), why: list(c.why), pricingTitle: str(c.pricingTitle, 80),
   };
 }
+// A custom fee (Business info → Custom fees, or a one-off fee on a staff quote).
+function cleanFee(f, i) {
+  if (!f || typeof f !== "object") return null;
+  const name = str(f.name, 60), amount = num(f.amount, 0, 100000);
+  if (!name || !(amount > 0)) return null;
+  const kind = ["day", "rental", "percent"].includes(f.kind) ? f.kind : "rental";
+  return { id: str(f.id, 24).toLowerCase().replace(/[^a-z0-9-]/g, "") || `fee${i + 1}`, name, amount: kind === "percent" ? Math.min(amount, 100) : amount, kind, taxable: f.taxable === true, auto: f.auto === true };
+}
 // Kiosk (desk view) settings from Website → Kiosk (see DEFAULT_KIOSK in public/shared.js).
 function cleanKiosk(k) {
   if (!k || typeof k !== "object") return undefined;
@@ -514,6 +522,7 @@ function cleanSite(input, version) {
     rentalTerms: str(s.rentalTerms, 3000), needs: str(s.needs, 1500), heroPhoto: photoOf(s.heroPhoto),
     ...(s.design ? { design: cleanDesign(s.design) } : {}),
     ...(s.kiosk ? { kiosk: cleanKiosk(s.kiosk) } : {}),
+    customFees: (Array.isArray(s.customFees) ? s.customFees : []).slice(0, 20).map(cleanFee).filter(Boolean),
     visitorSiteOn: s.visitorSiteOn !== false, requestsOn: s.requestsOn !== false, shuttleOn: s.shuttleOn !== false,
     offlineMessage: str(s.offlineMessage, 300),
   };
@@ -585,9 +594,19 @@ function refSnapshot(slug) {
 // Staff quotes can use any price (main, category or location); visitors only their page's.
 function cleanOptions(list, source, staff = false) {
   const view = staff ? Rates.staffView(site) : Rates.pageView(site, source);
+  const st = Rates.settingsOf(view);
   return (Array.isArray(list) ? list : []).slice(0, 10).map(o => {
-    const f = Rates.findItem(view, String(o.itemId));
+    // Staff quotes can use a custom price and choose which fees apply.
+    const custom = staff && o.custom && typeof o.custom === "object" && Number(o.custom.daily) > 0 ? {
+      id: "custom", name: str(o.custom.name, 60) || "Custom price", detail: "", daily: num(o.custom.daily, 0, 100000),
+      weekly: Number(o.custom.weekly) > 0 ? num(o.custom.weekly, 0, 1000000) : "", noWeekly: o.custom.noWeekly === true, tag: "",
+    } : null;
+    const f = custom ? { item: custom, section: { title: "Custom price", kind: "custom" } } : Rates.findItem(view, String(o.itemId));
     if (!f) return null;
+    const fees = staff && o.fees && typeof o.fees === "object" ? {
+      off: (Array.isArray(o.fees.off) ? o.fees.off : []).slice(0, 30).map(x => str(x, 24)),
+      extra: (Array.isArray(o.fees.extra) ? o.fees.extra : []).slice(0, 10).map(cleanFee).filter(Boolean),
+    } : null;
     let dates = o.mode === "dates" && /^\d{4}-\d{2}-\d{2}$/.test(o.start) && /^\d{4}-\d{2}-\d{2}$/.test(o.end) && !isNaN(Rates.parseDate(o.start)) && !isNaN(Rates.parseDate(o.end));
     // Return before pick-up: swap them, so staff see the dates the right way round.
     if (dates && o.end < o.start) o = Object.assign({}, o, { start: o.end, end: o.start });
@@ -595,7 +614,9 @@ function cleanOptions(list, source, staff = false) {
     return {
       itemId: f.item.id, itemName: f.item.name, section: f.section.title, model: str(o.model, 60),
       mode: dates ? "dates" : "days", start: dates ? o.start : "", end: dates ? o.end : "", days,
-      total: Rates.priceFor(f.item, days, Rates.settingsOf(view)).total,
+      total: Rates.priceFor(f.item, days, st, fees || undefined).total,
+      ...(custom ? { custom: { name: custom.name, daily: custom.daily, weekly: custom.weekly, noWeekly: custom.noWeekly } } : {}),
+      ...(fees && (fees.off.length || fees.extra.length) ? { fees } : {}),
     };
   }).filter(Boolean);
 }

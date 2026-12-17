@@ -808,3 +808,23 @@ body.staff #app-view:has([data-panel="kiosk"]:not([hidden])) { max-width: 1600px
 .cr-fine { font-size: 13px; margin: 12px 0 0; }
 @media (prefers-color-scheme: dark) { .cr-result > b { color: #4ade80; } .cr-warn { color: #ffbd80; } }
 @media (max-width: 760px) { .cr-out { grid-template-columns: 1fr; } }
+
+/* Custom fees (Business info) and per-quote fees (quote builder) */
+.cf-wrap .label { font-size: 14px; font-weight: 600; }
+.cf-list { display: grid; gap: 8px; margin: 6px 0 8px; }
+.cf-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(80px, .8fr) minmax(0, 1.2fr) auto auto auto; gap: 8px; align-items: center; }
+.cf-row .check { margin: 0; white-space: nowrap; font-size: 13px; }
+@media (max-width: 760px) { .cf-row { grid-template-columns: 1fr 1fr; } .cf-row input[data-cf="name"] { grid-column: 1 / -1; } }
+.opt-custom { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; padding: 10px; border-radius: 10px; background: var(--accent-soft); }
+.opt-custom .field { margin: 0; }
+.opt-custom .check { grid-column: 1 / -1; margin: 0; font-size: 13px; }
+.opt-fees { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--surface); }
+.opt-fees summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.fee-flag { display: inline-block; margin-left: 6px; background: var(--deal); color: var(--deal-ink); border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 700; }
+.fee-grid { display: grid; gap: 4px; margin: 8px 0; font-size: 14px; }
+.fee-grid .check { margin: 0; }
+.fee-one { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px dashed var(--line); }
+.fee-add { display: grid; grid-template-columns: minmax(70px, .8fr) minmax(0, 1.2fr) auto auto; gap: 6px; align-items: center; }
+.fee-add input[data-fn] { grid-column: 1 / -1; }
+.fee-add .check { margin: 0; font-size: 13px; white-space: nowrap; }
+@media (max-width: 420px) { .fee-add { grid-template-columns: 1fr 1fr; } }

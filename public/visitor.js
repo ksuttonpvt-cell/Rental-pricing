@@ -190,7 +190,7 @@
     const qa = [];
     if (R.hasFees(st)) {
       // Only list the fees that are switched on (a fee set to 0 in Business info isn't mentioned).
-      const inc = [Number(st.dailyRentalFee) ? `the Colorado daily rental fee (${R.fmt(Number(st.dailyRentalFee))} a day)` : "", Number(st.dealerFeeRate) ? `a ${Number(st.dealerFeeRate)}% rental service fee` : "", Number(st.taxRate) ? `${Number(st.taxRate)}% tax` : "", Number(st.servicesFeeRate) ? `the ${Number(st.servicesFeeRate)}% connected services fee` : ""].filter(Boolean);
+      const inc = [Number(st.dailyRentalFee) ? `the Colorado daily rental fee (${R.fmt(Number(st.dailyRentalFee))} a day)` : "", Number(st.dealerFeeRate) ? `a ${Number(st.dealerFeeRate)}% rental service fee` : "", Number(st.taxRate) ? `${Number(st.taxRate)}% tax` : "", Number(st.servicesFeeRate) ? `the ${Number(st.servicesFeeRate)}% connected services fee` : "", ...R.customFeesOf(st).filter(f => f.auto).map(f => `the ${f.name.toLowerCase()}`)].filter(Boolean);
       const list = inc.length > 1 ? `${inc.slice(0, -1).join(", ")} and ${inc[inc.length - 1]}` : inc[0];
       qa.push(["What's included in the price?", `Every estimate includes ${list}. Fuel, tolls, tickets and cleaning are extra only if they apply.`]);
     }

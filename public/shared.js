@@ -70,32 +70,48 @@
     if (weeks) lines.push([`${plural(weeks, "week")} × ${fmt(r.week)}`, round2(weeks * r.week)]);
     if (extra) {
       const dayCost = extra * r.daily;
-      if (dayCost > r.week) lines.push([`${plural(extra, "extra day")} (capped at the weekly rate)`, r.week]);
+      if (dayCost > r.week) lines.push([`${plural(extra, weeks ? "extra day" : "day")} (capped at the weekly rate)`, r.week]);
       else lines.push([`${plural(extra, "day")} × ${fmt(r.daily)}`, round2(dayCost)]);
     }
     return { total: round2(lines.reduce((s, l) => s + l[1], 0)), lines };
   }
   /* Taxes and fees, in the same order as the rental agreement:
      daily rental fee per day, tax on the rental, then the connected services fee on all of that. */
-  function feesFor(rental, days, settings) {
-    const dailyFee = round2(days * (Number(settings.dailyRentalFee) || 0));
+  /* Custom fees (Business info → Custom fees, or added to one quote):
+     { id, name, amount, kind: "day" (per day) | "rental" (once) | "percent" (of the rental), taxable, auto }
+     "auto" fees are on every quote, website and kiosk too; the others are picked per quote by staff. */
+  const FEE_KINDS = { day: "per day", rental: "per rental", percent: "% of the rental" };
+  const customFeesOf = settings => (Array.isArray(settings && settings.customFees) ? settings.customFees : []).filter(f => f && f.name && Number(f.amount) > 0);
+  const feeAmount = (f, rental, days) => round2(f.kind === "day" ? Number(f.amount) * days : f.kind === "percent" ? rental * Number(f.amount) / 100 : Number(f.amount));
+  const feeLabel = (f, days) => f.kind === "day" ? `${f.name} (${plural(days, "day")} × ${fmt(Number(f.amount))})` : f.kind === "percent" ? `${f.name} (${Number(f.amount)}% of the rental)` : f.name;
+  /* Taxes and fees, in the same order as the rental agreement: the state fee per day, custom fees,
+     Dealerware's %, tax on the rental (plus taxed custom fees), then the connected services fee.
+     opt (staff quotes only): { off: ["daily", "dealer", "tax", "services", <custom fee id>...], extra: [fees] } */
+  function feesFor(rental, days, settings, opt) {
+    const off = new Set((opt && opt.off) || []);
+    const dailyFee = off.has("daily") ? 0 : round2(days * (Number(settings.dailyRentalFee) || 0));
+    const customs = [...customFeesOf(settings).filter(f => f.auto && !off.has(f.id)), ...((opt && opt.extra) || []).filter(f => f && f.name && Number(f.amount) > 0)]
+      .map(f => ({ f, amt: feeAmount(f, rental, days) })).filter(x => x.amt > 0);
+    const customTotal = round2(customs.reduce((s, x) => s + x.amt, 0));
+    const taxedCustom = round2(customs.filter(x => x.f.taxable).reduce((s, x) => s + x.amt, 0));
     // Dealerware's percentage, charged on the rental rate (daily or weekly). 0 until it's known.
-    const dealer = round2(rental * (Number(settings.dealerFeeRate) || 0) / 100);
-    const tax = round2(rental * (Number(settings.taxRate) || 0) / 100);
-    const services = round2((rental + dailyFee + tax) * (Number(settings.servicesFeeRate) || 0) / 100);
+    const dealer = off.has("dealer") ? 0 : round2(rental * (Number(settings.dealerFeeRate) || 0) / 100);
+    const tax = off.has("tax") ? 0 : round2((rental + taxedCustom) * (Number(settings.taxRate) || 0) / 100);
+    const services = off.has("services") ? 0 : round2((rental + dailyFee + customTotal + tax) * (Number(settings.servicesFeeRate) || 0) / 100);
     const lines = [];
     if (dailyFee) lines.push([`Colorado daily rental fee (${plural(days, "day")} × ${fmt(Number(settings.dailyRentalFee))})`, dailyFee]);
+    customs.forEach(x => lines.push([feeLabel(x.f, days), x.amt]));
     if (dealer) lines.push([`Rental service fee (${Number(settings.dealerFeeRate)}% of the rental)`, dealer]);
     if (tax) lines.push([`Tax (${Number(settings.taxRate)}%)`, tax]);
     if (services) lines.push([`Connected services fee (${Number(settings.servicesFeeRate)}%)`, services]);
-    return { lines, total: round2(dailyFee + dealer + tax + services) };
+    return { lines, total: round2(dailyFee + customTotal + dealer + tax + services) };
   }
-  const hasFees = settings => !!(Number(settings.dailyRentalFee) || Number(settings.taxRate) || Number(settings.servicesFeeRate) || Number(settings.dealerFeeRate));
+  const hasFees = settings => !!(Number(settings.dailyRentalFee) || Number(settings.taxRate) || Number(settings.servicesFeeRate) || Number(settings.dealerFeeRate) || customFeesOf(settings).some(f => f.auto));
   const totalNote = settings => hasFees(settings) ? "with taxes and fees" : "before taxes and fees";
   // p.total is what the customer pays (with taxes and fees); p.rental is the rental before them.
-  function priceFor(item, days, settings) {
+  function priceFor(item, days, settings, opt) {
     const r = rentalPrice(item, days, settings);
-    const f = feesFor(r.total, days, settings);
+    const f = feesFor(r.total, days, settings, opt);
     return { rental: r.total, lines: r.lines, feeLines: f.lines, fees: f.total, total: round2(r.total + f.total) };
   }
 
@@ -460,9 +476,10 @@
       L.push(`  Total: ${fmt(r.p.total)}`);
       if (opt.compare) {
         L.push("", rows.length === 1 ? "Other rental lengths (same vehicle)" : "  Other lengths:");
+        // (same fees as this option, including any custom or turned-off fees)
         COMPARE.filter(n => n !== r.days).forEach(n => {
           const label = n % 7 === 0 ? plural(n / 7, "week") : plural(n, "day");
-          L.push(`  • ${label}: ${fmt(priceFor(r.item, n, st).total)}${n === 7 && disc && rates(r.item, st).week !== null ? `  (weekly rate, ${disc}% off)` : ""}`);
+          L.push(`  • ${label}: ${fmt(priceFor(r.item, n, st, r.feeOpt).total)}${n === 7 && disc && rates(r.item, st).week !== null ? `  (weekly rate, ${disc}% off)` : ""}`);
         });
       }
     });
@@ -573,7 +590,7 @@
     { name: "National", url: "https://www.nationalcar.com" },
   ];
 
-  const api = { DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

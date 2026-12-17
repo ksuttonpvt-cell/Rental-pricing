@@ -146,7 +146,9 @@
       await api("/api/requests/log", { method: "POST", body: {
         name, phone: $("q-phone").value.trim(), source: $("q-ref").value, shuttle: $("q-shuttle").checked,
         combined: rows.length > 1 && $("q-combined").checked,
-        options: rows.map(r => ({ itemId: r.item.id, model: r.model, mode: r.mode, days: r.days, start: r.start, end: r.end })),
+        options: rows.map(r => ({ itemId: r.item.id, model: r.model, mode: r.mode, days: r.days, start: r.start, end: r.end,
+          ...(r.section.kind === "custom" ? { custom: { name: r.item.name, daily: r.item.daily, weekly: r.item.weekly, noWeekly: r.item.noWeekly } } : {}),
+          ...(r.feeOpt && (r.feeOpt.off.length || r.feeOpt.extra.length) ? { fees: r.feeOpt } : {}) })),
       } });
       say(msg, "Logged. It's in Requests as \"Quote sent\".", true);
       $("q-phone").value = ""; $("q-shuttle").checked = false;
@@ -287,20 +289,8 @@
       builder.reset();
       // replace the blank option with the request's options
       const rows = r.options || [];
-      rows.forEach((o, i) => { if (i === 0) builder.quote(o.itemId); else builder.add(o.itemId); });
-      const cards = $("opts").querySelectorAll("[data-opt]");
-      rows.forEach((o, i) => {
-        const c = cards[i]; if (!c) return;
-        const set = (k, v) => { const el = c.querySelector(`[data-k="${k}"]`); if (el) { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); } };
-        set("model", o.model || "");
-        if (o.mode === "dates" && o.start) { c.querySelector('[data-mode="dates"]').click(); }
-      });
-      // re-query after possible re-render for dates/days
-      $("opts").querySelectorAll("[data-opt]").forEach((c, i) => {
-        const o = rows[i]; if (!o) return;
-        const set = (k, v) => { const el = c.querySelector(`[data-k="${k}"]`); if (el) { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); } };
-        if (o.mode === "dates") { set("start", o.start); set("end", o.end); } else set("days", o.days);
-      });
+      // Each saved option comes back as it was: vehicle or custom price, length, model, fee choices.
+      rows.forEach(o => builder.addSaved(o));
       $("q-name").value = r.name; $("q-combined").checked = !!r.combined;
       linkedReq = r;
       updateEmail(null, rows.length);
@@ -421,6 +411,33 @@
   function fillBiz() {
     const st = R.settingsOf(site);
     document.querySelectorAll("#biz-form [data-s]").forEach(el => el.value = st[el.dataset.s] ?? "");
+    $("cf-list").innerHTML = ""; (Array.isArray(st.customFees) ? st.customFees : []).forEach(cfRow);
+  }
+  // Custom fees editor (Business info): one row per fee.
+  function cfRow(f) {
+    f = f || { id: "", name: "", amount: "", kind: "rental", taxable: false, auto: false };
+    const row = document.createElement("div"); row.className = "cf-row"; row.dataset.id = f.id || "";
+    row.innerHTML = `<input data-cf="name" placeholder="Fee name, e.g. Additional driver" maxlength="60" value="${R.esc(f.name)}" aria-label="Fee name">
+      <input data-cf="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Amount" value="${R.esc(f.amount)}" aria-label="Amount">
+      <select data-cf="kind" aria-label="How it's charged">${Object.entries(R.FEE_KINDS).map(([k, l]) => `<option value="${k}" ${f.kind === k ? "selected" : ""}>${R.esc(l)}</option>`).join("")}</select>
+      <label class="check"><input type="checkbox" data-cf="taxable" ${f.taxable ? "checked" : ""}> Taxed</label>
+      <label class="check"><input type="checkbox" data-cf="auto" ${f.auto ? "checked" : ""}> Every quote</label>
+      <button class="btn small ghost" type="button" data-cf-del aria-label="Remove this fee">Remove</button>`;
+    $("cf-list").appendChild(row);
+    return row;
+  }
+  $("cf-add").addEventListener("click", () => cfRow().querySelector('[data-cf="name"]').focus());
+  $("cf-list").addEventListener("click", e => { if (e.target.closest("[data-cf-del]")) e.target.closest(".cf-row").remove(); });
+  function cfRead() {
+    const used = new Set();
+    return [...$("cf-list").querySelectorAll(".cf-row")].map(row => {
+      const v = k => row.querySelector(`[data-cf="${k}"]`);
+      const name = v("name").value.trim(), amount = Number(v("amount").value);
+      if (!name || !(amount > 0)) return null;
+      let id = row.dataset.id || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 20) || "fee";
+      while (used.has(id)) id += "x"; used.add(id);
+      return { id, name, amount, kind: v("kind").value, taxable: v("taxable").checked, auto: v("auto").checked };
+    }).filter(Boolean);
   }
   $("biz-form").addEventListener("submit", async e => {
     e.preventDefault();
@@ -428,6 +445,7 @@
     document.querySelectorAll("#biz-form [data-s]").forEach(el => {
       settings[el.dataset.s] = el.type === "number" ? (el.value === "" ? 0 : Number(el.value)) : el.value.trim();
     });
+    settings.customFees = cfRead();
     try { await saveSite(Object.assign({}, site, { settings })); say($("biz-out"), "Saved.", true); renderPriceEditor(); renderPartners(); }
     catch (err) { say($("biz-out"), err.message); }
   });
