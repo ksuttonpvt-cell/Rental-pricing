@@ -522,7 +522,8 @@ function cleanSite(input, version) {
     rentalTerms: str(s.rentalTerms, 3000), needs: str(s.needs, 1500), heroPhoto: photoOf(s.heroPhoto),
     ...(s.design ? { design: cleanDesign(s.design) } : {}),
     ...(s.kiosk ? { kiosk: cleanKiosk(s.kiosk) } : {}),
-    customFees: (Array.isArray(s.customFees) ? s.customFees : []).slice(0, 20).map(cleanFee).filter(Boolean),
+    // As many fees as you need (200 is a safety ceiling, not a working limit).
+    customFees: (Array.isArray(s.customFees) ? s.customFees : []).slice(0, 200).map(cleanFee).filter(Boolean),
     visitorSiteOn: s.visitorSiteOn !== false, requestsOn: s.requestsOn !== false, shuttleOn: s.shuttleOn !== false,
     offlineMessage: str(s.offlineMessage, 300),
   };
@@ -604,8 +605,8 @@ function cleanOptions(list, source, staff = false) {
     const f = custom ? { item: custom, section: { title: "Custom price", kind: "custom" } } : Rates.findItem(view, String(o.itemId));
     if (!f) return null;
     const fees = staff && o.fees && typeof o.fees === "object" ? {
-      off: (Array.isArray(o.fees.off) ? o.fees.off : []).slice(0, 30).map(x => str(x, 24)),
-      extra: (Array.isArray(o.fees.extra) ? o.fees.extra : []).slice(0, 10).map(cleanFee).filter(Boolean),
+      off: (Array.isArray(o.fees.off) ? o.fees.off : []).slice(0, 250).map(x => str(x, 24)),
+      extra: (Array.isArray(o.fees.extra) ? o.fees.extra : []).slice(0, 200).map(cleanFee).filter(Boolean),
     } : null;
     let dates = o.mode === "dates" && /^\d{4}-\d{2}-\d{2}$/.test(o.start) && /^\d{4}-\d{2}-\d{2}$/.test(o.end) && !isNaN(Rates.parseDate(o.start)) && !isNaN(Rates.parseDate(o.end));
     // Return before pick-up: swap them, so staff see the dates the right way round.
@@ -812,7 +813,7 @@ async function handle(req, res) {
     // A quote staff gave by phone or in person, logged from the Quote Builder so the report counts it.
     if (p === "/api/requests/log" && m === "POST") {
       if (needUser()) return;
-      const b = await readBody(req, 20_000);
+      const b = await readBody(req, 1_000_000); // room for many fees on many options
       const name = str(b.name, 80);
       if (!name) return json(res, 400, { error: "missing_name", message: "Enter the customer's name." });
       let source = str(b.source, 40).toLowerCase();
