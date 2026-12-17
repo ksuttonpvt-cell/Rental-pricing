@@ -39,6 +39,15 @@
       </form>
     </section>
 
+    <!-- Website switched off in staff → Server: the kiosk is off too -->
+    <section class="d-screen d-done" data-screen="offline" hidden>
+      <div class="d-lock-ico" aria-hidden="true">📞</div>
+      <h2 id="d-off-title"></h2>
+      <p class="d-lead" id="d-off-text"></p>
+      <p class="d-lead">Llámenos para rentar.</p>
+      <a class="d-big primary" id="d-off-call" hidden></a>
+    </section>
+
     <!-- Welcome -->
     <section class="d-screen" data-screen="welcome">
       <div class="d-hero" id="d-hero"><div><h1 data-t="welcomeTitle"></h1><p data-t="welcomeSub"></p></div></div>

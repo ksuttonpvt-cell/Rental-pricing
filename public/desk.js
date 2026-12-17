@@ -261,7 +261,7 @@
   let timer = null, idleAt = Date.now();
   let locked = false; // the dealership kiosk is waiting for its passcode
   function clearAll() {
-    if (locked) { show("lock", true); return; }
+    if (locked) { show(current === "offline" ? "offline" : "lock", true); return; }
     s = fresh(); history = []; rival = "";
     document.querySelectorAll(".desk input, .desk textarea").forEach(el => { if (el.type === "file") el.value = ""; else el.value = ""; });
     document.querySelectorAll("[aria-pressed]").forEach(el => { if (!el.dataset.lang) el.setAttribute("aria-pressed", "false"); });
@@ -281,10 +281,10 @@
   // Prices or kiosk settings changed in staff? A tablet left on all day checks every 5 minutes, and
   // reloads only while it's sitting on the welcome screen with nobody using it.
   setInterval(async () => {
-    if (PREVIEW || !site || current !== "welcome" || Date.now() - idleAt < 60000) return;
+    if (PREVIEW || !site || (current !== "welcome" && current !== "offline") || Date.now() - idleAt < 60000) return;
     try {
       const fresh = await (await fetch("/api/site?for=desk", { cache: "no-store" })).json();
-      if (fresh && fresh.version !== site.version && current === "welcome" && Date.now() - idleAt >= 60000) location.reload();
+      if (fresh && fresh.version !== site.version && (current === "welcome" || current === "offline") && Date.now() - idleAt >= 60000) location.reload();
     } catch {}
   }, 5 * 60000);
 
@@ -400,6 +400,17 @@
     if (p && p.logo) { $("d-logo").src = `/logos/${p.logo}`; $("d-logo").hidden = false; $("d-mark").hidden = true; }
     else $("d-mark").textContent = ($("d-name").textContent.match(/\b\w/g) || ["R"]).slice(0, 2).join("").toUpperCase();
     applyLook();
+    // Website switched off in staff → Server: customers get a "call us" screen (staff still see the kiosk).
+    if (st.visitorSiteOn === false && !PREVIEW) {
+      fetch("/api/me").then(r => {
+        if (r.ok) return;
+        $("d-off-title").textContent = st.businessName || "Rentals";
+        $("d-off-text").textContent = st.offlineMessage || "Our rental prices page is being updated. Please call us for a quote.";
+        const tel = st.directPhone || st.phone;
+        if (tel) { $("d-off-call").href = "tel:" + tel.replace(/[^\d+]/g, ""); $("d-off-call").textContent = "📞 " + tel; $("d-off-call").hidden = false; }
+        document.querySelector(".d-lang").hidden = true; locked = true; show("offline", true);
+      }).catch(() => {});
+    }
     // Dealership kiosk with a passcode set, on a tablet that hasn't been unlocked yet.
     if (data.kioskLocked && atDealer) { locked = true; document.querySelector(".d-lang").hidden = true; show("lock", true); return; }
     show("welcome", true);

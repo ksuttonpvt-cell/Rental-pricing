@@ -92,6 +92,11 @@ button, a { font: inherit; }
 .b-url { font-size: 10.5px; color: var(--b-muted); word-break: break-all; margin-top: 4px; }
 .b-fine { margin: 0; padding: 7px 28px 9px; font-size: 10px; color: var(--b-muted); background: #fff; }
 
+/* Website switched off */
+.b-off { padding: 64px 28px; text-align: center; display: grid; gap: 12px; justify-items: center; }
+.b-off h1 { margin: 0; font: 900 32px/1.1 Archivo, Inter, sans-serif; color: var(--b-navy); }
+.b-off p { margin: 0; color: var(--b-muted); max-width: 460px; }
+
 /* Big QR for scanning off the screen */
 .qr-modal { position: fixed; inset: 0; z-index: 20; background: rgba(10, 20, 40, .6); display: grid; place-items: center; padding: 16px; }
 .qr-card { background: #fff; border-radius: 18px; padding: 24px; text-align: center; display: grid; gap: 8px; justify-items: center; width: min(420px, 100%); }

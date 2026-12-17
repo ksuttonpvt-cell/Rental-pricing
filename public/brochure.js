@@ -116,6 +116,17 @@
   addEventListener("keydown", e => { if (e.key === "Escape") modal(false); });
   if (new URLSearchParams(location.search).get("print") === "1") addEventListener("load", () => setTimeout(print, 400));
 
-  fetch("/api/site").then(r => r.json()).then(render)
+  // Website switched off in staff → Server: brochures are off too for customers (staff can still open them).
+  async function start(site) {
+    const st = R.settingsOf(site);
+    if (st.visitorSiteOn === false && !(await fetch("/api/me").then(r => r.ok).catch(() => false))) {
+      const tel = st.directPhone || st.phone, name = st.businessName || "Rentals";
+      document.querySelector(".bar-acts").hidden = true;
+      $("sheet").innerHTML = `<div class="b-off"><h1>${R.esc(name)}</h1><p>${R.esc(st.offlineMessage || "Our rental prices page is being updated. Please call us for a quote.")}</p>${tel ? `<a class="ba primary" href="tel:${R.esc(tel.replace(/[^\d+]/g, ""))}">Call ${R.esc(tel)}</a>` : ""}</div>`;
+      return;
+    }
+    render(site);
+  }
+  fetch("/api/site").then(r => r.json()).then(start)
     .catch(() => { $("sheet").innerHTML = "<p style='padding:24px'>The brochure couldn't load. Please refresh.</p>"; });
 })();
