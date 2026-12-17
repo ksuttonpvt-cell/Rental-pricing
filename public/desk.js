@@ -65,8 +65,11 @@
   // At the dealership, service rentals show only the service page's own prices, even if that
   // page is set to also list regular prices for website visitors.
   const priceView = src => {
+    // A kiosk only ever shows that page's own prices (a partner's special, a business's own rate,
+    // service prices at the counter), even when the website page also lists regular prices or
+    // main specials. Pages with no prices of their own (hotels, travel agents) show regular prices.
     const v = R.pageView(site, src);
-    if (!slug && src) { const cat = R.partnerOf(site, src), own = v.sections.filter(x => ((cat && cat.sections) || []).includes(x)); if (own.length) v.sections = own; }
+    if (src) { const own = v.sections.filter(x => !(site.sections || []).includes(x) && (x.items || []).length); if (own.length) v.sections = own; }
     return v;
   };
   const view = () => priceView(source());
