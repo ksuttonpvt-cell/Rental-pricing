@@ -57,6 +57,7 @@
     renderPriceEditor();
     fillBiz();
     renderPartners();
+    drawLogBox(); // fills the quote builder's "Referred by" list (it was empty until you changed tabs)
   }
   async function saveSite(next) {
     try {
@@ -117,7 +118,7 @@
   }
   /* Quote Builder → partner report: a quote opened from a request marks it "Quote sent" when
      copied or emailed; any other quote can be logged with who referred the customer. */
-  let linkedReq = null;
+  let linkedReq = null, linkedAuto = false; // linkedAuto: linked by an automatic log (not opened from Requests)
   function drawLogBox() {
     $("log-linked").hidden = !linkedReq; $("log-new").hidden = !!linkedReq;
     if (linkedReq) {
@@ -130,31 +131,42 @@
       $("q-ref").outerHTML = refSelect(keep, 'id="q-ref"');
     }
   }
+  // Copy or email a quote: a quote opened from a request marks it "Quote sent"; any other quote with a
+  // customer name is logged automatically (once; it's then linked, so copying again doesn't log twice).
   async function markQuoted() {
-    if (!linkedReq || R.stageOf(linkedReq) !== "inquiry") return;
+    if (!linkedReq) { if ($("q-autolog").checked && $("q-name").value.trim() && builder.rows().length) await logQuote(true); return; }
+    if (R.stageOf(linkedReq) !== "inquiry") return;
     try { await patchReq(linkedReq.id, { stage: "quoted" }); linkedReq.stage = "quoted"; drawLogBox(); loadRequests(); } catch {}
   }
+  try { const v = localStorage.getItem("autoLogQuotes"); if (v !== null) $("q-autolog").checked = v === "1"; } catch {}
+  $("q-autolog").addEventListener("change", () => { try { localStorage.setItem("autoLogQuotes", $("q-autolog").checked ? "1" : "0"); } catch {} });
   $("mail-link").addEventListener("click", markQuoted);
-  $("log-unlink").addEventListener("click", () => { linkedReq = null; drawLogBox(); });
-  $("log-btn").addEventListener("click", async () => {
+  $("log-unlink").addEventListener("click", () => { linkedReq = null; linkedAuto = false; drawLogBox(); });
+  // A different customer's name after an automatic log: start fresh, so their quote gets logged too.
+  $("q-name").addEventListener("change", () => { if (linkedAuto && linkedReq && $("q-name").value.trim() !== linkedReq.name) { linkedReq = null; linkedAuto = false; drawLogBox(); } });
+  $("log-btn").addEventListener("click", () => logQuote(false));
+  async function logQuote(auto) {
     const rows = builder.rows(), msg = $("log-msg");
     const name = $("q-name").value.trim();
     if (!name) { say(msg, "Enter the customer's name at the top first."); $("q-name").focus(); return; }
     if (!rows.length) { say(msg, "Add at least one vehicle first."); return; }
+    if ($("log-btn").disabled) return;
     $("log-btn").disabled = true;
     try {
-      await api("/api/requests/log", { method: "POST", body: {
+      const res = await api("/api/requests/log", { method: "POST", body: {
         name, phone: $("q-phone").value.trim(), source: $("q-ref").value, shuttle: $("q-shuttle").checked,
         combined: rows.length > 1 && $("q-combined").checked,
         options: rows.map(r => ({ itemId: r.item.id, model: r.model, mode: r.mode, days: r.days, start: r.start, end: r.end,
           ...(r.section.kind === "custom" ? { custom: { name: r.item.name, daily: r.item.daily, weekly: r.item.weekly, noWeekly: r.item.noWeekly } } : {}),
           ...(r.feeOpt && (r.feeOpt.off.length || r.feeOpt.extra.length) ? { fees: r.feeOpt } : {}) })),
       } });
-      say(msg, "Logged. It's in Requests as \"Quote sent\".", true);
       $("q-phone").value = ""; $("q-shuttle").checked = false;
+      // Link the builder to the new request, so copying or emailing again doesn't log it twice.
+      if (res && res.request) { linkedReq = res.request; linkedAuto = true; drawLogBox(); }
+      say($("log-linked").hidden ? msg : $("log-linked-text"), auto ? `Logged automatically for ${name}. It's in Requests as "Quote sent".` : "Logged. It's in Requests as \"Quote sent\".", true);
       loadRequests();
     } catch (err) { say(msg, err.message); } finally { $("log-btn").disabled = false; }
-  });
+  }
 
   $("add-opt").addEventListener("click", () => builder.add());
   ["q-name", "q-compare", "q-combined"].forEach(id => $(id).addEventListener("input", () => updateEmail(null, builder.rows().length)));
@@ -292,7 +304,7 @@
       // Each saved option comes back as it was: vehicle or custom price, length, model, fee choices.
       rows.forEach(o => builder.addSaved(o));
       $("q-name").value = r.name; $("q-combined").checked = !!r.combined;
-      linkedReq = r;
+      linkedReq = r; linkedAuto = false;
       updateEmail(null, rows.length);
       document.querySelector('[data-tab="quotes"]').click();
       return;
