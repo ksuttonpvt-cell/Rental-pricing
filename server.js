@@ -536,6 +536,8 @@ function cleanSite(input, version) {
     directPhone: str(s.directPhone, 40), roadsidePhone: str(s.roadsidePhone, 40),
     startUrl: /^https:\/\//.test(str(s.startUrl, 500)) ? str(s.startUrl, 500) : "", startLabel: str(s.startLabel, 40),
     priceMatchNote: str(s.priceMatchNote, 300),
+    // Google review link for asking happy customers (Business info); https only.
+    reviewUrl: /^https:\/\//.test(str(s.reviewUrl, 500)) ? str(s.reviewUrl, 500) : "",
     shuttleUrl: /^https:\/\//.test(str(s.shuttleUrl, 500)) ? str(s.shuttleUrl, 500) : "", shuttleMiles: num(s.shuttleMiles, 0, 500),
     dailyRentalFee: num(s.dailyRentalFee, 0, 1000), taxRate: rate(s.taxRate), servicesFeeRate: rate(s.servicesFeeRate), dealerFeeRate: rate(s.dealerFeeRate),
     rentalTerms: str(s.rentalTerms, 3000), needs: str(s.needs, 1500), heroPhoto: photoOf(s.heroPhoto),
@@ -881,6 +883,7 @@ async function handle(req, res) {
         const b = await readBody(req, 2000);
         if ("status" in b) r.status = b.status === "done" ? "done" : "new";
         if ("shuttle" in b) r.shuttle = b.shuttle === true;
+        if (b.reviewAsked === true) r.reviewAskedAt = new Date().toISOString(); // a review request was sent (by staff)
         if ("source" in b) {
           const src = str(b.source, 40).toLowerCase();
           if (src && !Rates.partnerOf(site, src)) return json(res, 400, { error: "bad_source", message: "That partner page doesn't exist anymore." });

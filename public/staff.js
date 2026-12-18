@@ -193,6 +193,22 @@
       <option value="${R.esc(c.slug)}" ${selected === c.slug ? "selected" : ""}>${R.esc(c.label)} (general link)</option>
       ${(c.locations || []).filter(l => l.active !== false || l.slug === selected).map(l => `<option value="${R.esc(l.slug)}" ${selected === l.slug ? "selected" : ""}>${R.esc(l.name)}</option>`).join("")}
     </optgroup>`).join("")}</select>`;
+  /* Ask a happy customer for a Google review: a ready message staff send from their own phone or
+     email (nothing goes out from the website). The card notes when it was asked. */
+  function reviewMessage(r) {
+    const st = R.settingsOf(site);
+    return `Hi ${String(r.name || "").split(" ")[0]}, thank you for renting with ${st.businessName || "us"}! If you have a minute, a quick Google review would mean a lot to us: ${st.reviewUrl} Thank you!`;
+  }
+  function reviewHtml(r) {
+    const st = R.settingsOf(site);
+    if (!st.reviewUrl) return `<p class="muted" style="font-size:12px;margin:0">Add your Google review link in Business info to ask for a review here.</p>`;
+    const msg = encodeURIComponent(reviewMessage(r)), tel = String(r.phone || "").replace(/[^\d+]/g, "");
+    return `<div class="review-row"><span class="track-l">Review</span>
+      <button type="button" class="btn small" data-act="review-copy">Copy review request</button>
+      ${tel ? `<a class="btn small ghost" data-act="review-sent" href="sms:${R.esc(tel)}?&body=${msg}">Text</a>` : ""}
+      ${r.email ? `<a class="btn small ghost" data-act="review-sent" href="mailto:${R.esc(r.email)}?subject=${encodeURIComponent(`Thank you from ${st.businessName || "us"}`)}&body=${msg}">Email</a>` : ""}
+      ${r.reviewAskedAt ? `<span class="muted" style="font-size:12px">Asked ${R.esc(new Date(r.reviewAskedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }))}</span>` : ""}</div>`;
+  }
   function trackHtml(r) {
     const st = R.stageOf(r), last = (r.history || []).slice(-1)[0];
     const est = (r.options || [])[0];
@@ -200,7 +216,7 @@
       <div class="track-row"><span class="track-l">Step</span><div class="steps" role="group" aria-label="Step">
         ${R.STAGES.map(x => `<button type="button" class="step ${x}" data-stage="${x}" aria-pressed="${x === st}">${R.STAGE_NAMES[x]}</button>`).join("")}
       </div></div>
-      ${st === "completed" ? `<p class="done-line">Completed: <b>${R.esc(R.lenName(r.rentalDays || 0))}</b> · <b>${R.fmt(r.revenue || 0)}</b> confirmed revenue</p>` : ""}
+      ${st === "completed" ? `<p class="done-line">Completed: <b>${R.esc(R.lenName(r.rentalDays || 0))}</b> · <b>${R.fmt(r.revenue || 0)}</b> confirmed revenue</p>${reviewHtml(r)}` : ""}
       <div class="complete-form" data-complete hidden>
         <div class="field"><label>Rental days <span class="hint">(from the contract)</span></label><input type="number" min="1" max="365" step="1" data-k="days" value="${R.esc(r.rentalDays || (est && est.days) || "")}"></div>
         <div class="field"><label>Total charged <span class="hint">(from the contract)</span></label><input type="number" min="0" step="0.01" inputmode="decimal" data-k="revenue" value="${r.revenue != null ? R.esc(r.revenue) : ""}" placeholder="0.00"></div>
@@ -295,6 +311,12 @@
       const days = f.querySelector('[data-k="days"]').value, revenue = f.querySelector('[data-k="revenue"]').value;
       if (revenue.trim() === "") { say(msg, "Enter the confirmed total charged, from the contract."); return; }
       try { await patchReq(r.id, { stage: "completed", rentalDays: Number(days), revenue: Number(revenue) }); loadRequests(); } catch (err) { say(msg, err.message); }
+      return;
+    }
+    if (b.dataset.act === "review-copy" || b.dataset.act === "review-sent") {
+      if (b.dataset.act === "review-copy") { try { await navigator.clipboard.writeText(reviewMessage(r)); b.textContent = "Copied"; } catch { prompt("Copy this message:", reviewMessage(r)); } }
+      try { await patchReq(r.id, { reviewAsked: true }); r.reviewAskedAt = new Date().toISOString(); } catch {}
+      if (b.dataset.act === "review-copy") setTimeout(() => renderRequests(), 1200);
       return;
     }
     if (b.dataset.act === "quote") {

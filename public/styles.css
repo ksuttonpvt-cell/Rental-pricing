@@ -846,3 +846,6 @@ body.staff #app-view:has([data-panel="kiosk"]:not([hidden])) { max-width: 1600px
 .al-help summary { cursor: pointer; font-weight: 600; }
 .al-help pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; font-size: 13px; }
 #al-status .k-on { color: #0f8a3c; } #al-status .k-off { color: var(--muted); }
+
+/* Review request (completed rentals) */
+.review-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
