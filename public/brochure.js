@@ -92,7 +92,7 @@
     $("b-url").textContent = page.replace(/^https?:\/\//, "");
     $("b-compare").hidden = !match; $("b-compare").href = `/${slug}#compare`;
     const today = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
-    $("b-fine").textContent = `Prices as of ${today}. Daily and weekly rates before taxes and fees. Vehicle models are examples; availability varies.`;
+    $("b-fine").textContent = `Prices as of ${today}. Daily and weekly rates before taxes and fees. ${R.payNote()} Vehicle models are examples; availability varies.`;
 
     // Sharing
     const here = location.origin + location.pathname.replace(/\/$/, "");

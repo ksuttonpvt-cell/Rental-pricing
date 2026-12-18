@@ -12,7 +12,7 @@
     "Vehicles may only be driven in the United States. They have GPS and connected services.",
     "Rentals are shorter than 30 days. Return the vehicle by the due date and time.",
     "Late returns: there's a 2-hour grace period, then $25 for each day late.",
-    "A $250 security deposit is held on your credit card when the rental starts.",
+    "The rental is paid in full up front, when it starts. A $250 refundable security deposit is also held on your credit card and released after the vehicle is returned.",
     "Return it with the same amount of fuel, or we refill it at the fuel price per gallon.",
     "No smoking or vaping: $350 cleaning fee.",
     "No pets (service animals welcome): $350 cleaning fee.",
@@ -26,7 +26,7 @@
 
   const DEFAULT_NEEDS = [
     "Driver's license | Valid and in the renter's name. Drivers 21 and older.",
-    "Credit card | In the renter's name, for the rental and any extra charges. A $250 deposit is held when the rental starts.",
+    "Credit card | In the renter's name. The rental is paid in full up front, plus a $250 refundable deposit.",
     "Your auto insurance | Proof of your own auto insurance policy.",
     "Stay in the USA | Rentals are under 30 days and stay in the United States."
   ].join("\n");
@@ -108,6 +108,10 @@
     return { lines, total: round2(dailyFee + customTotal + dealer + tax + services) };
   }
   const hasFees = settings => !!(Number(settings.dailyRentalFee) || Number(settings.taxRate) || Number(settings.servicesFeeRate) || Number(settings.dealerFeeRate) || customFeesOf(settings).some(f => f.auto && !f.ask));
+  // How payment works, shown next to every total (owner's rule: full cost up front, refundable deposit).
+  const DEPOSIT = 250;
+  const payNote = () => "Paid in full up front, plus a $250 refundable deposit.";
+  const fasterPickup = "Want a faster pickup? Ask us for a link to finish your paperwork before you come in.";
   const totalNote = settings => hasFees(settings) ? "with taxes and fees" : "before taxes and fees";
   // p.total is what the customer pays (with taxes and fees); p.rental is the rental before them.
   function priceFor(item, days, settings, opt) {
@@ -228,7 +232,7 @@
       advisorLabel: "Your service advisor's name", next: "Next", back: "← Back",
       carTitle: "What would you like to drive?", perDay: "/day", special: "Special",
       datesTitle: "When do you need it?", pickUp: "Pick up", return: "Return",
-      totalNote: "Estimated total with taxes and fees", maxDays: "Rentals are {max} days at most, so we set the return date to fit.",
+      totalNote: "Estimated total with taxes and fees", payNote: "Paid in full up front, plus a $250 refundable deposit.", maxDays: "Rentals are {max} days at most, so we set the return date to fit.",
       rideTitle: "How are you getting to us?", rideShuttle: "I need a ride", rideOwn: "I have a ride",
       rideOwnSub: "I'll drive, or someone is bringing me", rideHere: "I'm already here", rideHereSub: "I'm at the dealership now",
       rideShuttleSub: "Free shuttle within {miles} miles. We'll call you to set it up.",
@@ -271,7 +275,7 @@
       advisorLabel: "Nombre de su asesor de servicio", next: "Siguiente", back: "← Atrás",
       carTitle: "¿Qué le gustaría manejar?", perDay: "/día", special: "Especial",
       datesTitle: "¿Cuándo lo necesita?", pickUp: "Recoger", return: "Devolver",
-      totalNote: "Total estimado con impuestos y cargos", maxDays: "Las rentas son de {max} días como máximo, así que ajustamos la fecha de devolución.",
+      totalNote: "Total estimado con impuestos y cargos", payNote: "Se paga completo por adelantado, más un depósito reembolsable de $250.", maxDays: "Las rentas son de {max} días como máximo, así que ajustamos la fecha de devolución.",
       rideTitle: "¿Cómo llegará con nosotros?", rideShuttle: "Necesito transporte", rideOwn: "Tengo cómo llegar",
       rideOwnSub: "Voy manejando o alguien me lleva", rideHere: "Ya estoy aquí", rideHereSub: "Estoy en el concesionario",
       rideShuttleSub: "Transporte gratis dentro de {miles} millas. Le llamamos para coordinarlo.",
@@ -309,7 +313,7 @@
     { id: "welcome", label: "Welcome screen", keys: ["welcomeTitle", "welcomeSub", "getPrice", "askQuestion", "call", "perkMiles", "perkShuttle", "perkTaxes"] },
     { id: "brochure", label: "Brochure on your phone", keys: ["brochureBtn", "brochureTitle", "brochureSub"] },
     { id: "reason", label: "Leisure or service (dealership)", keys: ["reasonTitle", "leisure", "leisureSub", "service", "serviceSub", "fromPrice", "advisorLabel", "priceLeisure", "priceService"] },
-    { id: "car", label: "Vehicle and dates", keys: ["carTitle", "perDay", "special", "datesTitle", "pickUp", "return", "totalNote", "maxDays"] },
+    { id: "car", label: "Vehicle and dates", keys: ["carTitle", "perDay", "special", "datesTitle", "pickUp", "return", "totalNote", "payNote", "maxDays"] },
     { id: "ride", label: "Getting here (shuttle)", keys: ["rideTitle", "rideShuttle", "rideShuttleSub", "rideOwn", "rideOwnSub", "rideHere", "rideHereSub", "pickupLabel", "shuttleWarn"] },
     { id: "match", label: "Lower price (price match)", keys: ["matchTitle", "matchNo", "matchYes", "matchCompany", "other", "otherPh", "matchTotal", "matchProof", "matchProofBtn", "matchProofDone", "matchFine", "errCompany", "errTotal", "errPhoto", "cmpOurs", "cmpOursSub", "cmpLess", "cmpMore", "cmpSame", "cmpPerDay", "cmpMatchNote"] },
     { id: "contact", label: "Contact details", keys: ["contactTitle", "wantRent", "wantRentSub", "wantInfo", "wantInfoSub", "yourName", "yourPhone", "yourEmail", "optional", "questionLabel", "questionLabelInfo", "helperPartner", "helperDealer", "send", "sending", "errName", "errPhone", "errQuestion", "errContact", "errRate", "errSend", "offTitle", "offSub"] },
@@ -460,12 +464,12 @@
     L.push(rule);
     if (rows.length === 1) {
       const r = rows[0];
-      L.push(`YOUR ESTIMATE: ${fmt(r.p.total)}`, what(r), when(r), incl);
+      L.push(`YOUR ESTIMATE: ${fmt(r.p.total)}`, what(r), when(r), incl, payNote());
     } else {
       L.push("YOUR OPTIONS");
       rows.forEach(r => L.push(`${r.n}. ${optionLabel(r)}, ${lenName(r.days)}: ${fmt(r.p.total)}`));
       if (combined) L.push(`All ${rows.length} together: ${fmt(sum)}`);
-      L.push(incl);
+      L.push(incl, payNote());
     }
     L.push(rule);
 
@@ -490,6 +494,7 @@
     L.push("", "Next steps");
     if (st.startUrl) L.push(`  • Ready to rent? ${st.startLabel || "Start your rental"} here: ${st.startUrl}`);
     else L.push(`  • Ready to rent? Reply to this email${tel ? ` or call ${tel}` : ""}.`);
+    L.push(`  • ${fasterPickup}`);
     if (st.priceMatchNote) L.push("  • Found a lower price somewhere else? Send it to us and we'll match it.");
     if (st.shuttleUrl && st.shuttleOn !== false) L.push(`  • Need a ride? Request a free shuttle${Number(st.shuttleMiles) ? ` (within ${Number(st.shuttleMiles)} miles)` : ""}: ${st.shuttleUrl}`);
     else if (Number(st.shuttleMiles) && tel) L.push(`  • Need a ride? Free shuttle within ${Number(st.shuttleMiles)} miles. Call ${tel} to arrange it.`);
@@ -608,7 +613,7 @@
       for (const [sel, key] of Object.entries(map)) if (el.matches(sel)) return send(key);
     }, true);
   }
-  const api = { trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

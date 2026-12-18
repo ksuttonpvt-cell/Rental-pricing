@@ -571,7 +571,7 @@
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "failed");
       out.className = "note-ok";
-      out.textContent = $("r-ready").checked ? "Got it, you're ready to rent. We'll reach out soon to confirm." : "Request sent. We'll be in touch soon.";
+      out.textContent = $("r-ready").checked ? "Got it, you're ready to rent. We'll reach out soon to confirm, and we can send you a link to finish your paperwork before you come in." : "Request sent. We'll be in touch soon.";
       if (match) out.textContent += " We'll check the lower price and confirm the match with you.";
       $("req-form").reset(); $("pm-fields").open = false; $("claim-fields").open = false; $("pm-other-wrap").hidden = true; setKind();
     } catch (err) {

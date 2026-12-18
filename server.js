@@ -321,6 +321,25 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time: the full rental cost is paid up front, with a $250 refundable deposit (asked for by the
+// owner). Only those exact lines are replaced, so other wording staff changed is kept.
+{
+  const marker = path.join(DATA_DIR, ".upfront-deposit-1");
+  if (site && site.settings && !fs.existsSync(marker)) {
+    const swaps = [["rentalTerms", "A $250 security deposit is held on your credit card when the rental starts.", "The rental is paid in full up front, when it starts. A $250 refundable security deposit is also held on your credit card and released after the vehicle is returned.", "rental terms"],
+      ["needs", "Credit card | In the renter's name, for the rental and any extra charges. A $250 deposit is held when the rental starts.", "Credit card | In the renter's name. The rental is paid in full up front, plus a $250 refundable deposit.", "what to bring"]];
+    const changed = [];
+    for (const [k, from, to, label] of swaps) {
+      if (String(site.settings[k] || "").includes(from)) { site.settings[k] = site.settings[k].replace(from, to); changed.push(label); }
+    }
+    if (changed.length) {
+      site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+      console.log(`Paid up front with a $250 refundable deposit: updated ${changed.join(" and ")}.`);
+    } else console.log("The deposit wording was already changed by staff, so the up-front payment update was skipped. Check Business info.");
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time: moved from HyperDrive to Dealerware, so "Start your rental" opens our own
 // "I'm ready to rent" form instead of the old HyperDrive link.
 if (site && site.settings && /^https:\/\/hyperdrivepro\.com\//.test(site.settings.startUrl || "")) {

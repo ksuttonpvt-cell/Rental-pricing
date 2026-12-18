@@ -86,6 +86,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .d-total b { font: 900 clamp(40px, 7vw, 56px)/1.1 Archivo, Inter, system-ui, sans-serif; }
 .d-total span { opacity: .9; }
 .d-total small { opacity: .9; font-size: 14px; }
+.d-total .d-pay { font-size: 15px; }
 .d-total small:empty { display: none; }
 
 .d-pills { display: flex; flex-wrap: wrap; gap: 8px; }
