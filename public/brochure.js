@@ -127,6 +127,7 @@
     }
     render(site);
   }
+  R.trackTaps(`brochure:${slug || "main"}`, { "#b-print": "print", "#b-share": "share", "#b-text": "text", "#b-mail": "email", "#b-qr": "qr" });
   fetch("/api/site").then(r => r.json()).then(start)
     .catch(() => { $("sheet").innerHTML = "<p style='padding:24px'>The brochure couldn't load. Please refresh.</p>"; });
 })();

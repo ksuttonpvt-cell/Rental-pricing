@@ -50,6 +50,20 @@ module.exports = function usage(dataDir, Rates) {
     dirty = true;
   }
 
+  // Taps on buttons that matter (Call, Start your rental, compare...), per page. Same privacy rules.
+  const TAP_KEYS = new Set(["call", "start", "email", "callback", "vehicles", "compare", "directions", "brochure", "price", "question", "brochure-qr", "spanish", "print", "share", "text", "qr", "lookup"]);
+  function tap(req, page, key) {
+    const ua = String(req.headers["user-agent"] || "");
+    if (!ua || BOT.test(ua) || !TAP_KEYS.has(key) || !/^(page|kiosk|brochure):[a-z0-9-]{1,40}$/.test(page)) return false;
+    const day = dayOf(Date.now());
+    const d = data.days[day] || (data.days[day] = { pages: {}, devices: {} });
+    d.taps = d.taps || {};
+    const k = `${page}|${key}`;
+    d.taps[k] = (d.taps[k] || 0) + 1;
+    dirty = true;
+    return true;
+  }
+
   /* ----- report key ----- */
   function key() {
     try { const k = fs.readFileSync(keyFile, "utf8").trim(); if (k.length >= 24) return k; } catch {}
@@ -102,15 +116,24 @@ module.exports = function usage(dataDir, Rates) {
     }).sort((a, b) => b.views - a.views);
 
     const desk = inRange.filter(r => r.origin === "desk");
+    // Button taps, per page and button.
+    const tapCount = {};
+    for (const day of list) for (const [k, n] of Object.entries((data.days[day] || {}).taps || {})) tapCount[k] = (tapCount[k] || 0) + n;
+    const taps = Object.entries(tapCount).map(([k, n]) => {
+      const [pg, key] = k.split("|"), [kind, slug] = pg.split(":");
+      return { page: `${KIND[kind] || kind}: ${kind === "kiosk" && slug === "main" ? "Dealership counter" : nameOf(slug)}`, button: key, taps: n };
+    }).sort((a, b) => b.taps - a.taps);
     return {
       about: "Anonymous counts only. Page views skip bots and automated browsers. Requests carry no customer details.",
       period: { from, to, days },
       views: { total: pages.reduce((s, p) => s + p.views, 0), devices, byDay, pages },
+      taps: { total: taps.reduce((s, t) => s + t.taps, 0), calls: taps.filter(t => t.button === "call").reduce((s, t) => s + t.taps, 0), list: taps },
       requests: {
         total: inRange.length,
         from: { website: inRange.filter(r => !r.origin || r.origin === "web").length, kiosk: desk.length, loggedByStaff: inRange.filter(r => r.origin === "staff").length },
         bySource: Object.entries(reqBySource).map(([slug, n]) => ({ source: nameOf(slug), requests: n })).sort((a, b) => b.requests - a.requests),
         readyToRent: inRange.filter(r => r.ready).length,
+        callMeBack: inRange.filter(r => r.callback).length,
         questionsOnly: inRange.filter(r => r.info).length,
         priceMatch: inRange.filter(r => r.match).length,
         shuttleWanted: inRange.filter(r => r.shuttle || r.ride === "shuttle").length,
@@ -121,5 +144,5 @@ module.exports = function usage(dataDir, Rates) {
     };
   }
 
-  return { view, summary, key, newKey, keyOk, save };
+  return { view, tap, summary, key, newKey, keyOk, save };
 };

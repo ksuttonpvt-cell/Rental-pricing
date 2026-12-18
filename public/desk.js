@@ -374,6 +374,8 @@
     };
   }
 
+  R.trackTaps(`kiosk:${slug || "main"}`, { '[data-go="price"]': "price", '[data-go="question"]': "question", "#d-bro-btn": "brochure-qr", '[data-lang="es"]': "spanish" });
+
   /* ---------- unlock (dealership kiosk passcode) ---------- */
   $("d-lock-form").addEventListener("submit", async e => {
     e.preventDefault();

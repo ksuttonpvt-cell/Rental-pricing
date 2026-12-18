@@ -830,3 +830,13 @@ body.staff #app-view:has([data-panel="kiosk"]:not([hidden])) { max-width: 1600px
 @media (max-width: 420px) { .fee-add { grid-template-columns: 1fr 1fr; } }
 .fee-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .fee-ask input[type="number"] { width: 110px; }
+
+/* Call me back (estimate) */
+.cb { display: grid; gap: 8px; }
+.cb-open { justify-self: start; border: 0; background: none; padding: 4px 0; font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; }
+.cb-open b { color: var(--accent); text-decoration: underline; }
+.cb-form { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 10px; background: var(--surface); }
+.cb-lead { margin: 0; font-size: 14px; }
+.cb-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.cb-fields .field { margin: 0; }
+.cb-form .actions { margin: 0; }

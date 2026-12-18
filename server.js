@@ -706,6 +706,14 @@ async function handle(req, res) {
       const forDesk = url.searchParams.get("for") === "desk", open = forDesk && kioskPass.unlocked(getCookie(req, kioskPass.COOKIE));
       return json(res, 200, Object.assign(publicSite(site, open), forDesk && !open ? { kioskLocked: true } : {}));
     }
+    // Anonymous button-tap counts (Call, Start your rental...) for the weekly review.
+    if (p === "/api/usage/tap" && m === "POST") {
+      if (limited("tap:" + clientIp(req), 200, 3600e3)) return json(res, 200, { ok: false });
+      const b = await readBody(req, 500);
+      const page = str(b.page, 60), [kind, slug] = page.split(":");
+      if (slug !== "main" && !Rates.partnerOf(site, slug)) return json(res, 200, { ok: false });
+      return json(res, 200, { ok: usage.tap(req, page, str(b.key, 20)) });
+    }
     // Unlock this tablet as the dealership kiosk.
     if (p === "/api/kiosk/unlock" && m === "POST") {
       if (limited("kiosk:" + clientIp(req), 10, 15 * 60e3)) return json(res, 429, { error: "rate_limited" });
@@ -789,7 +797,10 @@ async function handle(req, res) {
       const options = cleanOptions(b.options, source);
       // "Just asking for information" from a desk may come without a vehicle picked.
       const infoOnly = desk && b.info === true;
-      if (!options.length && !(infoOnly && str(b.message, 1000))) return json(res, 400, { error: infoOnly ? "missing_question" : "no_options" });
+      // "Call me back" from the website: a name and a phone number are enough; staff call them.
+      const callback = !desk && b.callback === true;
+      if (callback && phone.replace(/\D/g, "").length < 7) return json(res, 400, { error: "bad_contact" });
+      if (!options.length && !callback && !(infoOnly && str(b.message, 1000))) return json(res, 400, { error: infoOnly ? "missing_question" : "no_options" });
       // Price match: the other company's total, where they saw it, and an optional screenshot.
       let match = null;
       if (b.match && typeof b.match === "object" && Rates.settingsOf(site).priceMatchNote) {
@@ -811,6 +822,7 @@ async function handle(req, res) {
         id: crypto.randomBytes(6).toString("hex"), createdAt: now, status: "new",
         name, phone, email, message: str(b.message, 1000), source,
         ready: b.ready === true, ...(match ? { match } : {}),
+        ...(callback ? { callback: true, bestTime: ["morning", "afternoon", "evening"].includes(b.bestTime) ? b.bestTime : "anytime" } : {}),
         // Desk: rides are arranged by phone, so "I need the shuttle" counts even while the online shuttle link is off.
         shuttle: desk ? b.ride === "shuttle" : b.shuttle === true && st.shuttleOn !== false && !!st.shuttleUrl,
         stage: "inquiry", history: [{ stage: "inquiry", at: now, by: "customer" }], origin: desk ? "desk" : "web", ...(ref ? { ref } : {}),

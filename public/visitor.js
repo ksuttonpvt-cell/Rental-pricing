@@ -362,6 +362,7 @@
     if (map) { $("v-map").hidden = false; $("v-map").href = map; }
     $("visit-card").hidden = !(st.address || st.phone || st.email || st.hours);
 
+    $("cb-wrap").hidden = st.requestsOn === false;
     if (st.requestsOn === false) {
       $("est-email").hidden = true; $("req-form").hidden = false;
       $("req-form").innerHTML = `<h3 style="font-size:20px;margin-bottom:4px">Ready to book?</h3><p class="muted" style="margin:0;font-size:14px">${(st.directPhone || st.phone) ? `Call us at <a href="${R.esc(telHref(st.directPhone || st.phone))}">${R.esc(st.directPhone || st.phone)}</a> and mention these options.` : "Contact us and mention these options."}</p>`;
@@ -481,6 +482,34 @@
     $("pm-fields").open = true;
     openForm(false, "pm-proof");
   });
+  /* "Call me back": name, phone and best time; staff call them. Sends what they were looking at. */
+  $("cb-open").addEventListener("click", () => {
+    const open = $("cb-form").hidden;
+    $("cb-form").hidden = !open; $("cb-open").setAttribute("aria-expanded", String(open));
+    if (open) setTimeout(() => $("cb-name").focus(), 50);
+  });
+  $("cb-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const out = $("cb-out"), name = $("cb-name").value.trim(), phone = $("cb-phone").value.trim();
+    if (!name) { out.className = "note-err"; out.textContent = "Please enter your name."; $("cb-name").focus(); return; }
+    if (phone.replace(/\D/g, "").length < 7) { out.className = "note-err"; out.textContent = "Please enter a phone number we can call."; $("cb-phone").focus(); return; }
+    if ($("cb-send").disabled) return;
+    $("cb-send").disabled = true; out.className = ""; out.textContent = "Sending…";
+    try {
+      const rows = builder.rows();
+      const res = await fetch("/api/requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        callback: true, name, phone, bestTime: $("cb-time").value, source: slug || "", company: $("cb-company").value,
+        options: rows.map(r => ({ itemId: r.item.id, mode: r.mode, days: r.days, start: r.start, end: r.end })),
+      }) });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "failed");
+      out.className = "note-ok"; out.textContent = `Thanks, ${name.split(" ")[0]}! We'll call you${$("cb-time").value !== "anytime" ? " in the " + $("cb-time").value : " soon"}.`;
+      $("cb-name").value = ""; $("cb-phone").value = "";
+    } catch (err) {
+      out.className = "note-err";
+      out.textContent = err.message === "rate_limited" ? "Too many requests. Please call us instead." : err.message === "bad_contact" ? "Please enter a phone number we can call." : "Couldn't send. Please try again or call us.";
+    } finally { $("cb-send").disabled = false; }
+  });
+
   // Shrinks a photo or screenshot so it uploads fast (and drops hidden photo details like location).
   async function proofImage(file) {
     let bmp;
@@ -552,6 +581,9 @@
   // and this page (opened in the editor with ?preview=1) shows it and reloads when it changes.
   // Footer: this page's printable brochure (/brochure or /<partner>/brochure).
   { const sl = location.pathname.split("/").filter(Boolean)[0] || ""; const a = $("foot-brochure"); if (a) a.href = `/${sl ? sl + "/" : ""}brochure`; }
+  // Which buttons people use (anonymous counts for the weekly review).
+  R.trackTaps(`page:${slug || "main"}`, { "#start-link, #top-start, #qq-start-link": "start", "#est-email": "email", "#est-veh": "vehicles",
+    "[data-co]": "compare", ".cmp2-table a": "lookup", "#v-map": "directions", "#foot-brochure": "brochure", "#cb-open": "callback" });
   const PREVIEW = new URLSearchParams(location.search).get("preview") === "1";
   if (PREVIEW) {
     let draft = null;

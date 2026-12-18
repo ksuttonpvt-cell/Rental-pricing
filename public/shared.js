@@ -591,7 +591,24 @@
     { name: "National", url: "https://www.nationalcar.com" },
   ];
 
-  const api = { FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  /* Anonymous tap counting for the weekly review (browser only). Each page passes its own map of
+     CSS selectors → button names; phone links count as "call" everywhere. Never in previews. */
+  function trackTaps(page, map) {
+    if (typeof document === "undefined" || /[?&]preview=1/.test(location.search)) return;
+    const send = key => {
+      try {
+        const body = new Blob([JSON.stringify({ page, key })], { type: "application/json" });
+        if (!(navigator.sendBeacon && navigator.sendBeacon("/api/usage/tap", body))) fetch("/api/usage/tap", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
+      } catch {}
+    };
+    document.addEventListener("click", e => {
+      const el = e.target.closest && e.target.closest("a, button");
+      if (!el) return;
+      if (/^tel:/.test(el.getAttribute("href") || "")) return send("call");
+      for (const [sel, key] of Object.entries(map)) if (el.matches(sel)) return send(key);
+    }, true);
+  }
+  const api = { trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);
