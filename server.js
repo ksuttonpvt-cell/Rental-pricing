@@ -320,6 +320,8 @@ let users = readJson(FILES.users, []);
 let requests = readJson(FILES.requests, []);
 // Anonymous page-view counts and the weekly-review summary (see src/usage.js).
 const usage = require("./src/usage")(DATA_DIR, Rates);
+// Lead alerts to staff by email or text (see src/alerts.js; settings in .env).
+const leadAlerts = require("./src/alerts")(Rates, console);
 // Passcode for the dealership kiosk (see src/kioskpass.js).
 const kioskPass = require("./src/kioskpass")(DATA_DIR);
 // Search engine tags, sitemap and robots.txt (see src/seo.js).
@@ -837,6 +839,7 @@ async function handle(req, res) {
       for (const old of requests.slice(2000)) removeProof(old.match && old.match.proof);
       requests = requests.slice(0, 2000);
       await writeJson(FILES.requests, requests);
+      leadAlerts.newRequest(requests[0], site); // tell staff right away (doesn't hold up the reply)
       return json(res, 200, { ok: true });
     }
     // A quote staff gave by phone or in person, logged from the Quote Builder so the report counts it.
@@ -1037,6 +1040,11 @@ async function handle(req, res) {
       if (what === "logs" && m === "GET") {
         const q = url.searchParams;
         return json(res, 200, { lines: logbook.recent({ after: Number(q.get("after")) || 0, level: q.get("level") || "", q: q.get("q") || "", limit: q.get("limit") || 500 }) });
+      }
+      if (what === "alerts" && m === "GET") return json(res, 200, leadAlerts.status());
+      if (what === "test-alert" && m === "POST") {
+        const r = await leadAlerts.send("Test: rental lead alerts are working", `This is a test alert from the rentals website, sent by ${user}.\nNew requests from the website and kiosks will arrive like this.`);
+        return json(res, r.ok ? 200 : 400, Object.assign(leadAlerts.status(), r.ok ? {} : { error: "alert_failed", message: r.error }));
       }
       if (what === "report-key" && m === "GET") return json(res, 200, { key: usage.key() });
       if (what === "report-key" && m === "POST") { console.warn(`${user} made a new report key. The old one stops working.`); return json(res, 200, { key: usage.newKey() }); }

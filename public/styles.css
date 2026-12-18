@@ -840,3 +840,9 @@ body.staff #app-view:has([data-panel="kiosk"]:not([hidden])) { max-width: 1600px
 .cb-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .cb-fields .field { margin: 0; }
 .cb-form .actions { margin: 0; }
+
+/* Lead alerts (staff Server) */
+.al-help { margin-top: 12px; font-size: 14px; }
+.al-help summary { cursor: pointer; font-weight: 600; }
+.al-help pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; font-size: 13px; }
+#al-status .k-on { color: #0f8a3c; } #al-status .k-off { color: var(--muted); }

@@ -1075,6 +1075,23 @@
   });
   let logT; $("log-q").addEventListener("input", e => { clearTimeout(logT); logT = setTimeout(() => { logQ = e.target.value; loadLog(true); }, 300); });
 
+  /* Lead alerts (admins): status and a test button. Settings are in .env on the server PC. */
+  async function loadAlerts() {
+    try {
+      const a = await api("/api/server/alerts");
+      $("al-status").innerHTML = a.configured
+        ? `<b class="k-on">On</b>, sending to ${R.esc(a.to.join(", "))}.` + (a.last ? ` Last alert: ${R.esc(new Date(a.last.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }))}, ${a.last.ok ? "sent" : `<span class="note-err">not sent: ${R.esc(a.last.error)}</span>`}.` : "")
+        : `<b class="k-off">Off</b>. Add the email settings to .env (see "How to set up alerts" below).`;
+      $("al-test").disabled = !a.configured;
+    } catch (err) { $("al-status").textContent = err.message; }
+  }
+  $("al-test").addEventListener("click", async () => {
+    $("al-test").disabled = true; say($("al-out"), "Sending…", true);
+    try { await api("/api/server/test-alert", { method: "POST" }); say($("al-out"), "Test alert sent. Check your email or phone.", true); }
+    catch (err) { say($("al-out"), err.message); }
+    finally { $("al-test").disabled = false; loadAlerts(); }
+  });
+
   /* Weekly report key (admins): lets the Thursday review read the anonymous usage summary. */
   let rkKey = "";
   async function rkLoad() { if (!rkKey) rkKey = (await api("/api/server/report-key")).key; return rkKey; }
@@ -1093,6 +1110,7 @@
   });
 
   function openServerTab() {
+    loadAlerts();
     fillSwitches(); loadServer(); loadUpdates(); loadBackups(); loadLog(true);
     clearInterval(srvTimer);
     srvTimer = setInterval(() => {

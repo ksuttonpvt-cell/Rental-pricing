@@ -453,6 +453,23 @@
     </div>
 
     <div class="panel">
+      <h2>Lead alerts</h2>
+      <p class="intro">An email (or a text to your phone) the moment a request comes in from the website or a kiosk. Alerts go to staff only; customers never get anything from the website.</p>
+      <p id="al-status">Checking…</p>
+      <div class="actions"><button class="btn" type="button" id="al-test">Send test alert</button><span id="al-out" role="status"></span></div>
+      <details class="al-help"><summary>How to set up alerts</summary>
+        <p>Open the <code>.env</code> file in the rentals folder on the server PC and add these lines, then press Restart in Rentals Control:</p>
+        <pre>SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=your-email@gmail.com
+SMTP_PASS=your-app-password
+ALERT_TO=your-email@gmail.com, 3035550100@vtext.com</pre>
+        <p>Gmail and Outlook need an <b>app password</b> (made in your account's security settings), not your normal password. Outlook/Office 365: <code>smtp.office365.com</code>, port <code>587</code>.</p>
+        <p>To get alerts as texts, add your phone's email-to-text address to <code>ALERT_TO</code>: Verizon <code>number@vtext.com</code>, AT&amp;T <code>number@txt.att.net</code>, T-Mobile <code>number@tmomail.net</code>. Separate addresses with commas.</p>
+      </details>
+    </div>
+
+    <div class="panel">
       <h2>Weekly report key</h2>
       <p class="intro">The Thursday website review uses this key to read anonymous visit counts and request totals (no names, phone numbers or emails). Copy it into the secure form for the report. Never post it in a chat or email.</p>
       <div class="rk-row"><code class="rk-key" id="rk-key">••••••••••••••••••••••••••••••••</code>
