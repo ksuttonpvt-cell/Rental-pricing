@@ -311,9 +311,8 @@
       mount.appendChild(el);
     });
     mount.querySelectorAll("[data-quote]").forEach(b => b.addEventListener("click", () => {
-      $("qq-car").value = b.dataset.quote; $("qq-car").dispatchEvent(new Event("change"));
       builder.quote(b.dataset.quote);
-      $("hero").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      $("estimate").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     }));
 
     $("terms").textContent = st.terms || "";
@@ -368,44 +367,9 @@
       $("req-form").innerHTML = `<h3 style="font-size:20px;margin-bottom:4px">Ready to book?</h3><p class="muted" style="margin:0;font-size:14px">${(st.directPhone || st.phone) ? `Call us at <a href="${R.esc(telHref(st.directPhone || st.phone))}">${R.esc(st.directPhone || st.phone)}</a> and mention these options.` : "Contact us and mention these options."}</p>`;
     }
     builder.setSite(view);
-    setupQuickPrice(view, st);
     if (!partner) renderWho(st);
   }
 
-  /* The short price box in the banner. */
-  function setupQuickPrice(view, st) {
-    const items = R.allItems(view);
-    const sel = $("qq-car");
-    sel.innerHTML = (view.sections || []).filter(s => (s.items || []).length).map(sec =>
-      `<optgroup label="${R.esc(sec.title)}">${sec.items.map(it => `<option value="${R.esc(it.id)}">${R.esc(it.name)} – ${R.fmt(R.rates(it, st).daily)}/day</option>`).join("")}</optgroup>`).join("");
-    if (!items.length) { $("qq").hidden = true; return; }
-    const t = new Date(), day = 86400000;
-    const start = new Date(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate() + 1));
-    if (!$("qq-start").value) $("qq-start").value = R.isoDate(start);
-    if (!$("qq-end").value) $("qq-end").value = R.isoDate(new Date(start.getTime() + 3 * day));
-    $("qq-start").min = R.isoDate(new Date(start.getTime() - day));
-    if (/^https:\/\//.test(st.startUrl || "")) { $("qq-start-link").href = st.startUrl; $("qq-start-link").textContent = st.startLabel || "Start your rental"; $("qq-start-link").hidden = false; }
-    else if (st.requestsOn !== false) {
-      const a = $("qq-start-link"); a.href = "#req-form"; a.removeAttribute("target"); a.textContent = st.startLabel || "Start your rental"; a.hidden = false;
-      a.onclick = e => { e.preventDefault(); builder.quoteDates(sel.value, $("qq-start").value, $("qq-end").value); goReady(); };
-    }
-    const update = () => {
-      const f = R.findItem(view, sel.value); if (!f) return;
-      const a = $("qq-start").value, b = $("qq-end").value;
-      if (a && b && b <= a) $("qq-end").value = R.isoDate(new Date(R.parseDate(a).getTime() + day));
-      const asked = Math.round((R.parseDate($("qq-end").value) - R.parseDate(a)) / day);
-      const days = R.daysBetween(a, $("qq-end").value);
-      const p = R.priceFor(f.item, days, st);
-      $("qq-total").textContent = R.fmt(p.total);
-      $("qq-sub").textContent = `${R.lenName(days)} · ${R.totalNote(st)}${asked > R.MAX_DAYS ? ` · rentals are under 30 days, so this is for ${R.MAX_DAYS}` : ""}`;
-    };
-    ["qq-car", "qq-start", "qq-end"].forEach(id => { $(id).oninput = update; $(id).onchange = update; });
-    $("qq-more").onclick = () => {
-      builder.quoteDates(sel.value, $("qq-start").value, $("qq-end").value);
-      $("estimate").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    };
-    update();
-  }
 
   const smooth = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
   // Request form: "Just a quote" or "I'm ready to rent". It stays closed until one of the buttons opens it.
@@ -582,7 +546,7 @@
   // Footer: this page's printable brochure (/brochure or /<partner>/brochure).
   { const sl = location.pathname.split("/").filter(Boolean)[0] || ""; const a = $("foot-brochure"); if (a) a.href = `/${sl ? sl + "/" : ""}brochure`; }
   // Which buttons people use (anonymous counts for the weekly review).
-  R.trackTaps(`page:${slug || "main"}`, { "#start-link, #top-start, #qq-start-link": "start", "#est-email": "email", "#est-veh": "vehicles",
+  R.trackTaps(`page:${slug || "main"}`, { "#start-link, #top-start": "start", "#est-email": "email", "#est-veh": "vehicles",
     "[data-co]": "compare", ".cmp2-table a": "lookup", "#v-map": "directions", "#foot-brochure": "brochure", "#cb-open": "callback" });
   const PREVIEW = new URLSearchParams(location.search).get("preview") === "1";
   if (PREVIEW) {
