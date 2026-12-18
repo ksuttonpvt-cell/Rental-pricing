@@ -302,6 +302,25 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time: vehicles may now be driven anywhere in the United States, not only Colorado (asked for
+// by the owner). Only those exact lines are replaced, so other wording staff changed is kept.
+{
+  const marker = path.join(DATA_DIR, ".stay-in-usa-1");
+  if (site && site.settings && !fs.existsSync(marker)) {
+    const swaps = [["rentalTerms", "Vehicles may only be driven in Colorado. They have GPS and connected services.", "Vehicles may only be driven in the United States. They have GPS and connected services.", "rental terms"],
+      ["needs", "Stay in Colorado | Rentals are under 30 days and stay in Colorado.", "Stay in the USA | Rentals are under 30 days and stay in the United States.", "what to bring"]];
+    const changed = [];
+    for (const [k, from, to, label] of swaps) {
+      if (String(site.settings[k] || "").includes(from)) { site.settings[k] = site.settings[k].replace(from, to); changed.push(label); }
+    }
+    if (changed.length) {
+      site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+      console.log(`Vehicles may now be driven anywhere in the USA: updated ${changed.join(" and ")}.`);
+    } else console.log("The Colorado-only wording was already changed by staff, so the USA update was skipped. Check Business info.");
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time: moved from HyperDrive to Dealerware, so "Start your rental" opens our own
 // "I'm ready to rent" form instead of the old HyperDrive link.
 if (site && site.settings && /^https:\/\/hyperdrivepro\.com\//.test(site.settings.startUrl || "")) {

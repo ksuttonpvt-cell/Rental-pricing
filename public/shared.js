@@ -9,7 +9,7 @@
   const MAX_DAYS = 29; // rentals must be shorter than 30 consecutive days
   const DEFAULT_TERMS = [
     "Drivers must be 21 or older, with a valid driver's license and your own auto insurance.",
-    "Vehicles may only be driven in Colorado. They have GPS and connected services.",
+    "Vehicles may only be driven in the United States. They have GPS and connected services.",
     "Rentals are shorter than 30 days. Return the vehicle by the due date and time.",
     "Late returns: there's a 2-hour grace period, then $25 for each day late.",
     "A $250 security deposit is held on your credit card when the rental starts.",
@@ -28,7 +28,7 @@
     "Driver's license | Valid and in the renter's name. Drivers 21 and older.",
     "Credit card | In the renter's name, for the rental and any extra charges. A $250 deposit is held when the rental starts.",
     "Your auto insurance | Proof of your own auto insurance policy.",
-    "Stay in Colorado | Rentals are under 30 days and stay in Colorado."
+    "Stay in the USA | Rentals are under 30 days and stay in the United States."
   ].join("\n");
   // "Title | text" lines -> [{ title, text }]
   const needCards = st => String(st.needs || "").split("\n").map(l => l.trim()).filter(Boolean)
