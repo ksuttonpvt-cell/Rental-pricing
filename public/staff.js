@@ -906,15 +906,56 @@
       </div>`).join("") : `<div class="empty">No partner referrals in these dates yet. Give partners their QR code from Partner pages.</div>`;
     const cols = [["Partner", r => `<b>${R.esc(r.name)}</b><br><span class="muted">${R.esc(r.categoryName)}</span>`], ["Inquiries", r => r.inquiries], ["Quotes", r => r.quotes],
       ["Reserved", r => `${r.reservations}${r.pending ? ` <span class="muted">(${r.pending} pending)</span>` : ""}`], ["Completed", r => r.completed], ["Canceled", r => r.canceled],
-      ["Days", r => r.rentalDays], ["Revenue", r => R.fmt(r.revenue)], ["Shuttle", r => r.shuttle], ["Kiosk", r => r.desk], ["Conversion", r => pct(r.conversion)]];
+      ["Days", r => r.rentalDays], ["Revenue", r => R.fmt(r.revenue)], ["Shuttle", r => r.shuttle], ["Kiosk", r => r.desk], ["Conversion", r => pct(r.conversion)],
+      ["Share", r => r.key && r.key !== "*" && r.group !== "direct" && !isOwnPage(r.key) ? shareButtons(r) : ""]];
     const rows = rep.rows;
     $("rp-table").innerHTML = `<thead><tr>${cols.map(([h]) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${cols.map(([, fn]) => `<td>${fn(r)}</td>`).join("")}</tr>`).join("")}</tbody>
-      <tfoot><tr>${cols.map(([h, fn], i) => `<td>${i ? fn(T) : "<b>Total</b>"}</td>`).join("")}</tr></tfoot>`;
+      <tfoot><tr>${cols.map(([h, fn], i) => `<td>${h === "Share" ? "" : i ? fn(T) : "<b>Total</b>"}</td>`).join("")}</tr></tfoot>`;
     $("rp-table").hidden = !rows.length;
     $("rp-cards").innerHTML = rows.length ? rows.map(r => `<div class="rp-card"><div><b>${R.esc(r.name)}</b><span class="muted">${R.esc(r.categoryName)}</span></div>
       <dl>${cols.slice(1).map(([h, fn]) => `<div><dt>${h}</dt><dd>${fn(r)}</dd></div>`).join("")}</dl></div>`).join("") : `<div class="empty">No requests match these filters.</div>`;
   }
   ["rp-range", "rp-from", "rp-to", "rp-cat", "rp-quiet"].forEach(id => $(id).addEventListener("change", drawReport));
+
+  /* Partner results to send: a ready-made thank-you with their numbers (no revenue), for staff to
+     paste into their own email. Nothing is sent from the website. */
+  // Your own pages (like service rentals, "Only at Corwin") aren't partners, so there's nothing to send.
+  const isOwnPage = slug => { const p = R.partnerOf(site, slug); const c = p && (p.kind === "location" ? p.category : p); return !!(c && c.dealerOnly); };
+  function partnerInfo(slug) {
+    for (const c of site.partners || []) {
+      if (c.slug === slug) return { name: c.label, contact: "", email: "" };
+      const l = (c.locations || []).find(x => x.slug === slug);
+      if (l) return { name: l.name, contact: l.contact || "", email: l.email || "" };
+    }
+    return { name: slug, contact: "", email: "" };
+  }
+  function partnerSummary(r) {
+    const st = R.settingsOf(site), p = partnerInfo(r.key), f = lastReport.f;
+    const nice = iso => R.parseDate(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+    const period = { month: "this month", lastmonth: "last month", "90": "over the last 90 days", year: "this year", all: "so far" }[$("rp-range").value] || (f.from && f.to ? `from ${nice(f.from)} to ${nice(f.to)}` : "so far");
+    const page = `${location.origin}/${r.key}`;
+    const L = [`Hi ${p.contact ? p.contact.split(" ")[0] : `${p.name} team`},`, "",
+      `Thank you for sending customers our way! Here's how your referrals did with ${st.businessName || "us"} ${period}:`, "",
+      `  • ${R.plural(r.inquiries, "customer")} reached out to us`];
+    if (r.quotes) L.push(`  • ${r.quotes} got a quote`);
+    if (r.completed) L.push(`  • ${r.completed} rented with us${r.rentalDays ? ` (${R.plural(r.rentalDays, "rental day")} in all)` : ""}`);
+    if (r.pending) L.push(`  • ${r.pending} more ${r.pending === 1 ? "is" : "are"} booked and coming up`);
+    L.push("", "Your customers can see prices and request a rental anytime:", `  ${page}`, `  Brochure to print or share: ${page}/brochure`, "",
+      "If you need more brochures, a counter sign or your QR code, just let me know.", "", "Thanks,", st.businessName || "", st.directPhone || st.phone || "");
+    return L.filter((x, i, a) => !(x === "" && a[i - 1] === "")).join("\n").trim();
+  }
+  function shareButtons(r) {
+    const p = partnerInfo(r.key);
+    return `<button class="btn small" type="button" data-share="${R.esc(r.key)}">Copy summary</button>${p.email ? ` <a class="btn small ghost" data-share-mail="${R.esc(r.key)}" href="#">Email</a>` : ""}`;
+  }
+  document.querySelector('[data-panel="report"]').addEventListener("click", async e => {
+    const b = e.target.closest("[data-share], [data-share-mail]"); if (!b || !lastReport) return;
+    const slug = b.dataset.share || b.dataset.shareMail, row = lastReport.rep.rows.find(x => x.key === slug); if (!row) return;
+    const text = partnerSummary(row), p = partnerInfo(slug);
+    if (b.dataset.shareMail) { e.preventDefault(); location.href = `mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent(`Your referrals to ${R.settingsOf(site).businessName || "us"}`)}&body=${encodeURIComponent(text)}`; return; }
+    try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; } catch { prompt("Copy this summary:", text); }
+    setTimeout(() => { b.textContent = "Copy summary"; }, 2000);
+  });
   function downloadCsv(name, lines) {
     const cell = v => { const t = String(v ?? ""); return /^[=+\-@]/.test(t) ? `"'${t.replace(/"/g, '""')}"` : /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
     const blob = new Blob(["﻿" + lines.map(l => l.map(cell).join(",")).join("\r\n")], { type: "text/csv" });
