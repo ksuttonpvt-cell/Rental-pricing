@@ -870,8 +870,8 @@ async function handle(req, res) {
         name, phone, email, message: str(b.message, 1000), source,
         ready: b.ready === true, ...(match ? { match } : {}),
         ...(callback ? { callback: true, bestTime: ["morning", "afternoon", "evening"].includes(b.bestTime) ? b.bestTime : "anytime" } : {}),
-        ...(!desk && b.lang === "es" ? { lang: "es" } : {}),
-        ...(claim ? { claim } : {}), // insurance company and claim number, when insurance is paying // sent from the Spanish website: call back in Spanish
+        ...(!desk && b.lang === "es" ? { lang: "es" } : {}), // sent from the Spanish website: call back in Spanish
+        ...(claim ? { claim } : {}), // insurance company and claim number (the customer pays; their insurance pays them back)
         // Desk: rides are arranged by phone, so "I need the shuttle" counts even while the online shuttle link is off.
         shuttle: desk ? b.ride === "shuttle" : b.shuttle === true && st.shuttleOn !== false && !!st.shuttleUrl,
         stage: "inquiry", history: [{ stage: "inquiry", at: now, by: "customer" }], origin: desk ? "desk" : "web", ...(ref ? { ref } : {}),
