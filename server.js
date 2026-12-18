@@ -340,6 +340,22 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time: the service loaner late fee line is removed from the rental terms (asked for by the
+// owner). Only that line goes; the rest of the terms stay as staff saved them.
+{
+  const marker = path.join(DATA_DIR, ".no-service-loaner-line-1");
+  if (site && site.settings && !fs.existsSync(marker)) {
+    const before = String(site.settings.rentalTerms || "");
+    const after = before.split("\n").filter(l => !/^\s*Service loaners: .*per day if not returned within 24 hours/i.test(l)).join("\n");
+    if (after !== before) {
+      site.settings.rentalTerms = after;
+      site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+      console.log("Rental terms: removed the service loaner $25/day line.");
+    }
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time: moved from HyperDrive to Dealerware, so "Start your rental" opens our own
 // "I'm ready to rent" form instead of the old HyperDrive link.
 if (site && site.settings && /^https:\/\/hyperdrivepro\.com\//.test(site.settings.startUrl || "")) {

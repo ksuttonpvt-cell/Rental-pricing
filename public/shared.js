@@ -20,7 +20,6 @@
     "Lost or missing key or key fob: $750.",
     "Electric vehicles: $999.99 if the charging cord isn't returned.",
     "You pay any tickets, tolls or violations.",
-    "Service loaners: $25 per day if not returned within 24 hours after we tell you your car is ready.",
     "You're responsible for the vehicle until we check it in. We're not responsible for items left inside."
   ].join("\n");
 

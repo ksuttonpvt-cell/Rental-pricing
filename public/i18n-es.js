@@ -192,7 +192,6 @@
     [/^Return it reasonably clean\. If it needs more than a standard cleaning, the cleaning fee is (\$[\d.,]+)\.$/, "Devuélvalo razonablemente limpio. Si necesita más que una limpieza normal, el cargo es de $1."],
     [/^Lost or missing key or key fob: (\$[\d.,]+)\.$/, "Llave o control perdido: $1."],
     [/^Electric vehicles: (\$[\d.,]+) if the charging cord isn't returned\.$/, "Vehículos eléctricos: $1 si no se devuelve el cable de carga."],
-    [/^Service loaners: (\$[\d.,]+) per day if not returned within 24 hours after we tell you your car is ready\.$/, "Autos de cortesía por servicio: $1 por día si no se devuelve dentro de 24 horas después de avisarle que su auto está listo."],
   ];
   // ...then single words and amounts.
   const WORDS = [
