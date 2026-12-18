@@ -1135,10 +1135,10 @@
   });
 
   async function loadLog(reset) {
-    if (reset) { logAfter = 0; $("log-box").innerHTML = ""; }
+    if (reset) { logAfter = 0; $("srv-log").innerHTML = ""; }
     let lines;
     try { ({ lines } = await api(`/api/server/logs?after=${logAfter}&level=${logLevel}&q=${encodeURIComponent(logQ)}`)); } catch { return; }
-    const box = $("log-box"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+    const box = $("srv-log"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
     if (lines.length) {
       logAfter = lines[lines.length - 1].seq;
       box.insertAdjacentHTML("beforeend", lines.map(l => `<div class="${l.level}"><time>${new Date(l.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" })}</time> ${R.esc(l.text)}</div>`).join(""));
