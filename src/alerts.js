@@ -105,7 +105,7 @@ module.exports = function alerts(Rates, log = console) {
     const kind = r.callback ? `Call me back${r.bestTime && r.bestTime !== "anytime" ? ` (${r.bestTime})` : ""}` : r.ready ? "Ready to rent" : r.info ? "Question" : "Quote request";
     const from = r.ref && r.ref.name ? r.ref.name : r.source ? Rates.sourceLabel(site, r.source) : "Main website";
     const lines = [
-      `${kind}${r.origin === "desk" ? " from a kiosk" : ""}: ${r.name}`,
+      `${kind}${r.origin === "desk" ? " from a kiosk" : ""}: ${r.name}${r.lang === "es" ? " (Spanish)" : ""}`,
       r.phone ? `Phone: ${r.phone}` : "", r.email ? `Email: ${r.email}` : "",
       ...what.map(w => `Vehicle: ${w}`),
       r.match ? `Price match: ${r.match.company} ${Rates.fmt(r.match.total)}` : "",

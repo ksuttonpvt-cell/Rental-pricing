@@ -498,7 +498,7 @@
     try {
       const rows = builder.rows();
       const res = await fetch("/api/requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-        callback: true, name, phone, bestTime: $("cb-time").value, source: slug || "", company: $("cb-company").value,
+        callback: true, name, phone, bestTime: $("cb-time").value, source: slug || "", company: $("cb-company").value, lang: window.SiteLang === "es" ? "es" : "en",
         options: rows.map(r => ({ itemId: r.item.id, mode: r.mode, days: r.days, start: r.start, end: r.end })),
       }) });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "failed");
@@ -556,7 +556,7 @@
       const res = await fetch("/api/requests", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name, phone, email, message: $("r-msg").value.trim(), company: $("r-company").value,
+          name, phone, email, message: $("r-msg").value.trim(), company: $("r-company").value, lang: window.SiteLang === "es" ? "es" : "en",
           ready: $("r-ready").checked, shuttle: !$("r-shuttle-wrap").hidden && $("r-shuttle").checked, ...(match ? { match } : {}),
           source: slug || "", combined: false,
           options: rows.map(r => ({ itemId: r.item.id, model: r.model, mode: r.mode, days: r.days, start: r.start, end: r.end }))

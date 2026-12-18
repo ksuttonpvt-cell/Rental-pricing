@@ -849,3 +849,7 @@ body.staff #app-view:has([data-panel="kiosk"]:not([hidden])) { max-width: 1600px
 
 /* Review request (completed rentals) */
 .review-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+
+/* Language button (visitor top bar) */
+.lang-btn { white-space: nowrap; margin-left: auto; margin-right: 8px; }
+
