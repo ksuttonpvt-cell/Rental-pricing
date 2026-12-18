@@ -98,12 +98,68 @@ module.exports = function alerts(Rates, log = console) {
     catch (e) { last = { at: new Date().toISOString(), ok: false, error: e.message, subject }; log.error(`Lead alert not sent: ${e.message}`); return { ok: false, error: e.message }; }
   }
 
+  const kindOf = r => r.callback ? `Call me back${r.bestTime && r.bestTime !== "anytime" ? ` (${r.bestTime})` : ""}` : r.ready ? "Ready to rent" : r.info ? "Question" : "Quote request";
+  const fromOf = (r, site) => r.ref && r.ref.name ? r.ref.name : r.source ? Rates.sourceLabel(site, r.source) : "Main website";
+
+  // Requests from customers that nobody has called or emailed yet (still "Inquiry", not finished).
+  const waiting = requests => requests.filter(r => r.origin !== "staff" && r.status !== "done" && Rates.stageOf(r) === "inquiry")
+    .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+
+  // The morning summary: everyone still waiting for a first call or email, oldest first.
+  // Returns null when nobody is waiting (no email that day), unless force is set (the staff "send now" button).
+  function summaryText(requests, site, now = Date.now(), force = false) {
+    const list = waiting(requests);
+    const fresh = requests.filter(r => r.origin !== "staff" && now - new Date(r.createdAt).getTime() < 86400e3).length;
+    if (!list.length && !force) return null;
+    const age = r => { const h = Math.max(0, Math.floor((now - new Date(r.createdAt).getTime()) / 3600e3)); return h < 1 ? "under an hour" : h < 48 ? `${h} hour${h === 1 ? "" : "s"}` : `${Math.floor(h / 24)} days`; };
+    const lines = [
+      list.length ? `${list.length} request${list.length === 1 ? " is" : "s are"} waiting for a first call or email (oldest first):` : "Nobody is waiting. Every request has been contacted.",
+      `New in the last 24 hours: ${fresh}.`, "",
+      ...list.slice(0, 40).flatMap((r, i) => [
+        `${i + 1}. ${r.name}${r.lang === "es" ? " (Spanish)" : ""} · waiting ${age(r)}`,
+        `   ${[kindOf(r), r.phone, r.email].filter(Boolean).join(" · ")}`,
+        ...(r.options || []).map(o => `   ${o.itemName}, ${Rates.lenName(o.days)}${o.start ? ` (${o.start} to ${o.end})` : ""}: ${Rates.fmt(o.total)}`),
+        r.claim ? `   Insurance claim: ${[r.claim.insurer, r.claim.number ? "claim #" + r.claim.number : ""].filter(Boolean).join(", ")}` : "",
+        `   From: ${fromOf(r, site)}`,
+      ].filter(Boolean).concat("")),
+      list.length > 40 ? `…and ${list.length - 40} more. ` : "",
+      "Once you've called or emailed someone, mark them \"Quote sent\" (or finished) in Requests so they drop off this list.",
+      env("PUBLIC_URL") ? `Open: ${env("PUBLIC_URL").replace(/\/+$/, "")}/staff` : "",
+    ].filter(x => x !== null);
+    return { subject: list.length ? `Rental leads: ${list.length} waiting for a call` : "Rental leads: nobody waiting", text: lines.join("\n").replace(/\n{3,}/g, "\n\n").trim(), count: list.length };
+  }
+  async function dailySummary(requests, site, force = false) {
+    if (!configured()) return { ok: false, error: "Alerts aren't set up (SMTP_HOST, SMTP_USER/SMTP_FROM and ALERT_TO in .env)." };
+    const s = summaryText(requests, site, Date.now(), force);
+    if (!s) { lastSummary = { at: new Date().toISOString(), ok: true, skipped: true }; return { ok: true, skipped: true }; }
+    const r = await send(s.subject, s.text);
+    lastSummary = { at: new Date().toISOString(), ok: r.ok, count: s.count, ...(r.ok ? {} : { error: r.error }) };
+    return r;
+  }
+  let lastSummary = null;
+  // When the morning summary goes out: DAILY_SUMMARY_AT=HH:MM (this PC's time), "off" to turn it off. Mon-Sat.
+  function summaryAt() {
+    const v = env("DAILY_SUMMARY_AT").toLowerCase();
+    if (/^(off|no|0|false)$/.test(v)) return null;
+    const m = /^(\d{1,2}):(\d{2})$/.exec(v || "07:30");
+    return m && +m[1] < 24 && +m[2] < 60 ? { h: +m[1], m: +m[2] } : { h: 7, m: 30 };
+  }
+  function scheduleSummary(getData) {
+    const at = summaryAt(); if (!at) return;
+    const next = new Date(); next.setHours(at.h, at.m, 0, 0);
+    if (next <= new Date()) next.setDate(next.getDate() + 1);
+    while (next.getDay() === 0) next.setDate(next.getDate() + 1); // no Sunday email
+    setTimeout(async () => {
+      try { const { requests, site } = getData(); await dailySummary(requests, site); } catch (e) { log.error(`Morning summary failed: ${e.message}`); }
+      scheduleSummary(getData);
+    }, next - Date.now()).unref();
+  }
+
   // The alert for a new request: who, how to reach them, what they want, and where they came from.
   function newRequest(r, site) {
     if (!configured()) return;
     const what = (r.options || []).map(o => `${o.itemName}, ${Rates.lenName(o.days)}${o.start ? ` (${o.start} to ${o.end})` : ""}: ${Rates.fmt(o.total)}`);
-    const kind = r.callback ? `Call me back${r.bestTime && r.bestTime !== "anytime" ? ` (${r.bestTime})` : ""}` : r.ready ? "Ready to rent" : r.info ? "Question" : "Quote request";
-    const from = r.ref && r.ref.name ? r.ref.name : r.source ? Rates.sourceLabel(site, r.source) : "Main website";
+    const kind = kindOf(r), from = fromOf(r, site);
     const lines = [
       `${kind}${r.origin === "desk" ? " from a kiosk" : ""}: ${r.name}${r.lang === "es" ? " (Spanish)" : ""}`,
       r.phone ? `Phone: ${r.phone}` : "", r.email ? `Email: ${r.email}` : "",
@@ -111,6 +167,7 @@ module.exports = function alerts(Rates, log = console) {
       r.match ? `Price match: ${r.match.company} ${Rates.fmt(r.match.total)}` : "",
       r.shuttle ? `Needs the shuttle${r.pickup ? `: ${r.pickup}` : ""}` : "",
       r.reason === "service" ? `Service rental${r.helper ? `, advisor ${r.helper}` : ""}` : r.helper ? `Helped by: ${r.helper}` : "",
+      r.claim ? `Insurance claim: ${[r.claim.insurer, r.claim.number ? "claim #" + r.claim.number : ""].filter(Boolean).join(", ")}` : "",
       r.message ? `Message: ${r.message}` : "",
       `From: ${from}`,
       env("PUBLIC_URL") ? `Open: ${env("PUBLIC_URL").replace(/\/+$/, "")}/staff` : "",
@@ -119,7 +176,7 @@ module.exports = function alerts(Rates, log = console) {
   }
 
   return {
-    newRequest, send,
-    status: () => { const c = cfg(); return { configured: configured(), to: c.to.map(mask), host: c.host, last }; },
+    newRequest, send, dailySummary, summaryText, scheduleSummary,
+    status: () => { const c = cfg(), at = summaryAt(); return { configured: configured(), to: c.to.map(mask), host: c.host, last, summary: { at: at ? `${at.h}:${String(at.m).padStart(2, "0")}` : null, last: lastSummary } }; },
   };
 };

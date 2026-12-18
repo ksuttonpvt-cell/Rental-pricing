@@ -822,12 +822,18 @@ async function handle(req, res) {
       }
       const now = new Date().toISOString(), st = Rates.settingsOf(site);
       const ref = refSnapshot(source);
+      let claim = null;
+      if (!desk && b.claim && typeof b.claim === "object") {
+        const insurer = str(b.claim.insurer, 60), number = str(b.claim.number, 40);
+        if (insurer || number) claim = { insurer, number };
+      }
       requests.unshift({
         id: crypto.randomBytes(6).toString("hex"), createdAt: now, status: "new",
         name, phone, email, message: str(b.message, 1000), source,
         ready: b.ready === true, ...(match ? { match } : {}),
         ...(callback ? { callback: true, bestTime: ["morning", "afternoon", "evening"].includes(b.bestTime) ? b.bestTime : "anytime" } : {}),
-        ...(!desk && b.lang === "es" ? { lang: "es" } : {}), // sent from the Spanish website: call back in Spanish
+        ...(!desk && b.lang === "es" ? { lang: "es" } : {}),
+        ...(claim ? { claim } : {}), // insurance company and claim number, when insurance is paying // sent from the Spanish website: call back in Spanish
         // Desk: rides are arranged by phone, so "I need the shuttle" counts even while the online shuttle link is off.
         shuttle: desk ? b.ride === "shuttle" : b.shuttle === true && st.shuttleOn !== false && !!st.shuttleUrl,
         stage: "inquiry", history: [{ stage: "inquiry", at: now, by: "customer" }], origin: desk ? "desk" : "web", ...(ref ? { ref } : {}),
@@ -1046,6 +1052,10 @@ async function handle(req, res) {
         return json(res, 200, { lines: logbook.recent({ after: Number(q.get("after")) || 0, level: q.get("level") || "", q: q.get("q") || "", limit: q.get("limit") || 500 }) });
       }
       if (what === "alerts" && m === "GET") return json(res, 200, leadAlerts.status());
+      if (what === "test-summary" && m === "POST") {
+        const r = await leadAlerts.dailySummary(requests, site, true);
+        return json(res, r.ok ? 200 : 400, Object.assign(leadAlerts.status(), r.ok ? {} : { error: "alert_failed", message: r.error }));
+      }
       if (what === "test-alert" && m === "POST") {
         const r = await leadAlerts.send("Test: rental lead alerts are working", `This is a test alert from the rentals website, sent by ${user}.\nNew requests from the website and kiosks will arrive like this.`);
         return json(res, r.ok ? 200 : 400, Object.assign(leadAlerts.status(), r.ok ? {} : { error: "alert_failed", message: r.error }));
@@ -1065,7 +1075,7 @@ async function handle(req, res) {
         setTimeout(() => process.exit(RESTART_CODE), 300);
         return;
       }
-      if (what === "backups" && m === "GET") return json(res, 200, { backups: backups.list() });
+      if (what === "backups" && m === "GET") return json(res, 200, { backups: backups.list(), copy: backups.copyStatus() });
       if (what === "backups" && m === "POST") {
         const name = backups.make("manual");
         console.log(`${user} made a backup (${name}).`);
@@ -1150,4 +1160,5 @@ server.listen(PORT, HOST, () => {
   if (!users.length) console.log(`  No staff logins yet. Create one with: node server.js add-user YOURNAME`);
   updater.start();
   backups.schedule();
+  leadAlerts.scheduleSummary(() => ({ requests, site }));
 });

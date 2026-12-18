@@ -277,12 +277,13 @@
       const src = r.origin === "staff" ? `Logged by staff · ${ref.slug ? ref.name : "no partner"}`
         : r.origin === "desk" ? `Kiosk · ${ref.slug ? ref.name : "dealership"}` : ref.slug ? `Referred by ${ref.name}` : "Main visitor link";
       return `<article class="req ${r.status !== "done" ? "new" : ""}" data-id="${R.esc(r.id)}">
-        <div class="req-head"><h3>${R.esc(r.name)}${r.ready ? `<span class="rtag ready">Ready to rent</span>` : ""}${r.match ? `<span class="rtag match">Price match</span>` : ""}${r.info ? `<span class="rtag">Question</span>` : ""}${r.origin === "desk" ? `<span class="rtag desk">Kiosk</span>` : ""}${r.lang === "es" && r.origin !== "desk" ? `<span class="rtag">Spanish</span>` : ""}${r.callback ? `<span class="rtag ready">Call me back${r.bestTime && r.bestTime !== "anytime" ? ` · ${R.esc(r.bestTime)}` : ""}</span>` : ""}</h3><span class="muted">${new Date(r.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} · ${R.esc(src)}</span></div>
+        <div class="req-head"><h3>${R.esc(r.name)}${r.ready ? `<span class="rtag ready">Ready to rent</span>` : ""}${r.match ? `<span class="rtag match">Price match</span>` : ""}${r.info ? `<span class="rtag">Question</span>` : ""}${r.origin === "desk" ? `<span class="rtag desk">Kiosk</span>` : ""}${r.lang === "es" && r.origin !== "desk" ? `<span class="rtag">Spanish</span>` : ""}${r.claim ? `<span class="rtag">Insurance</span>` : ""}${r.callback ? `<span class="rtag ready">Call me back${r.bestTime && r.bestTime !== "anytime" ? ` · ${R.esc(r.bestTime)}` : ""}</span>` : ""}</h3><span class="muted">${new Date(r.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} · ${R.esc(src)}</span></div>
         <p>${[r.phone, r.email].filter(Boolean).map(R.esc).join(" · ")}</p>
         <ul class="money">${(r.options || []).map((o, i) => `<li>Option ${i + 1}: ${R.esc(o.model ? o.model + " · " : "")}${R.esc(o.itemName)}, ${R.esc(R.lenName(o.days))}${o.mode === "dates" && o.start ? ` (${R.esc(R.niceDate(o.start))} to ${R.esc(R.niceDate(o.end))})` : ""}: <b>${R.fmt(o.total)}</b></li>`).join("")}
           ${r.combined ? `<li>Renting all together: <b>${R.fmt((r.options || []).reduce((s, o) => s + o.total, 0))}</b></li>` : ""}</ul>
         ${r.origin === "desk" ? deskHtml(r) : ""}
         ${r.match ? matchHtml(r) : ""}
+        ${r.claim ? `<p><b>Insurance claim:</b> ${[r.claim.insurer, r.claim.number ? "claim #" + r.claim.number : ""].filter(Boolean).map(R.esc).join(" · ")}</p>` : ""}
         ${r.message ? `<p class="muted">“${R.esc(r.message)}”</p>` : ""}
         ${trackHtml(r)}
         <div class="actions">
@@ -1111,7 +1112,10 @@
 
   async function loadBackups() {
     try {
-      const { backups } = await api("/api/server/backups");
+      const { backups, copy } = await api("/api/server/backups");
+      $("bk-copy").innerHTML = copy && copy.on
+        ? `<b class="k-on">Copy off this PC: on</b>, to <code>${R.esc(copy.to)}</code>.` + (copy.last ? ` Last copy: ${R.esc(when(copy.last.at))}, ${copy.last.ok ? "done" : `<span class="note-err">failed: ${R.esc(copy.last.error)}</span>`}.` : " The next backup will be copied there.")
+        : `<b class="k-off">Copy off this PC: off.</b> Backups are only on this PC. See "How to keep a copy off this PC" below.`;
       const kindName = k => ({ nightly: "Nightly", manual: "Back up now", "before-restore": "Before a restore" }[k] || k);
       $("bk-table").innerHTML = `<thead><tr><th>Made</th><th>Kind</th><th>Download</th><th></th></tr></thead><tbody>${backups.length ? backups.map(b => `<tr>
         <td>${R.esc(when(b.at))}</td><td>${R.esc(kindName(b.kind))}</td>
@@ -1157,9 +1161,20 @@
       $("al-status").innerHTML = a.configured
         ? `<b class="k-on">On</b>, sending to ${R.esc(a.to.join(", "))}.` + (a.last ? ` Last alert: ${R.esc(new Date(a.last.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }))}, ${a.last.ok ? "sent" : `<span class="note-err">not sent: ${R.esc(a.last.error)}</span>`}.` : "")
         : `<b class="k-off">Off</b>. Add the email settings to .env (see "How to set up alerts" below).`;
-      $("al-test").disabled = !a.configured;
+      $("al-test").disabled = !a.configured; $("sum-send").disabled = !a.configured;
+      const s = a.summary || {};
+      $("sum-status").innerHTML = !a.configured ? `<span class="muted">Turns on with the alerts.</span>`
+        : !s.at ? `<b class="k-off">Off</b> (DAILY_SUMMARY_AT=off in .env).`
+        : `<b class="k-on">On</b>, at ${R.esc(fmtClock(s.at))} Monday to Saturday.` + (s.last ? ` Last: ${R.esc(new Date(s.last.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }))}, ${s.last.skipped ? "nobody waiting, so no email" : s.last.ok ? `sent (${s.last.count} waiting)` : `<span class="note-err">not sent: ${R.esc(s.last.error)}</span>`}.` : "");
     } catch (err) { $("al-status").textContent = err.message; }
   }
+  const fmtClock = t => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+  $("sum-send").addEventListener("click", async () => {
+    $("sum-send").disabled = true; say($("sum-out"), "Sending…", true);
+    try { await api("/api/server/test-summary", { method: "POST" }); say($("sum-out"), "Summary sent. Check your email.", true); }
+    catch (err) { say($("sum-out"), err.message); }
+    finally { loadAlerts(); }
+  });
   $("al-test").addEventListener("click", async () => {
     $("al-test").disabled = true; say($("al-out"), "Sending…", true);
     try { await api("/api/server/test-alert", { method: "POST" }); say($("al-out"), "Test alert sent. Check your email or phone.", true); }

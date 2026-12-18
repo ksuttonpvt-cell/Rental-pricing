@@ -170,6 +170,14 @@
         <div class="field"><label for="pm-proof">Screenshot of their price <span class="hint">(optional, helps us match it fast)</span></label><input id="pm-proof" type="file" accept="image/*"></div>
         <p class="muted" style="font-size:13px;margin:0">Same kind of vehicle and dates, please. We'll check it and confirm the matched price with you.</p>
       </details>
+      <details class="pm-fields" id="claim-fields">
+        <summary>My car insurance is paying <span class="hint">(insurance claim)</span></summary>
+        <div class="two">
+          <div class="field"><label for="claim-insurer">Insurance company</label><input id="claim-insurer" maxlength="60" autocomplete="off"></div>
+          <div class="field"><label for="claim-number">Claim number <span class="hint">(if you have it)</span></label><input id="claim-number" maxlength="40" autocomplete="off"></div>
+        </div>
+        <p class="muted" style="font-size:13px;margin:0">We'll check your coverage with the insurance company before the rental.</p>
+      </details>
       <div class="est-form-fields">
         <div class="field"><label for="r-name">Your name</label><input id="r-name" name="name" required maxlength="80" autocomplete="name"></div>
         <div class="field"><label for="r-phone">Phone</label><input id="r-phone" name="phone" type="tel" maxlength="40" autocomplete="tel"></div>

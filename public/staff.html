@@ -449,7 +449,13 @@
 
     <div class="panel">
       <h2>Backups</h2>
-      <p class="intro">A copy of the prices, quote requests and staff logins is made every night at 12:30 AM and kept 14 days. Restoring saves the current data first.</p>
+      <p class="intro">A copy of the prices, quote requests and staff logins is made every night at 12:30 AM (or as soon as the PC is back on, if it was off) and kept 14 days. Restoring saves the current data first.</p>
+      <p id="bk-copy">Checking…</p>
+      <details class="al-help"><summary>How to keep a copy off this PC</summary>
+        <p>If this PC's drive fails, the backups above go with it. To keep a second copy somewhere else, add this line to the <code>.env</code> file in the rentals folder (use your own folder), then press Restart in Rentals Control:</p>
+        <pre>BACKUP_COPY_TO=C:\Users\you\OneDrive\Rental backups</pre>
+        <p>A OneDrive, Google Drive or Dropbox folder is best, because it's uploaded to the cloud automatically. A USB drive that stays plugged in also works. Copies there are kept 30 days. The folder holds customer names and phone numbers, so don't share it.</p>
+      </details>
       <div class="actions" style="margin-bottom:12px"><button class="btn" type="button" id="bk-make">Back up now</button><span id="bk-out" role="status"></span></div>
       <div class="table-wrap"><table class="plain" id="bk-table"></table></div>
     </div>
@@ -459,13 +465,19 @@
       <p class="intro">An email (or a text to your phone) the moment a request comes in from the website or a kiosk. Alerts go to staff only; customers never get anything from the website.</p>
       <p id="al-status">Checking…</p>
       <div class="actions"><button class="btn" type="button" id="al-test">Send test alert</button><span id="al-out" role="status"></span></div>
+      <h3 style="margin:16px 0 4px">Morning summary</h3>
+      <p class="intro" style="margin:0 0 8px">Monday to Saturday, one email listing everyone still waiting for a first call or email, oldest first. No email on days when nobody is waiting. Once you've contacted someone, mark them "Quote sent" in Requests and they drop off.</p>
+      <p id="sum-status"></p>
+      <div class="actions"><button class="btn" type="button" id="sum-send">Send the summary now</button><span id="sum-out" role="status"></span></div>
       <details class="al-help"><summary>How to set up alerts</summary>
         <p>Open the <code>.env</code> file in the rentals folder on the server PC and add these lines, then press Restart in Rentals Control:</p>
         <pre>SMTP_HOST=smtp.gmail.com
 SMTP_PORT=465
 SMTP_USER=your-email@gmail.com
 SMTP_PASS=your-app-password
-ALERT_TO=your-email@gmail.com, 3035550100@vtext.com</pre>
+ALERT_TO=your-email@gmail.com, 3035550100@vtext.com
+DAILY_SUMMARY_AT=07:30</pre>
+        <p><code>DAILY_SUMMARY_AT</code> is the time of the morning summary (this PC's clock). Use <code>off</code> to turn it off.</p>
         <p>Gmail and Outlook need an <b>app password</b> (made in your account's security settings), not your normal password. Outlook/Office 365: <code>smtp.office365.com</code>, port <code>587</code>.</p>
         <p>To get alerts as texts, add your phone's email-to-text address to <code>ALERT_TO</code>: Verizon <code>number@vtext.com</code>, AT&amp;T <code>number@txt.att.net</code>, T-Mobile <code>number@tmomail.net</code>. Separate addresses with commas.</p>
       </details>
