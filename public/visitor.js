@@ -205,19 +205,12 @@
     $("faq").innerHTML = qa.map(([q, a, link]) => `<details><summary>${R.esc(q)}</summary>${Array.isArray(a) ? `<ul>${a.map(x => `<li>${R.esc(x)}</li>`).join("")}</ul>` : `<p>${R.esc(a)}</p>`}${link ? `<p><a href="${R.esc(link.href)}" target="_blank" rel="noopener">${R.esc(link.label)}</a></p>` : ""}</details>`).join("");
   }
 
-  function claimOf() {
-    if ($("claim-fields").hidden || !$("claim-fields").open) return {};
-    const insurer = $("claim-insurer").value.trim(), number = $("claim-number").value.trim();
-    return insurer || number ? { claim: { insurer, number } } : {};
-  }
   function telHref(p) { return "tel:" + String(p).replace(/[^\d+]/g, ""); }
 
   function render() {
     const st = R.settingsOf(site);
     const view = R.pageView(site, slug);
     const partner = R.partnerOf(site, slug);
-    // Insurance claim details: for body shop and repair customers (and the main page), not hotel or travel pages.
-    $("claim-fields").hidden = !!partner && R.groupOf(partner.kind === "location" ? partner.category : partner) === "leisure";
     const name = st.businessName || "Rentals";
     const content = R.pageContent(site, slug);
     const design = R.designOf(site, slug);
@@ -565,7 +558,7 @@
         body: JSON.stringify({
           name, phone, email, message: $("r-msg").value.trim(), company: $("r-company").value, lang: window.SiteLang === "es" ? "es" : "en",
           ready: $("r-ready").checked, shuttle: !$("r-shuttle-wrap").hidden && $("r-shuttle").checked, ...(match ? { match } : {}),
-          source: slug || "", combined: false, ...claimOf(),
+          source: slug || "", combined: false,
           options: rows.map(r => ({ itemId: r.item.id, model: r.model, mode: r.mode, days: r.days, start: r.start, end: r.end }))
         })
       });
@@ -573,7 +566,7 @@
       out.className = "note-ok";
       out.textContent = $("r-ready").checked ? "Got it, you're ready to rent. We'll reach out soon to confirm, and we can send you a link to finish your paperwork before you come in." : "Request sent. We'll be in touch soon.";
       if (match) out.textContent += " We'll check the lower price and confirm the match with you.";
-      $("req-form").reset(); $("pm-fields").open = false; $("claim-fields").open = false; $("pm-other-wrap").hidden = true; setKind();
+      $("req-form").reset(); $("pm-fields").open = false; $("pm-other-wrap").hidden = true; setKind();
     } catch (err) {
       out.className = "note-err";
       out.textContent = err.message === "rate_limited" ? "Too many requests. Please call us instead."

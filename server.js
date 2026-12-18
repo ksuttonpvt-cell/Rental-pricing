@@ -876,18 +876,12 @@ async function handle(req, res) {
       }
       const now = new Date().toISOString(), st = Rates.settingsOf(site);
       const ref = refSnapshot(source);
-      let claim = null;
-      if (!desk && b.claim && typeof b.claim === "object") {
-        const insurer = str(b.claim.insurer, 60), number = str(b.claim.number, 40);
-        if (insurer || number) claim = { insurer, number };
-      }
       requests.unshift({
         id: crypto.randomBytes(6).toString("hex"), createdAt: now, status: "new",
         name, phone, email, message: str(b.message, 1000), source,
         ready: b.ready === true, ...(match ? { match } : {}),
         ...(callback ? { callback: true, bestTime: ["morning", "afternoon", "evening"].includes(b.bestTime) ? b.bestTime : "anytime" } : {}),
         ...(!desk && b.lang === "es" ? { lang: "es" } : {}), // sent from the Spanish website: call back in Spanish
-        ...(claim ? { claim } : {}), // insurance company and claim number (the customer pays; their insurance pays them back)
         // Desk: rides are arranged by phone, so "I need the shuttle" counts even while the online shuttle link is off.
         shuttle: desk ? b.ride === "shuttle" : b.shuttle === true && st.shuttleOn !== false && !!st.shuttleUrl,
         stage: "inquiry", history: [{ stage: "inquiry", at: now, by: "customer" }], origin: desk ? "desk" : "web", ...(ref ? { ref } : {}),
