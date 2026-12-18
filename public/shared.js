@@ -444,6 +444,35 @@
   /* rows: [{n, item, section, model, days, start, end, mode, p}]
      The estimate email staff copy from the quote builder: plain text, the total first, then the
      breakdown, other lengths, what to do next and the rental rules as short bullets. */
+  // A short text message version of the quote, for staff to copy or send from a phone.
+  // Always under SMS_MAX characters (owner's rule): it gets shorter step by step when needed.
+  const SMS_MAX = 500;
+  function buildText(site, rows, opt) {
+    const st = settingsOf(site);
+    const combined = rows.length > 1 && opt.combined;
+    const sum = round2(rows.reduce((s, r) => s + r.p.total, 0));
+    const tel = st.directPhone || st.phone;
+    const fees = hasFees(st) ? "with taxes and fees" : "before taxes and fees";
+    const when = (r, dates) => dates && r.mode === "dates" && r.start && r.end ? `${lenName(r.days)} (${niceDate(r.start)} to ${niceDate(r.end)})` : lenName(r.days);
+    const make = (level, show) => {
+      const short = level >= 2, dates = level < 3;
+      const L = [short ? `${opt.name ? opt.name + ", y" : "Y"}our rental estimate from ${st.businessName || "us"}:` : `Hi${opt.name ? " " + opt.name : ""}, here's your rental estimate from ${st.businessName || "us"}:`];
+      if (rows.length === 1) L.push(`${optionLabel(rows[0])}, ${when(rows[0], dates)}: ${fmt(rows[0].p.total)} ${fees}.`);
+      else {
+        rows.slice(0, show).forEach(r => L.push(`${r.n}. ${optionLabel(r)}, ${when(r, dates)}: ${fmt(r.p.total)}`));
+        if (show < rows.length) L.push(`+${rows.length - show} more option${rows.length - show === 1 ? "" : "s"}. Ask us for the full quote.`);
+        L.push(combined && show === rows.length ? `All ${rows.length} together: ${fmt(sum)} ${fees}.` : `Prices are ${fees}.`);
+      }
+      L.push(short ? `No mileage fee. Paid in full up front + $${DEPOSIT} refundable deposit.` : `No mileage fee. ${payNote()}`);
+      L.push(level >= 1 ? `Questions? Reply here${tel ? ` or call ${tel}` : ""}.`
+        : `Ready to rent or have a question? Reply here${tel ? ` or call ${tel}` : ""}. We can also text you a link to do the paperwork before you come in.`);
+      return L.join("\n");
+    };
+    for (let level = 0; level <= 3; level++) { const t = make(level, rows.length); if (t.length <= SMS_MAX) return t; }
+    for (let show = rows.length - 1; show >= 1; show--) { const t = make(3, show); if (t.length <= SMS_MAX) return t; }
+    return make(3, 1).slice(0, SMS_MAX); // only if a single vehicle name is extremely long
+  }
+
   function buildEmail(site, rows, opt) {
     const st = settingsOf(site);
     const combined = rows.length > 1 && opt.combined;
@@ -612,7 +641,7 @@
       for (const [sel, key] of Object.entries(map)) if (el.matches(sel)) return send(key);
     }, true);
   }
-  const api = { DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

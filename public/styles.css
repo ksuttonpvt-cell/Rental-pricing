@@ -174,6 +174,7 @@ textarea { resize: vertical; }
 .summary .combined { background: var(--accent-soft); font-weight: 700; }
 .email-box { display: grid; gap: 8px; }
 .email-box textarea { font-family: var(--font-mono); font-size: 13px; line-height: 1.5; min-height: 300px; background: var(--bg); }
+.email-box textarea.sms-text { min-height: 210px; font-family: inherit; font-size: 14px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .note-ok { font-size: 14px; color: var(--ok); font-weight: 600; }
 .note-err { font-size: 14px; color: var(--danger); font-weight: 600; }

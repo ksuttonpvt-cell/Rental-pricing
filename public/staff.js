@@ -100,7 +100,7 @@
     if (!rows) rows = builder.rows();
     const combined = rows.length > 1 && $("q-combined").checked;
     const sum = R.round2(rows.reduce((s, r) => s + r.p.total, 0));
-    if (!rows.length) { $("total-box").hidden = true; $("q-summary").innerHTML = ""; $("q-email").value = ""; return; }
+    if (!rows.length) { $("total-box").hidden = true; $("q-summary").innerHTML = ""; $("q-email").value = ""; $("q-sms").value = ""; return; }
     if (rows.length === 1 || combined) {
       $("total-box").hidden = false;
       $("q-total-label").textContent = combined ? "Combined total" : "Estimated total";
@@ -115,6 +115,19 @@
     $("q-email").value = text;
     const subject = rows.length === 1 ? `Rental estimate: ${R.optionLabel(rows[0])}, ${R.plural(rows[0].days, "day")}` : `Rental estimates: ${rows.length} options`;
     $("mail-link").href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+    updateSms(rows, combined);
+  }
+  // Text message version: copy it, or open the phone's text app with it filled in.
+  function updateSms(rows, combined) {
+    if (!rows) { rows = builder.rows(); combined = rows.length > 1 && $("q-combined").checked; }
+    if (!rows.length) { $("q-sms").value = ""; return; }
+    const text = R.buildText(site, rows, { name: $("q-name").value.trim(), combined });
+    $("q-sms").value = text;
+    const phone = String((linkedReq && linkedReq.phone) || $("q-phone").value || "").replace(/[^\d+]/g, "");
+    $("sms-link").href = `sms:${phone}?&body=${encodeURIComponent(text)}`;
+    $("sms-count").textContent = `${text.length} of ${R.SMS_MAX} characters`;
+    $("sms-note").textContent = phone ? `Opens a text to ${(linkedReq && linkedReq.phone) || $("q-phone").value} on a phone (or a computer with a texting app).`
+      : "Add the customer's phone below to fill in the number, or pick the contact in your text app.";
   }
   /* Quote Builder → partner report: a quote opened from a request marks it "Quote sent" when
      copied or emailed; any other quote can be logged with who referred the customer. */
@@ -141,7 +154,7 @@
   try { const v = localStorage.getItem("autoLogQuotes"); if (v !== null) $("q-autolog").checked = v === "1"; } catch {}
   $("q-autolog").addEventListener("change", () => { try { localStorage.setItem("autoLogQuotes", $("q-autolog").checked ? "1" : "0"); } catch {} });
   $("mail-link").addEventListener("click", markQuoted);
-  $("log-unlink").addEventListener("click", () => { linkedReq = null; linkedAuto = false; drawLogBox(); });
+  $("log-unlink").addEventListener("click", () => { linkedReq = null; linkedAuto = false; drawLogBox(); updateSms(); });
   // A different customer's name after an automatic log: start fresh, so their quote gets logged too.
   $("q-name").addEventListener("change", () => { if (linkedAuto && linkedReq && $("q-name").value.trim() !== linkedReq.name) { linkedReq = null; linkedAuto = false; drawLogBox(); } });
   $("log-btn").addEventListener("click", () => logQuote(false));
@@ -172,6 +185,15 @@
   ["q-name", "q-compare", "q-combined"].forEach(id => $(id).addEventListener("input", () => updateEmail(null, builder.rows().length)));
   $("q-combined").addEventListener("change", () => updateEmail(null, builder.rows().length));
   $("copy-btn").addEventListener("click", markQuoted);
+  $("sms-copy").addEventListener("click", markQuoted);
+  $("sms-link").addEventListener("click", markQuoted);
+  $("q-phone").addEventListener("input", () => updateSms());
+  $("sms-copy").addEventListener("click", () => {
+    const ta = $("q-sms");
+    const done = m => { $("sms-copied").textContent = m; $("sms-copied").hidden = false; setTimeout(() => $("sms-copied").hidden = true, 2500); };
+    const fallback = () => { ta.focus(); ta.select(); done("Text selected. Press Ctrl+C or ⌘C to copy."); };
+    try { navigator.clipboard.writeText(ta.value).then(() => done("Copied"), fallback); } catch { fallback(); }
+  });
   $("copy-btn").addEventListener("click", () => {
     const ta = $("q-email");
     const done = m => { $("copied").textContent = m; $("copied").hidden = false; setTimeout(() => $("copied").hidden = true, 2500); };

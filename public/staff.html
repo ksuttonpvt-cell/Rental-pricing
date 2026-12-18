@@ -87,6 +87,14 @@
             <a class="btn ghost" id="mail-link" href="#">Open in email app</a>
             <span id="copied" class="note-ok" hidden>Copied</span>
           </div>
+          <label for="q-sms" style="margin-top:14px">Text message <span class="hint" id="sms-count"></span></label>
+          <textarea id="q-sms" class="sms-text" readonly rows="5"></textarea>
+          <div class="actions">
+            <button class="btn" id="sms-copy" type="button">Copy text message</button>
+            <a class="btn ghost" id="sms-link" href="#">Open in text app</a>
+            <span id="sms-copied" class="note-ok" hidden>Copied</span>
+          </div>
+          <p class="muted" id="sms-note" style="font-size:13px;margin:4px 0 0"></p>
         </div>
         <div class="log-box" id="log-box">
           <h3>For the partner report</h3>
