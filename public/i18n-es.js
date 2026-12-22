@@ -5,10 +5,24 @@
 (function () {
   "use strict";
   const KEY = "siteLang";
+  // Spanish pages have their own addresses (/es, /es/hotels...) so Google can find them.
+  // ?lang=es / ?lang=en links still work, and a visitor's choice is remembered on their device.
+  const onEs = /^\/es(\/|$)/i.test(location.pathname);
+  const enPath = p => p.replace(/^\/es(?=\/|$)/i, "") || "/";
+  const esPath = p => "/es" + (p === "/" ? "" : p);
+  const store = v => { try { localStorage.setItem(KEY, v); } catch {} };
+  const go = (path, q) => { q = new URLSearchParams(q); q.delete("lang"); const s = q.toString(); location.replace(path + (s ? "?" + s : "") + location.hash); };
+  const params = new URLSearchParams(location.search), preview = params.get("preview") === "1";
   const lang = (() => {
-    const q = new URLSearchParams(location.search).get("lang");
-    if (q === "es" || q === "en") { try { localStorage.setItem(KEY, q); } catch {} return q; }
-    try { return localStorage.getItem(KEY) === "es" ? "es" : "en"; } catch { return "en"; }
+    const q = params.get("lang");
+    if (q === "es" || q === "en") store(q);
+    if (preview) return q === "es" || onEs ? "es" : "en"; // design editor preview: never move
+    if (q === "es" && !onEs) { go(esPath(location.pathname), location.search); return "es"; }
+    if (q === "en" && onEs) { go(enPath(location.pathname), location.search); return "en"; }
+    if (onEs) { if (q !== "es") store("es"); return "es"; }
+    let saved = "en"; try { saved = localStorage.getItem(KEY) === "es" ? "es" : "en"; } catch {}
+    if (saved === "es" && !q) { go(esPath(location.pathname), location.search); return "es"; }
+    return "en";
   })();
   window.SiteLang = lang;
 
@@ -19,7 +33,11 @@
     const b = document.createElement("button");
     b.type = "button"; b.id = "lang-btn"; b.className = "btn small ghost lang-btn";
     b.lang = lang === "es" ? "en" : "es"; b.textContent = lang === "es" ? "English" : "Español";
-    b.addEventListener("click", () => { try { localStorage.setItem(KEY, lang === "es" ? "en" : "es"); } catch {} const u = new URL(location.href); u.searchParams.delete("lang"); location.href = u.toString(); });
+    b.addEventListener("click", () => {
+      const to = lang === "es" ? "en" : "es"; store(to);
+      const q = new URLSearchParams(location.search); q.delete("lang"); const s = q.toString();
+      location.href = (to === "es" ? esPath(enPath(location.pathname)) : enPath(location.pathname)) + (s ? "?" + s : "") + location.hash;
+    });
     const brand = bar.querySelector(".brand"); bar.insertBefore(b, brand ? brand.nextSibling : bar.firstChild);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addToggle); else addToggle();
@@ -39,6 +57,7 @@
     "The rental is paid in full up front, when it starts. A $250 refundable security deposit is also held on your credit card and released after the vehicle is returned.": "La renta se paga completa por adelantado, al iniciar. También se retiene en su tarjeta de crédito un depósito de seguridad reembolsable de $250, que se libera al devolver el vehículo.",
     "In the renter's name. The rental is paid in full up front, plus a $250 refundable deposit.": "A nombre de quien renta. La renta se paga completa por adelantado, más un depósito reembolsable de $250.",
     "Got it, you're ready to rent. We'll reach out soon to confirm, and we can send you a link to finish your paperwork before you come in.": "Listo, quiere rentar. Nos comunicaremos pronto para confirmar, y podemos enviarle un enlace para completar sus documentos antes de venir.",
+    "Booked up right now": "Agotado por ahora", "Call for the next opening": "Llame para la próxima disponibilidad", "Call us for the next opening.": "Llámenos para la próxima disponibilidad.",
     "Pick your body shop or repair shop to see your partner prices.": "Elija su taller de carrocería o reparación para ver sus precios.",
     "Special rate": "Tarifa especial",
     "Your price": "Su precio", "Vehicle": "Vehículo", "Pick-up": "Recoger", "Return": "Devolver", "Compare or request a quote": "Comparar o pedir una cotización",
@@ -216,7 +235,14 @@
     return s.replace(core, () => out);
   };
   const SKIP = new Set(["SCRIPT", "STYLE", "TEXTAREA", "INPUT", "SELECT"]);
+  // Links to other pages of this site stay in Spanish.
+  function esLink(a) {
+    const h = a.getAttribute("href") || "";
+    if (!/^\/(?!\/)/.test(h) || /^\/(es|staff|api|logos|img|vendor)(\/|$|\?|#)/i.test(h) || /^\/[^?#]*\.[a-z0-9]+([?#]|$)/i.test(h) || /\/(desk|brochure)\/?([?#]|$)/i.test(h)) return;
+    a.setAttribute("href", h === "/" ? "/es" : "/es" + h);
+  }
   function walk(root) {
+    if (root.nodeType === 1 && root.tagName === "A") esLink(root);
     if (!root) return;
     if (root.nodeType === 3) { const v = tr(root.nodeValue); if (v !== root.nodeValue) root.nodeValue = v; return; }
     // Typed-in values are never touched; select menus are walked so their options get translated.
@@ -232,7 +258,7 @@
     new MutationObserver(ms => {
       for (const m of ms) { if (m.type === "characterData") pending.add(m.target); else m.addedNodes.forEach(n => pending.add(n)); if (m.type === "attributes") pending.add(m.target); }
       if (!queued) { queued = true; requestAnimationFrame(flush); }
-    }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "aria-label", "title"] });
+    }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "aria-label", "title", "href"] });
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();

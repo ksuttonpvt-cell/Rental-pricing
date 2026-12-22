@@ -230,6 +230,12 @@
   <section data-panel="prices" class="panel" hidden>
     <h2>Prices</h2>
     <p class="intro">Changes show on the visitor site as soon as you save. Leave the 7-day price blank to use the weekly discount from Business info.</p>
+    <div class="booked-box">
+      <h3>Booked up right now</h3>
+      <p class="muted" style="margin:0 0 8px">Check a vehicle when none are available. On every page and the kiosk it shows "Booked up right now" with a call button, and customers can't request it. You can still quote it here. Uncheck it when one is back. Saves right away.</p>
+      <div class="booked-list" id="booked-list"></div>
+      <span id="booked-out" role="status"></span>
+    </div>
     <div class="editor" id="price-editor"></div>
   </section>
 
@@ -262,7 +268,7 @@
 
       <label class="check" style="margin-top:12px"><input type="checkbox" id="d-rowphotos"> Show vehicle photos on the price list</label>
 
-      <div class="photo-upload"><label class="btn small" style="cursor:pointer">Upload a photo<input type="file" id="d-upload" accept="image/png,image/jpeg,image/webp" hidden></label> <span class="hint">PNG, JPG or WebP, up to 1.5 MB. It's added to the photos above.</span></div>
+      <div class="photo-upload"><label class="btn small" style="cursor:pointer">Upload a photo<input type="file" id="d-upload" accept="image/*" hidden></label> <span class="hint">PNG, JPG or WebP, up to 1.5 MB. It's added to the photos above.</span></div>
 
       <div class="sticky-save">
         <span id="d-msg" role="status"></span>
@@ -358,6 +364,15 @@
     <h2>Business info</h2>
     <p class="intro">Shown on the visitor site and at the bottom of quote emails.</p>
     <form id="biz-form" class="editor">
+      <div class="banner-box">
+        <h3>Announcement banner</h3>
+        <p class="muted" style="margin:0 0 8px">A short message across the top of every website page and the kiosk, like holiday hours or a special. Leave it blank for no banner. It hides itself after the last day.</p>
+        <div class="field"><label for="b-bannerText">Message</label><input id="b-bannerText" data-s="bannerText" maxlength="160" placeholder="Closed Dec 25. Open again Dec 26 at 7 am."></div>
+        <div class="two">
+          <div class="field"><label for="b-bannerTextEs">In Spanish <span class="hint">(optional; Spanish visitors see the English one if blank)</span></label><input id="b-bannerTextEs" data-s="bannerTextEs" maxlength="200" placeholder="Cerrado el 25 de dic. Abrimos el 26 a las 7 am."></div>
+          <div class="field"><label for="b-bannerUntil">Last day to show it <span class="hint">(optional)</span></label><input id="b-bannerUntil" data-s="bannerUntil" type="date"></div>
+        </div>
+      </div>
       <div class="ed-settings">
         <div class="field"><label for="b-businessName">Business name</label><input id="b-businessName" data-s="businessName" maxlength="100"></div>
         <div class="field"><label for="b-tagline">Tagline</label><input id="b-tagline" data-s="tagline" maxlength="120" placeholder="Car, SUV & truck rentals"></div>

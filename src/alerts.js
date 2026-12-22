@@ -156,13 +156,14 @@ module.exports = function alerts(Rates, log = console) {
   }
 
   // The alert for a new request: who, how to reach them, what they want, and where they came from.
-  function newRequest(r, site) {
+  function newRequest(r, site, earlier = []) {
     if (!configured()) return;
     const what = (r.options || []).map(o => `${o.itemName}, ${Rates.lenName(o.days)}${o.start ? ` (${o.start} to ${o.end})` : ""}: ${Rates.fmt(o.total)}`);
     const kind = kindOf(r), from = fromOf(r, site);
     const lines = [
       `${kind}${r.origin === "desk" ? " from a kiosk" : ""}: ${r.name}${r.lang === "es" ? " (Spanish)" : ""}`,
       r.phone ? `Phone: ${r.phone}` : "", r.email ? `Email: ${r.email}` : "",
+      earlier.length ? `Returning customer: ${earlier.length} earlier request${earlier.length === 1 ? "" : "s"}${earlier.some(x => Rates.stageOf(x) === "completed") ? `, rented ${earlier.filter(x => Rates.stageOf(x) === "completed").length}× before` : ""}` : "",
       ...what.map(w => `Vehicle: ${w}`),
       r.match ? `Price match: ${r.match.company} ${Rates.fmt(r.match.total)}` : "",
       r.shuttle ? `Needs the shuttle${r.pickup ? `: ${r.pickup}` : ""}` : "",

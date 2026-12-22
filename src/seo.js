@@ -46,7 +46,32 @@ module.exports = function seo(Rates) {
     return out;
   }
 
-  function meta(site, slug) {
+  const urlOf = (slug, lang) => lang === "es" ? `${ORIGIN}/es${slug ? "/" + slug : ""}` : `${ORIGIN}/${slug || ""}`;
+  // Spanish titles and descriptions for the /es pages.
+  function metaEs(site, slug) {
+    const s = st(site), name = nameOf(site), p = slug ? Rates.partnerOf(site, slug) : null;
+    const pr = lowPrice(site, slug), from = pr ? ` desde ${Rates.fmt(pr.low)}/día` : "";
+    const miles = Number(s.shuttleMiles) || 0;
+    const shuttle = miles ? ` y transporte gratis dentro de ${miles} millas (llame para coordinarlo)` : "";
+    let title, desc;
+    if (!p) {
+      title = `Renta de autos Toyota en Boulder, CO | ${name}`;
+      desc = `Renta un auto, SUV o camioneta Toyota en Boulder, CO${from}. Sin cargo por millaje, impuestos y cargos claros desde el inicio, e igualamos precios.`;
+    } else if (slug === "hotels") {
+      title = `Renta de autos para huéspedes de hotel en Boulder, CO | ${name}`;
+      desc = `¿De visita en Boulder? Renta un Toyota${from}. Sin cargo por millaje${shuttle}.`;
+    } else if (slug === "travel-agents") {
+      title = `Renta de autos Toyota para agentes de viajes en Boulder, CO | ${name}`;
+      desc = `Una renta Toyota local para clientes que visitan Boulder y Colorado${from}, sin cargo por millaje. Precios diarios y semanales de ${name}.`;
+    } else {
+      title = `${p.label}: renta de autos en Boulder, CO | ${name}`;
+      desc = `${p.label}: renta de Toyota${from}, sin cargo por millaje, de ${name} en Boulder, CO.`;
+    }
+    return { title, desc, url: urlOf(slug, "es"), index: findable(site, slug), pr };
+  }
+
+  function meta(site, slug, lang) {
+    if (lang === "es") return metaEs(site, slug);
     const s = st(site), name = nameOf(site), p = slug ? Rates.partnerOf(site, slug) : null;
     const pr = lowPrice(site, slug), from = pr ? ` from ${Rates.fmt(pr.low)}/day` : "";
     const miles = Number(s.shuttleMiles) || 0;
@@ -70,13 +95,16 @@ module.exports = function seo(Rates) {
   }
 
   // Tags for the <head> of a visitor page.
-  function head(site, slug, found = true) {
-    const m = meta(site, slug), name = nameOf(site), s = st(site);
+  function head(site, slug, found = true, lang = "en") {
+    const m = meta(site, slug, lang), name = nameOf(site), s = st(site);
     const tags = [
       `<title>${esc(m.title)}</title>`,
       ...(s.googleVerify ? [`<meta name="google-site-verification" content="${esc(s.googleVerify)}">`] : []),
       `<meta name="description" content="${esc(m.desc)}">`,
       m.index && found ? `<link rel="canonical" href="${esc(m.url)}">` : `<meta name="robots" content="noindex">`,
+      // The English and Spanish versions of this page point at each other.
+      ...(m.index && found ? [`<link rel="alternate" hreflang="en" href="${esc(urlOf(slug, "en"))}">`, `<link rel="alternate" hreflang="es" href="${esc(urlOf(slug, "es"))}">`, `<link rel="alternate" hreflang="x-default" href="${esc(urlOf(slug, "en"))}">`] : []),
+      ...(lang === "es" ? [`<meta property="og:locale" content="es_US">`] : []),
       `<meta property="og:type" content="website">`, `<meta property="og:site_name" content="${esc(name)}">`,
       `<meta property="og:title" content="${esc(m.title)}">`, `<meta property="og:description" content="${esc(m.desc)}">`,
       `<meta property="og:url" content="${esc(m.url)}">`, `<meta property="og:image" content="${ORIGIN}${IMAGE}">`,
@@ -102,7 +130,7 @@ module.exports = function seo(Rates) {
     const day = String(site.updatedAt || new Date().toISOString()).slice(0, 10);
     const pages = ["", ...(site.partners || []).filter(c => findable(site, c.slug)).map(c => c.slug)];
     return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`
-      + pages.map(sl => `  <url><loc>${esc(`${ORIGIN}/${sl}`)}</loc><lastmod>${day}</lastmod></url>`).join("\n") + `\n</urlset>\n`;
+      + pages.flatMap(sl => [urlOf(sl, "en"), urlOf(sl, "es")]).map(u => `  <url><loc>${esc(u)}</loc><lastmod>${day}</lastmod></url>`).join("\n") + `\n</urlset>\n`;
   }
   const robots = () => `User-agent: *\nDisallow: /staff\nDisallow: /api/\n\nSitemap: ${ORIGIN}/sitemap.xml\n`;
 

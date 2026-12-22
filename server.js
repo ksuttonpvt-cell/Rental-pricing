@@ -607,6 +607,11 @@ function cleanSite(input, version) {
     customFees: (Array.isArray(s.customFees) ? s.customFees : []).slice(0, 200).map(cleanFee).filter(Boolean),
     visitorSiteOn: s.visitorSiteOn !== false, requestsOn: s.requestsOn !== false, shuttleOn: s.shuttleOn !== false,
     offlineMessage: str(s.offlineMessage, 300),
+    // Announcement banner across the top of the website and kiosk; hides itself after the last day.
+    bannerText: str(s.bannerText, 160), bannerTextEs: str(s.bannerTextEs, 200),
+    bannerUntil: /^\d{4}-\d{2}-\d{2}$/.test(str(s.bannerUntil, 10)) ? str(s.bannerUntil, 10) : "",
+    // Vehicles booked up right now, by name (matches that name on every page and the kiosk).
+    bookedUp: [...new Set((Array.isArray(s.bookedUp) ? s.bookedUp : []).slice(0, 100).map(x => str(x, 100).toLowerCase()).filter(Boolean))],
   };
   // every price id must be unique across the main page and all partner pages
   const seen = new Set();
@@ -623,7 +628,7 @@ function cleanSite(input, version) {
     })).filter(it => it.name),
   }));
   const sections = cleanSections(input.sections);
-  const reserved = new Set(["staff", "api", "vendor", "logos", "healthz", "desk", "brochure"]);
+  const reserved = new Set(["staff", "api", "vendor", "logos", "healthz", "desk", "brochure", "es"]);
   const slugs = new Set();
   const slugOf = v => str(v, 40).toLowerCase().replace(/[^a-z0-9-]/g, "").replace(/^-+|-+$/g, "");
   const free = sl => sl && !reserved.has(sl) && !slugs.has(sl) && !!slugs.add(sl);
@@ -685,6 +690,7 @@ function cleanOptions(list, source, staff = false) {
     } : null;
     const f = custom ? { item: custom, section: { title: "Custom price", kind: "custom" } } : Rates.findItem(view, String(o.itemId));
     if (!f) return null;
+    if (!staff && Rates.isBookedUp(st, f.item)) return null; // booked up right now: customers can't ask for it
     const fees = staff && o.fees && typeof o.fees === "object" ? {
       off: (Array.isArray(o.fees.off) ? o.fees.off : []).slice(0, 250).map(x => str(x, 24)),
       extra: (Array.isArray(o.fees.extra) ? o.fees.extra : []).slice(0, 200).map(cleanFee).filter(Boolean),
@@ -734,9 +740,10 @@ const ASSET_VERSION = (() => {
   return h.digest("hex").slice(0, 10);
 })();
 // Swap the visitor page's placeholder title and description for this page's search tags.
-function withSeo(html, slug, found) {
+function withSeo(html, slug, found, lang = "en") {
   try {
-    return html.replace(/<title>[\s\S]*?<\/title>\s*<meta name="description"[^>]*>/, () => seo.head(site, slug, found));
+    if (lang === "es") html = html.replace('<html lang="en">', '<html lang="es">');
+    return html.replace(/<title>[\s\S]*?<\/title>\s*<meta name="description"[^>]*>/, () => seo.head(site, slug, found, lang));
   } catch (e) { console.error("Search tags failed:", e.message); return html; }
 }
 async function serveFile(res, file, status = 200, transform) {
@@ -902,7 +909,7 @@ async function handle(req, res) {
       for (const old of requests.slice(2000)) removeProof(old.match && old.match.proof);
       requests = requests.slice(0, 2000);
       await writeJson(FILES.requests, requests);
-      leadAlerts.newRequest(requests[0], site); // tell staff right away (doesn't hold up the reply)
+      leadAlerts.newRequest(requests[0], site, Rates.earlierRequests(requests, requests[0])); // tell staff right away (doesn't hold up the reply)
       return json(res, 200, { ok: true });
     }
     // A quote staff gave by phone or in person, logged from the Quote Builder so the report counts it.
@@ -1184,12 +1191,14 @@ async function handle(req, res) {
     return serveFile(res, file);
   }
   // "/" and partner links like "/body-shop" all open the visitor page
-  const slug = rel.replace(/\/+$/, "").toLowerCase();
+  // Spanish pages: /es and /es/<page> are the same pages, shown in Spanish.
+  const es = /^es(\/|$)/i.test(rel), lang = es ? "es" : "en";
+  const slug = (es ? rel.slice(3) : rel).replace(/\/+$/, "").toLowerCase();
   if (!slug || (Rates.partnerOf(site, slug) && (!dealerOnly(slug) || currentUser(req)))) {
     if (m === "GET" && !url.searchParams.has("preview")) usage.view(req, "page", slug, { staff: staffBrowser(req), src: url.searchParams.get("src"), host: req.headers.host });
-    return serveFile(res, path.join(PUBLIC_DIR, "index.html"), 200, html => withSeo(html, slug, true));
+    return serveFile(res, path.join(PUBLIC_DIR, "index.html"), 200, html => withSeo(html, slug, true, lang));
   }
-  return serveFile(res, path.join(PUBLIC_DIR, "index.html"), 404, html => withSeo(html, "", false));
+  return serveFile(res, path.join(PUBLIC_DIR, "index.html"), 404, html => withSeo(html, "", false, lang));
 }
 
 const server = http.createServer((req, res) => {

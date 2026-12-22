@@ -84,6 +84,9 @@
     $("d-pricefor").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.pricefor === (s.reason === "service" ? "service" : "leisure")));
     $("d-cars").innerHTML = (v.sections || []).flatMap(sec => (sec.items || []).map(it => {
       const photo = R.itemPhoto(it);
+      if (R.isBookedUp(set, it)) return `<div class="d-car booked" aria-disabled="true">
+        ${photo ? `<img src="${R.esc(photo)}" alt="" loading="lazy">` : `<span class="d-car-blank" aria-hidden="true">🚗</span>`}
+        <em>${R.esc(t("bookedUp"))}</em><b>${R.esc(it.name)}</b><span>${R.fmt(R.rates(it, set).daily)}${t("perDay")}</span></div>`;
       return `<button type="button" class="d-car ${s.item === it.id ? "on" : ""}" data-item="${R.esc(it.id)}">
         ${photo ? `<img src="${R.esc(photo)}" alt="" loading="lazy">` : `<span class="d-car-blank" aria-hidden="true">🚗</span>`}
         ${sec.kind === "special" ? `<em>${R.esc(t("special"))}</em>` : ""}
@@ -307,6 +310,7 @@
   document.querySelectorAll("[data-lang]").forEach(b => b.addEventListener("click", () => setLang(b.dataset.lang)));
   function paint() {
     if (!st) return;
+    const banner = R.bannerOf(st, lang); $("d-banner").textContent = banner; $("d-banner").hidden = !banner;
     document.querySelectorAll("[data-t]").forEach(el => { el.textContent = t(el.dataset.t); });
     const miles = Number(st.shuttleMiles) || 15, tel = st.directPhone || st.phone;
     const perks = [K.perkMiles && t("perkMiles"), K.perkShuttle && t("perkShuttle", { miles }), K.perkTaxes && t("perkTaxes")].filter(Boolean);

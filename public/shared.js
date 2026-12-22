@@ -231,7 +231,7 @@
       advisorLabel: "Your service advisor's name", next: "Next", back: "← Back",
       carTitle: "What would you like to drive?", perDay: "/day", special: "Special",
       datesTitle: "When do you need it?", pickUp: "Pick up", return: "Return",
-      totalNote: "Estimated total with taxes and fees", payNote: "Paid in full up front, plus a $250 refundable deposit.", maxDays: "Rentals are {max} days at most, so we set the return date to fit.",
+      bookedUp: "Booked up right now", totalNote: "Estimated total with taxes and fees", payNote: "Paid in full up front, plus a $250 refundable deposit.", maxDays: "Rentals are {max} days at most, so we set the return date to fit.",
       rideTitle: "How are you getting to us?", rideShuttle: "I need a ride", rideOwn: "I have a ride",
       rideOwnSub: "I'll drive, or someone is bringing me", rideHere: "I'm already here", rideHereSub: "I'm at the dealership now",
       rideShuttleSub: "Free shuttle within {miles} miles. We'll call you to set it up.",
@@ -274,7 +274,7 @@
       advisorLabel: "Nombre de su asesor de servicio", next: "Siguiente", back: "← Atrás",
       carTitle: "¿Qué le gustaría manejar?", perDay: "/día", special: "Especial",
       datesTitle: "¿Cuándo lo necesita?", pickUp: "Recoger", return: "Devolver",
-      totalNote: "Total estimado con impuestos y cargos", payNote: "Se paga completo por adelantado, más un depósito reembolsable de $250.", maxDays: "Las rentas son de {max} días como máximo, así que ajustamos la fecha de devolución.",
+      bookedUp: "Agotado por ahora", totalNote: "Total estimado con impuestos y cargos", payNote: "Se paga completo por adelantado, más un depósito reembolsable de $250.", maxDays: "Las rentas son de {max} días como máximo, así que ajustamos la fecha de devolución.",
       rideTitle: "¿Cómo llegará con nosotros?", rideShuttle: "Necesito transporte", rideOwn: "Tengo cómo llegar",
       rideOwnSub: "Voy manejando o alguien me lleva", rideHere: "Ya estoy aquí", rideHereSub: "Estoy en el concesionario",
       rideShuttleSub: "Transporte gratis dentro de {miles} millas. Le llamamos para coordinarlo.",
@@ -409,6 +409,24 @@
       (p.locations || []).forEach(l => { if (l.useOwnPrices) (l.sections || []).forEach(s => out.push(Object.assign({}, s, { title: `${l.name}: ${s.title}` }))); });
     });
     return out;
+  }
+  // Booked up right now (staff → Prices): matched by vehicle name on every page and the kiosk.
+  const isBookedUp = (settings, item) => !!item && ((settings && settings.bookedUp) || []).includes(String(item.name || "").trim().toLowerCase());
+  // The announcement banner, or "" when it's empty or past its last day (the visitor's own date).
+  function bannerOf(settings, lang) {
+    const s = settings || {}, text = lang === "es" && s.bannerTextEs ? s.bannerTextEs : s.bannerText;
+    if (!text) return "";
+    if (s.bannerUntil) { const t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; if (today > s.bannerUntil) return ""; }
+    return text;
+  }
+  // Earlier requests from the same person (same phone number or email), oldest first. Staff only.
+  function earlierRequests(requests, r) {
+    const ph = x => { const d = String(x.phone || "").replace(/\D/g, "").slice(-10); return d.length >= 7 ? d : ""; };
+    const em = x => String(x.email || "").trim().toLowerCase();
+    const p = ph(r), e = em(r);
+    if (!p && !e) return [];
+    return (requests || []).filter(x => x !== r && x.id !== r.id && String(x.createdAt) < String(r.createdAt) && ((p && ph(x) === p) || (e && em(x) === e)))
+      .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
   }
   const pageView = (site, slug) => ({ settings: (site && site.settings) || {}, sections: pageSections(site, slug), partners: (site && site.partners) || [] });
   const staffView = site => ({ settings: (site && site.settings) || {}, sections: allSections(site), partners: (site && site.partners) || [] });
@@ -641,7 +659,7 @@
       for (const [sel, key] of Object.entries(map)) if (el.matches(sel)) return send(key);
     }, true);
   }
-  const api = { buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

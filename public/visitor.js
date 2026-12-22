@@ -2,7 +2,8 @@
   const R = window.Rates;
   const $ = id => document.getElementById(id);
   let site = null;
-  const slug = location.pathname.replace(/^\/+|\/+$/g, "").toLowerCase();
+  // (Spanish pages live under /es: /es/hotels is the hotels page in Spanish.)
+  const slug = location.pathname.replace(/^\/es(?=\/|$)/i, "").replace(/^\/+|\/+$/g, "").toLowerCase();
   // A link tag (?src=qr, ?src=gbp...) has done its job once the page is counted: take it out of the
   // address bar so it isn't copied along when someone shares the page.
   try { const u = new URL(location.href); if (u.searchParams.has("src")) { u.searchParams.delete("src"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); } } catch {}
@@ -51,8 +52,9 @@
     setSite(v) {
       est.view = v;
       if (!est.start) { est.start = addIso(todayIso(), 1); est.end = addIso(est.start, 3); }
-      const items = R.allItems(v);
-      if (!R.findItem(v, est.itemId) && items.length) est.itemId = items[0].item.id;
+      const st = R.settingsOf(v), items = R.allItems(v), open = items.filter(x => !R.isBookedUp(st, x.item));
+      const cur = R.findItem(v, est.itemId);
+      if ((!cur || R.isBookedUp(st, cur.item)) && items.length) est.itemId = (open[0] || items[0]).item.id;
       estRender();
     },
     rows: estRows,
@@ -86,7 +88,11 @@
     $("veh-dlg-sub").textContent = `Same ${R.lenName(days)} for each one${R.hasFees(st) ? ", with taxes and fees" : ""}. Tap one to pick it.`;
     const secs = (est.view.sections || []).filter(s => (s.items || []).length);
     $("veh-list").innerHTML = secs.map(sec => `${secs.length > 1 ? `<div class="veh-group">${R.esc(sec.title)}</div>` : ""}` + sec.items.map(it => {
-      const p = priceOf(it, days), on = it.id === est.itemId, ph = R.itemPhoto(it);
+      const p = priceOf(it, days), on = it.id === est.itemId, ph = R.itemPhoto(it), booked = R.isBookedUp(st, it);
+      if (booked) return `<div class="veh-row booked" aria-disabled="true">
+        ${ph ? `<img src="${R.esc(ph)}" alt="">` : `<span class="veh-ph" aria-hidden="true"></span>`}
+        <span class="veh-name"><b>${R.esc(it.name)}</b>${it.detail ? `<small>${R.esc(it.detail)}</small>` : ""}</span>
+        <span class="veh-price"><small class="booked-tag">Booked up right now</small></span><span class="veh-check" aria-hidden="true"></span></div>`;
       return `<button type="button" class="veh-row${on ? " on" : ""}" role="option" aria-selected="${on}" data-pick="${R.esc(it.id)}">
         ${ph ? `<img src="${R.esc(ph)}" alt="">` : `<span class="veh-ph" aria-hidden="true"></span>`}
         <span class="veh-name"><b>${R.esc(it.name)}</b>${sec.kind === "special" ? ` <em class="veh-tag">Special</em>` : ""}${it.detail ? `<small>${R.esc(it.detail)}</small>` : ""}</span>
@@ -208,12 +214,19 @@
     $("faq").innerHTML = qa.map(([q, a, link]) => `<details><summary>${R.esc(q)}</summary>${Array.isArray(a) ? `<ul>${a.map(x => `<li>${R.esc(x)}</li>`).join("")}</ul>` : `<p>${R.esc(a)}</p>`}${link ? `<p><a href="${R.esc(link.href)}" target="_blank" rel="noopener">${R.esc(link.label)}</a></p>` : ""}</details>`).join("");
   }
 
+  // A vehicle that's booked up: a label and a call button instead of "Price this".
+  function bookedHtml(st, cls) {
+    const tel = st.directPhone || st.phone;
+    return `<span class="booked-tag">Booked up right now</span>${tel ? `<a class="${cls}" href="${telHref(tel)}">Call for the next opening</a>` : `<span class="muted">Call us for the next opening.</span>`}`;
+  }
   function telHref(p) { return "tel:" + String(p).replace(/[^\d+]/g, ""); }
 
   function render() {
     const st = R.settingsOf(site);
     const view = R.pageView(site, slug);
     const partner = R.partnerOf(site, slug);
+    const banner = R.bannerOf(st, window.SiteLang);
+    $("site-banner").textContent = banner; $("site-banner").hidden = !banner;
     const name = st.businessName || "Rentals";
     const content = R.pageContent(site, slug);
     const design = R.designOf(site, slug);
@@ -278,14 +291,15 @@
       if (sec.kind === "special") {
         body = `<div class="card-grid">${items.map(it => {
           const r = R.rates(it, st);
-          return `<article class="special">
+          const booked = R.isBookedUp(st, it);
+          return `<article class="special${booked ? " booked" : ""}">
             ${photoFor(it) ? `<img class="card-photo" src="${R.esc(photoFor(it))}" alt="${R.esc(it.name)}" loading="lazy">` : ""}
             <span class="tag">${R.esc(it.tag || "Special")}</span>
             <h3>${R.esc(it.name)}</h3>
             ${it.detail ? `<p>${R.esc(it.detail)}</p>` : ""}
             <div class="price"><span class="big money">${R.fmt(r.daily)}</span><span class="unit">per day</span></div>
             <span class="wk money">${r.week === null ? "Daily rate only" : R.fmt(r.week) + " for 7 days"}</span>
-            <button class="btn small" data-quote="${R.esc(it.id)}">Price this</button>
+            ${booked ? bookedHtml(st, "btn small") : `<button class="btn small" data-quote="${R.esc(it.id)}">Price this</button>`}
           </article>`;
         }).join("")}</div>`;
       } else {
@@ -293,8 +307,8 @@
         body = `<div class="fleet">${items.map(it => {
             const r = R.rates(it, st);
             const three = R.priceFor(it, 3, st).total;
-            const photo = photoFor(it);
-            return `<article class="vcard${photo ? "" : " no-photo"}">
+            const photo = photoFor(it), booked = R.isBookedUp(st, it);
+            return `<article class="vcard${photo ? "" : " no-photo"}${booked ? " booked" : ""}">
               ${photo ? `<img class="vcard-photo" src="${R.esc(photo)}" alt="${R.esc(it.name)}" loading="lazy">` : ""}
               <div class="vcard-body">
                 <h3>${R.esc(it.name)}</h3>
@@ -305,7 +319,7 @@
                 </div>
                 <p class="vcard-est money">3 days: <b>${R.fmt(three)}</b> ${R.hasFees(st) ? "with taxes and fees" : ""}</p>
               </div>
-              <button class="btn" data-quote="${R.esc(it.id)}">Price this</button>
+              ${booked ? `<div class="vcard-booked">${bookedHtml(st, "btn")}</div>` : `<button class="btn" data-quote="${R.esc(it.id)}">Price this</button>`}
             </article>`;
           }).join("")}</div>`;
       }
@@ -547,7 +561,7 @@
   // Design editor preview: the staff page puts its unsaved design in this browser's storage,
   // and this page (opened in the editor with ?preview=1) shows it and reloads when it changes.
   // Footer: this page's printable brochure (/brochure or /<partner>/brochure).
-  { const sl = location.pathname.split("/").filter(Boolean)[0] || ""; const a = $("foot-brochure"); if (a) a.href = `/${sl ? sl + "/" : ""}brochure`; }
+  { const sl = slug; const a = $("foot-brochure"); if (a) a.href = `/${sl ? sl + "/" : ""}brochure`; }
   // Which buttons people use (anonymous counts for the weekly review).
   R.trackTaps(`page:${slug || "main"}`, { "#start-link, #top-start": "start", "#est-email": "email", "#est-veh": "vehicles",
     "[data-co]": "compare", ".cmp2-table a": "lookup", "#v-map": "directions", "#foot-brochure": "brochure", "#cb-open": "callback" });

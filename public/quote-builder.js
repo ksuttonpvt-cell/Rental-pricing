@@ -29,7 +29,7 @@
     function itemOptions(selected) {
       const st = settingsOf(site);
       return ((site && site.sections) || []).filter(s => (s.items || []).length).map(sec =>
-        `<optgroup label="${esc(sec.title)}">${sec.items.map(it => `<option value="${esc(it.id)}" ${it.id === selected ? "selected" : ""}>${esc(it.name)} – ${fmt(rates(it, st).daily)}/day</option>`).join("")}</optgroup>`).join("")
+        `<optgroup label="${esc(sec.title)}">${sec.items.map(it => `<option value="${esc(it.id)}" ${it.id === selected ? "selected" : ""}>${esc(it.name)} – ${fmt(rates(it, st).daily)}/day${(st.bookedUp || []).includes(String(it.name || "").trim().toLowerCase()) ? " (booked up)" : ""}</option>`).join("")}</optgroup>`).join("")
         + `<optgroup label="Your own price"><option value="${CUSTOM}" ${selected === CUSTOM ? "selected" : ""}>Custom price…</option></optgroup>`;
     }
 

@@ -860,3 +860,17 @@ body.staff #app-view:has([data-panel="kiosk"]:not([hidden])) { max-width: 1600px
 .hb-track { background: var(--line); border-radius: 4px; height: 10px; overflow: hidden; }
 .hb-track span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
 @media (max-width: 560px) { .hbars li { grid-template-columns: minmax(0, 1fr) auto; } .hb-track { grid-column: 1 / -1; grid-row: 2; } }
+
+/* Announcement banner (staff → Business info) */
+.site-banner { background: var(--accent); color: var(--accent-ink, #fff); text-align: center; font-weight: 600; font-size: 15px; padding: 9px 16px; line-height: 1.35; }
+/* Booked up right now (staff → Prices) */
+.booked-tag { display: inline-block; background: #fdecec; color: #9b1c1c; border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 700; }
+.vcard.booked .vcard-photo, .special.booked .card-photo { filter: grayscale(.8); opacity: .75; }
+.vcard-booked { display: grid; gap: 8px; justify-items: start; margin: 0 16px 16px; }
+.vcard-booked .btn { width: 100%; }
+.veh-row.booked { opacity: .7; cursor: default; }
+
+.booked-box, .banner-box { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 0 0 18px; }
+.booked-box h3, .banner-box h3 { font-size: 17px; margin: 0 0 4px; }
+.booked-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 14px; }
+.rtag.returning { background: #e7f3ec; color: #1d6b3c; }

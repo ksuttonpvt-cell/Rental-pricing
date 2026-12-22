@@ -299,7 +299,7 @@
       const src = r.origin === "staff" ? `Logged by staff · ${ref.slug ? ref.name : "no partner"}`
         : r.origin === "desk" ? `Kiosk · ${ref.slug ? ref.name : "dealership"}` : ref.slug ? `Referred by ${ref.name}` : "Main visitor link";
       return `<article class="req ${r.status !== "done" ? "new" : ""}" data-id="${R.esc(r.id)}">
-        <div class="req-head"><h3>${R.esc(r.name)}${r.ready ? `<span class="rtag ready">Ready to rent</span>` : ""}${r.match ? `<span class="rtag match">Price match</span>` : ""}${r.info ? `<span class="rtag">Question</span>` : ""}${r.origin === "desk" ? `<span class="rtag desk">Kiosk</span>` : ""}${r.lang === "es" && r.origin !== "desk" ? `<span class="rtag">Spanish</span>` : ""}${r.claim ? `<span class="rtag">Insurance</span>` : ""}${r.callback ? `<span class="rtag ready">Call me back${r.bestTime && r.bestTime !== "anytime" ? ` · ${R.esc(r.bestTime)}` : ""}</span>` : ""}</h3><span class="muted">${new Date(r.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} · ${R.esc(src)}</span></div>
+        <div class="req-head"><h3>${R.esc(r.name)}${r.ready ? `<span class="rtag ready">Ready to rent</span>` : ""}${r.match ? `<span class="rtag match">Price match</span>` : ""}${r.info ? `<span class="rtag">Question</span>` : ""}${r.origin === "desk" ? `<span class="rtag desk">Kiosk</span>` : ""}${r.lang === "es" && r.origin !== "desk" ? `<span class="rtag">Spanish</span>` : ""}${returningTag(r)}${r.claim ? `<span class="rtag">Insurance</span>` : ""}${r.callback ? `<span class="rtag ready">Call me back${r.bestTime && r.bestTime !== "anytime" ? ` · ${R.esc(r.bestTime)}` : ""}</span>` : ""}</h3><span class="muted">${new Date(r.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} · ${R.esc(src)}</span></div>
         <p>${[r.phone, r.email].filter(Boolean).map(R.esc).join(" · ")}</p>
         <ul class="money">${(r.options || []).map((o, i) => `<li>Option ${i + 1}: ${R.esc(o.model ? o.model + " · " : "")}${R.esc(o.itemName)}, ${R.esc(R.lenName(o.days))}${o.mode === "dates" && o.start ? ` (${R.esc(R.niceDate(o.start))} to ${R.esc(R.niceDate(o.end))})` : ""}: <b>${R.fmt(o.total)}</b></li>`).join("")}
           ${r.combined ? `<li>Renting all together: <b>${R.fmt((r.options || []).reduce((s, o) => s + o.total, 0))}</b></li>` : ""}</ul>
@@ -363,6 +363,34 @@
     loadRequests();
   });
 
+  /* Photos and logos straight from a phone: shrink them before uploading so any size works and the
+     site stays fast. Photos: at most 1600 px, JPEG. Logos: kept as they are when small, else at most
+     800 px as PNG (keeps a transparent background). */
+  async function imageData(f, kind) {
+    if (!f || !/^image\//.test(f.type)) throw new Error("Pick a photo (JPG, PNG, WebP or a phone photo).");
+    const asUrl = blob => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(blob); });
+    const logo = kind === "logo";
+    if (/^image\/(png|jpeg|webp)$/.test(f.type) && f.size <= (logo ? 1_400_000 : 450_000)) return asUrl(f);
+    let img;
+    try { img = await createImageBitmap(f, { imageOrientation: "from-image" }); }
+    catch { img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error("This browser can't open that photo. Try a JPG or PNG.")); i.src = URL.createObjectURL(f); }); }
+    const max = logo ? 800 : 1600, w = img.width, h = img.height, k = Math.min(1, max / Math.max(w, h));
+    const cv = document.createElement("canvas"); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+    const g = cv.getContext("2d"); if (!logo) { g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); }
+    g.drawImage(img, 0, 0, cv.width, cv.height);
+    let out = logo ? cv.toDataURL("image/png") : cv.toDataURL("image/jpeg", 0.82);
+    if (out.length > 1_900_000) out = cv.toDataURL("image/jpeg", 0.6); // very detailed image: smaller still
+    return out;
+  }
+
+  // "Returning customer" on a request card: earlier requests from the same phone or email.
+  function returningTag(r) {
+    const prev = R.earlierRequests(requests, r); if (!prev.length) return "";
+    const rented = prev.filter(x => R.stageOf(x) === "completed").length;
+    const dates = prev.map(x => new Date(x.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })).join(", ");
+    return `<span class="rtag returning" title="Earlier requests: ${R.esc(dates)}">Returning · ${prev.length} earlier${rented ? `, rented ${rented}×` : ""}</span>`;
+  }
+
   /* Sections editor: used for the main price list and for each partner page's own prices */
   function SectionsEditor(mount, opts) {
     let draft = [];
@@ -386,7 +414,7 @@
           <button class="btn small danger" type="button" data-del-item="${si}-${ii}">Remove</button>
           <div class="opt actions">
             <span class="ed-photo">${R.itemPhoto(it) ? `<img src="${R.esc(R.itemPhoto(it))}" alt="">` : `<span class="muted">No photo</span>`}</span>
-            <label class="btn small" style="cursor:pointer">Change photo<input type="file" accept="image/png,image/jpeg,image/webp" data-photo-for="${si}-${ii}" hidden></label>
+            <label class="btn small" style="cursor:pointer">Change photo<input type="file" accept="image/*" data-photo-for="${si}-${ii}" hidden></label>
             ${R.itemPhoto(it) ? `<button class="btn small ghost" type="button" data-photo-clear="${si}-${ii}">No photo</button>` : ""}
             ${it.photo !== undefined ? `<button class="btn small ghost" type="button" data-photo-default="${si}-${ii}">Use standard photo</button>` : ""}
             <label class="check" style="margin:0"><input type="checkbox" data-sec="${si}" data-item="${ii}" data-k="noWeekly" ${it.noWeekly ? "checked" : ""}> Daily price only (no weekly discount)</label>
@@ -420,9 +448,8 @@
     mount.addEventListener("change", async e => {
       const f = e.target.dataset.photoFor && e.target.files[0]; if (!f) return;
       const [si, ii] = e.target.dataset.photoFor.split("-").map(Number);
-      if (!/^image\/(png|jpeg|webp)$/.test(f.type) || f.size > 1_500_000) { alertInline("Pick a PNG, JPG or WebP photo under 1.5 MB."); return; }
-      const dataUrl = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(f); });
-      try { const { file } = await api("/api/logos", { method: "POST", body: { dataUrl } }); draft[si].items[ii].photo = file; draw(); }
+      e.target.value = "";
+      try { const dataUrl = await imageData(f, "photo"); const { file } = await api("/api/logos", { method: "POST", body: { dataUrl } }); draft[si].items[ii].photo = file; draw(); }
       catch (err) { alertInline(err.message); }
     });
     mount.addEventListener("click", async e => {
@@ -462,7 +489,18 @@
     save: sections => saveSite(Object.assign({}, site, { sections })),
     emptyText: "No prices yet. Add a specials section or a regular price list."
   });
-  function renderPriceEditor() { mainEditor.reset(); }
+  function renderPriceEditor() { mainEditor.reset(); drawBooked(); }
+  // Booked up right now: one checkbox per vehicle name (the same name on every page counts as one).
+  function drawBooked() {
+    const on = new Set(R.settingsOf(site).bookedUp || []), names = new Map();
+    R.allSections(site).forEach(sec => (sec.items || []).forEach(it => { const k = String(it.name || "").trim().toLowerCase(); if (k && !names.has(k)) names.set(k, it.name.trim()); }));
+    $("booked-list").innerHTML = names.size ? [...names].map(([k, n]) => `<label class="check"><input type="checkbox" data-booked="${R.esc(k)}" ${on.has(k) ? "checked" : ""}> ${R.esc(n)}</label>`).join("") : `<p class="muted">No vehicles yet.</p>`;
+  }
+  $("booked-list").addEventListener("change", async () => {
+    const bookedUp = [...$("booked-list").querySelectorAll("[data-booked]:checked")].map(x => x.dataset.booked);
+    try { await saveSite(Object.assign({}, site, { settings: Object.assign({}, site.settings, { bookedUp }) })); say($("booked-out"), bookedUp.length ? `Saved. ${bookedUp.length} booked up.` : "Saved. Everything is available.", true); drawBooked(); }
+    catch (err) { say($("booked-out"), err.message); drawBooked(); }
+  });
 
   /* Business info */
   function fillBiz() {
@@ -623,7 +661,7 @@
         <div class="logo-box photo">${R.photoUrl(c.content.photo) ? `<img src="${R.esc(R.photoUrl(c.content.photo))}" alt="Page photo">` : `<span class="muted">No photo</span>`}</div>
         <div class="field" style="margin:0">
           <label for="ce-photo">Page photo <span class="hint">(PNG, JPG or WebP, up to 1.5 MB; wide photos look best)</span></label>
-          <input id="ce-photo" type="file" accept="image/png,image/jpeg,image/webp">
+          <input id="ce-photo" type="file" accept="image/*">
           ${c.content.photo ? `<button class="btn small ghost danger" type="button" data-act="photo-remove" style="justify-self:start">Remove photo</button>` : ""}
           <span id="ce-photo-msg" role="status"></span>
         </div>
@@ -670,7 +708,7 @@
         <div class="logo-box">${l.logo ? `<img src="/logos/${R.esc(l.logo)}" alt="${R.esc(l.name)} logo">` : `<span class="muted">No logo</span>`}</div>
         <div class="field" style="margin:0">
           <label for="le-logo">Logo <span class="hint">(PNG, JPG or WebP, up to 1.5 MB)</span></label>
-          <input id="le-logo" type="file" accept="image/png,image/jpeg,image/webp">
+          <input id="le-logo" type="file" accept="image/*">
           ${l.logo ? `<button class="btn small ghost danger" type="button" data-act="logo-remove" style="justify-self:start">Remove logo</button>` : ""}
           <span id="le-logo-msg" role="status"></span>
         </div>
@@ -821,11 +859,9 @@
     if (e.target.id === "ce-photo") {
       const f = e.target.files[0]; if (!f) return;
       const msg = $("ce-photo-msg");
-      if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return say(msg, "Pick a PNG, JPG or WebP image.");
-      if (f.size > 1_500_000) return say(msg, "That image is over 1.5 MB. Use a smaller one.");
       msg.className = ""; msg.textContent = "Uploading…";
-      const dataUrl = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(f); });
       try {
+        const dataUrl = await imageData(f, "photo");
         const { file } = await api("/api/logos", { method: "POST", body: { dataUrl } });
         readEditor(); draft.content.photo = file; renderPartners();
         say($("ce-photo-msg"), "Photo added. Click Save category to keep it.", true);
@@ -834,11 +870,9 @@
     if (e.target.id === "le-logo") {
       const f = e.target.files[0]; if (!f) return;
       const msg = $("le-logo-msg");
-      if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return say(msg, "Pick a PNG, JPG or WebP image.");
-      if (f.size > 1_500_000) return say(msg, "That image is over 1.5 MB. Use a smaller one.");
       msg.className = ""; msg.textContent = "Uploading…";
-      const dataUrl = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(f); });
       try {
+        const dataUrl = await imageData(f, "logo");
         const { file } = await api("/api/logos", { method: "POST", body: { dataUrl } });
         readEditor(); draft.logo = file; renderPartners();
         say($("le-logo-msg"), "Logo added. Click Save location to keep it.", true);
@@ -1351,9 +1385,7 @@
   });
   $("d-upload").addEventListener("change", async e => {
     const f = e.target.files[0]; if (!f) return;
-    if (!/^image\/(png|jpeg|webp)$/.test(f.type) || f.size > 1_500_000) return say($("d-msg"), "Pick a PNG, JPG or WebP photo under 1.5 MB.");
-    const dataUrl = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(f); });
-    try { const { file } = await api("/api/logos", { method: "POST", body: { dataUrl } }); dUploads.unshift(file); drawDesign(); say($("d-msg"), "Photo uploaded. Pick it above.", true); }
+    try { const dataUrl = await imageData(f, "photo"); const { file } = await api("/api/logos", { method: "POST", body: { dataUrl } }); dUploads.unshift(file); drawDesign(); say($("d-msg"), "Photo uploaded. Pick it above.", true); }
     catch (err) { say($("d-msg"), err.message); }
     e.target.value = "";
   });

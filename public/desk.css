@@ -149,3 +149,7 @@ button, input, textarea { font: inherit; color: inherit; }
   .d-car b { font-size: 16px; }
 }
 @media (max-width: 380px) { .d-name span { display: none; } }
+
+.d-banner { background: var(--d-total, #c8102e); color: #fff; text-align: center; font-weight: 700; font-size: 18px; padding: 10px 16px; }
+.d-car.booked { opacity: .6; cursor: default; filter: grayscale(.7); }
+.d-car.booked em { background: #9b1c1c; color: #fff; }
