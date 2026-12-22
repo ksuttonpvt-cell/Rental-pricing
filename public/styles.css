@@ -730,6 +730,7 @@ body.staff #app-view:has([data-panel="kiosk"]:not([hidden])) { max-width: 1600px
 .cmp2-table .n { text-align: right; white-space: nowrap; }
 .cmp2-table tr.ours td { background: var(--accent-soft); }
 .cmp2-table tr.ours td:first-child { box-shadow: inset 3px 0 var(--accent); }
+.cmp2-table tr.ours .who2 small { color: var(--ink); } /* readable on the tinted row */
 .cmp2-table .who2 { display: grid; gap: 1px; }
 .cmp2-table .who2 small, .cmp2-table .who2 a { font-size: 13px; color: var(--muted); }
 .cmp2-table .who2 a { font-weight: 600; color: var(--accent); }
@@ -874,3 +875,8 @@ body.staff #app-view:has([data-panel="kiosk"]:not([hidden])) { max-width: 1600px
 .booked-box h3, .banner-box h3 { font-size: 17px; margin: 0 0 4px; }
 .booked-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 14px; }
 .rtag.returning { background: #e7f3ec; color: #1d6b3c; }
+
+/* Until the prices are drawn, the part below the banner stays hidden so nothing jumps around
+   (shown after 4 s anyway, in case a script fails). */
+html:not(.ready) main.wrap { visibility: hidden; animation: show-late 0s 4s forwards; }
+@keyframes show-late { to { visibility: visible; } }

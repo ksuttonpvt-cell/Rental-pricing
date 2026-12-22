@@ -746,13 +746,15 @@ function withSeo(html, slug, found, lang = "en") {
     return html.replace(/<title>[\s\S]*?<\/title>\s*<meta name="description"[^>]*>/, () => seo.head(site, slug, found, lang));
   } catch (e) { console.error("Search tags failed:", e.message); return html; }
 }
-async function serveFile(res, file, status = 200, transform) {
+// cache: "forever" for files whose address changes when they do (?v= assets, uploaded photos).
+async function serveFile(res, file, status = 200, transform, cache) {
   try {
     let body = await fsp.readFile(file);
     const ext = path.extname(file);
     if (ext === ".html") body = body.toString("utf8").replace(/(src|href)="(\/[^"?#:]+\.(?:js|css))"/g, `$1="$2?v=${ASSET_VERSION}"`);
     if (transform) body = transform(body);
-    send(res, status, body, { "Content-Type": TYPES[ext] || "application/octet-stream", "Cache-Control": ext === ".html" ? "no-cache" : "public, max-age=300" });
+    const cc = ext === ".html" ? "no-cache" : cache === "forever" ? "public, max-age=31536000, immutable" : cache === "week" ? "public, max-age=604800" : "public, max-age=300";
+    send(res, status, body, { "Content-Type": TYPES[ext] || "application/octet-stream", "Cache-Control": cc });
   } catch { send(res, 404, "Not found", { "Content-Type": "text/plain" }); }
 }
 
@@ -1181,14 +1183,15 @@ async function handle(req, res) {
 
   // uploaded partner logos
   const lm = p.match(/^\/logos\/([a-f0-9]{16}\.(?:png|jpg|webp))$/);
-  if (lm) return serveFile(res, path.join(LOGO_DIR, lm[1]));
+  if (lm) return serveFile(res, path.join(LOGO_DIR, lm[1]), 200, null, "forever"); // uploads get a new name when changed
 
   // real files in /public
   const rel = decodeURIComponent(p).replace(/^\/+/, "");
   if (rel && rel.includes(".")) {
     const file = path.join(PUBLIC_DIR, rel);
     if (!file.startsWith(PUBLIC_DIR + path.sep)) return send(res, 400, "Bad path");
-    return serveFile(res, file);
+    // ?v= files change address with each update, so browsers can keep them; photos for a week.
+    return serveFile(res, file, 200, null, url.searchParams.get("v") === ASSET_VERSION ? "forever" : /^img\//.test(rel) ? "week" : "");
   }
   // "/" and partner links like "/body-shop" all open the visitor page
   // Spanish pages: /es and /es/<page> are the same pages, shown in Spanish.
@@ -1196,7 +1199,16 @@ async function handle(req, res) {
   const slug = (es ? rel.slice(3) : rel).replace(/\/+$/, "").toLowerCase();
   if (!slug || (Rates.partnerOf(site, slug) && (!dealerOnly(slug) || currentUser(req)))) {
     if (m === "GET" && !url.searchParams.has("preview")) usage.view(req, "page", slug, { staff: staffBrowser(req), src: url.searchParams.get("src"), host: req.headers.host });
-    return serveFile(res, path.join(PUBLIC_DIR, "index.html"), 200, html => withSeo(html, slug, true, lang));
+    // The prices go in the page itself, so it can draw everything at once (no second trip to the server).
+    // Staff (who see more) and the design editor preview still load them separately.
+    const embed = !url.searchParams.has("preview") && !currentUser(req);
+    return serveFile(res, path.join(PUBLIC_DIR, "index.html"), 200, html => {
+      html = withSeo(html, slug, true, lang);
+      // The banner is in the page from the start, so it doesn't push the page down when it appears.
+      const banner = Rates.bannerOf(Rates.settingsOf(site), lang);
+      if (banner) html = html.replace('<div class="site-banner" id="site-banner" role="status" data-no-tr hidden></div>', `<div class="site-banner" id="site-banner" role="status" data-no-tr>${Rates.esc(banner)}</div>`);
+      return embed ? html.replace('<script src="/shared.js', `<script type="application/json" id="site-data">${JSON.stringify(publicSite(site, false)).replace(/</g, "\\u003c")}</script>\n<script src="/shared.js`) : html;
+    });
   }
   return serveFile(res, path.join(PUBLIC_DIR, "index.html"), 404, html => withSeo(html, "", false, lang));
 }

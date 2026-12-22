@@ -572,10 +572,13 @@
     if (draft) {
       try { const y = Number(sessionStorage.getItem("previewScroll")); sessionStorage.removeItem("previewScroll"); if (y) addEventListener("load", () => scrollTo(0, y)); } catch {}
       $("req-form").addEventListener("submit", e => { e.stopImmediatePropagation(); e.preventDefault(); $("r-msg-out").textContent = "Preview only: requests aren't sent from the design editor."; }, true);
-      site = draft; render();
+      site = draft; render(); document.documentElement.classList.add("ready");
       return;
     }
   }
-  fetch("/api/site").then(r => r.json()).then(s => { site = s; render(); })
-    .catch(() => { $("sections").innerHTML = `<div class="empty">Prices couldn't load. Please refresh the page.</div>`; });
+  // The prices usually come inside the page (see server.js); otherwise ask the server for them.
+  const ready = () => document.documentElement.classList.add("ready");
+  let embedded = null; try { const el = document.getElementById("site-data"); if (el) embedded = JSON.parse(el.textContent); } catch {}
+  (embedded ? Promise.resolve(embedded) : fetch("/api/site").then(r => r.json())).then(s => { site = s; render(); ready(); })
+    .catch(() => { $("sections").innerHTML = `<div class="empty">Prices couldn't load. Please refresh the page.</div>`; ready(); });
 })();
