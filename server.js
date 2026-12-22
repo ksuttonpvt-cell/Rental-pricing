@@ -65,7 +65,7 @@ const SUPERVISED = process.env.RENTALS_SUPERVISED === "1";
 const STARTED_AT = new Date().toISOString();
 // Recent log lines for the staff Server tab (the supervisor also saves them to data/logs).
 const logbook = createLogbook({ max: 2000 });
-if (process.argv[2] !== "add-user") logbook.captureConsole("site");
+if (!["add-user", "reset-two-step"].includes(process.argv[2])) logbook.captureConsole("site");
 const backups = createBackups({ dataDir: DATA_DIR, log: (m, level) => level === "error" ? console.error(m) : level === "warn" ? console.warn(m) : console.log(m) });
 const updater = createUpdater({ cwd: __dirname, enabled: SUPERVISED && process.env.AUTO_UPDATE !== "0" });
 if (!SUPERVISED) updater.state.reason = updater.state.reason || "Started without start-rentals.bat, so it can't restart itself after an update.";
@@ -419,6 +419,8 @@ function checkPassword(user, password) {
   return crypto.timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(user.hash, "hex"));
 }
 const DUMMY = hashPassword("not-a-real-password");
+const totp = require("./src/totp");
+const twoStepOn = u => !!(u && u.totp && u.totp.on && u.totp.secret);
 
 /* ---------- CLI: add-user ---------- */
 if (process.argv[2] === "add-user") {
@@ -439,6 +441,14 @@ if (process.argv[2] === "add-user") {
     else users.push({ username, ...h, admin: true, createdAt: new Date().toISOString() });
     writeJson(FILES.users, users).then(() => { console.log(`${existing ? "Updated" : "Created"} staff login "${username}".`); process.exit(0); });
   });
+  return;
+}
+/* ---------- CLI: reset-two-step (a staff member lost their phone) ---------- */
+if (process.argv[2] === "reset-two-step") {
+  const username = (process.argv[3] || "").trim().toLowerCase(), u = users.find(x => x.username === username);
+  if (!u) { console.error(`No staff login "${username}". Usage: node server.js reset-two-step NAME`); process.exit(1); }
+  delete u.totp; delete u.totpPending;
+  writeJson(FILES.users, users).then(() => { console.log(`Two-step login turned off for "${username}". They can log in with just their password and turn it on again.`); process.exit(0); });
   return;
 }
 
@@ -609,7 +619,8 @@ function cleanSite(input, version) {
     terms: str(s.terms, 600), contact: str(s.contact, 300),
     directPhone: str(s.directPhone, 40), roadsidePhone: str(s.roadsidePhone, 40),
     replyPromise: str(s.replyPromise, 160),
-    followUpHours: [0, 1, 2, 3, 4].includes(Number(s.followUpHours)) && String(s.followUpHours ?? "") !== "" ? Number(s.followUpHours) : 2, // "What happens next" after a request; empty = the standard wording
+    followUpHours: [0, 1, 2, 3, 4].includes(Number(s.followUpHours)) && String(s.followUpHours ?? "") !== "" ? Number(s.followUpHours) : 2,
+    quoteFollowUpDays: [0, 1, 2, 3, 5].includes(Number(s.quoteFollowUpDays)) && String(s.quoteFollowUpDays ?? "") !== "" ? Number(s.quoteFollowUpDays) : 2, // "What happens next" after a request; empty = the standard wording
     textPhone: str(s.textPhone, 40), // a cell number that gets texts: turns on the "Text us" buttons
     startUrl: /^https:\/\//.test(str(s.startUrl, 500)) ? str(s.startUrl, 500) : "", startLabel: str(s.startLabel, 40),
     priceMatchNote: str(s.priceMatchNote, 300),
@@ -754,7 +765,7 @@ function imageFromDataUrl(dataUrl, maxBytes) {
   return { buf, ext: mt[1] === "jpeg" ? "jpg" : mt[1] };
 }
 const removeProof = file => { if (PROOF_NAME.test(String(file || ""))) fs.rm(path.join(PROOF_DIR, file), { force: true }, () => {}); };
-const TYPES = { ".jpg": "image/jpeg", ".webp": "image/webp", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8" };
+const TYPES = { ".webmanifest": "application/manifest+json", ".jpg": "image/jpeg", ".webp": "image/webp", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8" };
 // Cloudflare keeps scripts and styles for hours. Each version of the site links them as
 // /file.js?v=<fingerprint of all of them>, so an update always loads the new files.
 const ASSET_VERSION = (() => {
@@ -868,6 +879,13 @@ async function handle(req, res) {
       const u = users.find(x => x.username === String(body.username || "").trim().toLowerCase());
       const ok = u ? checkPassword(u, String(body.password || "")) : (checkPassword(DUMMY, "x"), false);
       if (!ok) return json(res, 401, { error: "bad_login" });
+      // Two-step login: the password was right; now the 6-digit code from their phone.
+      if (twoStepOn(u)) {
+        if (!String(body.code || "").trim()) return json(res, 401, { error: "code_needed" });
+        const st = totp.check(u.totp.secret, body.code, u.totp.last ?? -1);
+        if (st < 0) return json(res, 401, { error: "bad_code" });
+        u.totp.last = st; await writeJson(FILES.users, users);
+      }
       const token = newSession(u.username);
       return json(res, 200, { username: u.username, admin: isAdmin(u.username) }, { "Set-Cookie": [sessionCookie(req, token, SESSION_HOURS * 3600), staffMarkCookie(req)] });
     }
@@ -1012,7 +1030,7 @@ async function handle(req, res) {
     const needAdmin = () => { if (needUser()) return true; if (!isAdmin(user)) { json(res, 403, { error: "admin_only", message: "Only admins can do that." }); return true; } return false; };
     if (p === "/api/users" && m === "GET") {
       if (needAdmin()) return;
-      return json(res, 200, { users: users.map(u => ({ username: u.username, createdAt: u.createdAt, admin: u.admin !== false })) });
+      return json(res, 200, { users: users.map(u => ({ username: u.username, createdAt: u.createdAt, admin: u.admin !== false, twoStep: twoStepOn(u) })) });
     }
     if (p === "/api/users" && m === "POST") {
       if (needAdmin()) return;
@@ -1044,6 +1062,53 @@ async function handle(req, res) {
       await writeJson(FILES.users, users);
       for (const [k, s] of sessions) if (s.username === um[1]) sessions.delete(k);
       saveSessions();
+      return json(res, 200, { ok: true });
+    }
+    /* Two-step login for your own account: turn on (scan a QR code, type a code to confirm) or off. */
+    if (p === "/api/two-step" && m === "GET") {
+      if (needUser()) return;
+      return json(res, 200, { on: twoStepOn(users.find(x => x.username === user)) });
+    }
+    if (p === "/api/two-step/setup" && m === "POST") {
+      if (needUser()) return;
+      const u = users.find(x => x.username === user);
+      if (twoStepOn(u)) return json(res, 400, { error: "already_on", message: "Two-step login is already on." });
+      u.totpPending = { secret: totp.newSecret(), at: Date.now() };
+      await writeJson(FILES.users, users);
+      const issuer = (Rates.settingsOf(site).businessName || "Rentals") + " staff";
+      return json(res, 200, { secret: u.totpPending.secret, uri: totp.uri(u.totpPending.secret, user, issuer) });
+    }
+    if (p === "/api/two-step/confirm" && m === "POST") {
+      if (needUser()) return;
+      if (limited("2step:" + user, 10, 15 * 60e3)) return json(res, 429, { error: "rate_limited", message: "Too many tries. Wait a few minutes." });
+      const u = users.find(x => x.username === user), b = await readBody(req, 500);
+      if (!u.totpPending || Date.now() - u.totpPending.at > 30 * 60e3) return json(res, 400, { error: "expired", message: "That setup expired. Start again." });
+      const st = totp.check(u.totpPending.secret, b.code);
+      if (st < 0) return json(res, 400, { error: "bad_code", message: "That code didn't match. Check the phone's time is set automatically, and type the newest code." });
+      u.totp = { secret: u.totpPending.secret, on: true, last: st, since: new Date().toISOString() }; delete u.totpPending;
+      await writeJson(FILES.users, users);
+      console.log(`${user} turned on two-step login.`);
+      return json(res, 200, { on: true });
+    }
+    if (p === "/api/two-step/off" && m === "POST") {
+      if (needUser()) return;
+      if (limited("2step:" + user, 10, 15 * 60e3)) return json(res, 429, { error: "rate_limited", message: "Too many tries. Wait a few minutes." });
+      const u = users.find(x => x.username === user), b = await readBody(req, 2000);
+      if (!checkPassword(u, String(b.password || ""))) return json(res, 400, { error: "bad_password", message: "Password is wrong." });
+      if (twoStepOn(u) && totp.check(u.totp.secret, b.code, u.totp.last ?? -1) < 0) return json(res, 400, { error: "bad_code", message: "That code didn't match." });
+      delete u.totp; delete u.totpPending;
+      await writeJson(FILES.users, users);
+      console.log(`${user} turned off two-step login.`);
+      return json(res, 200, { on: false });
+    }
+    const tm = p.match(/^\/api\/users\/([a-z0-9._-]{2,40})\/two-step$/);
+    if (tm && m === "DELETE") { // an admin resets it for someone who lost their phone
+      if (needAdmin()) return;
+      const u = users.find(x => x.username === tm[1]); if (!u) return json(res, 404, { error: "not_found" });
+      delete u.totp; delete u.totpPending;
+      await writeJson(FILES.users, users);
+      for (const [k, s2] of sessions) if (s2.username === u.username) sessions.delete(k); saveSessions();
+      console.log(`${user} reset two-step login for ${u.username}.`);
       return json(res, 200, { ok: true });
     }
     if (p === "/api/password" && m === "POST") {
@@ -1276,14 +1341,36 @@ server.listen(PORT, HOST, () => {
   backups.schedule();
   leadAlerts.scheduleSummary(() => ({ requests, site }));
   health.start(); health.schedule();
+  setTimeout(() => forgetOldCustomers().catch(e => console.error(`Privacy cleanup failed: ${e.message}`)), 60e3).unref();
+  setInterval(() => forgetOldCustomers().catch(e => console.error(`Privacy cleanup failed: ${e.message}`)), 86400e3).unref();
   // Every 5 minutes: remind staff about customers still waiting for a first call (see src/alerts.js).
   setInterval(async () => {
     try {
       const done = await leadAlerts.followUp(requests, site, d => openAt(site, d));
-      if (done.length) { const at = new Date().toISOString(); done.forEach(r => { r.remindedAt = at; }); await writeJson(FILES.requests, requests); }
+      const quoted = await leadAlerts.quoteFollowUp(requests, site, d => openAt(site, d));
+      if (done.length || quoted.length) {
+        const at = new Date().toISOString(); done.forEach(r => { r.remindedAt = at; }); quoted.forEach(r => { r.quoteRemindedAt = at; });
+        await writeJson(FILES.requests, requests);
+      }
     } catch (e) { console.error(`Follow-up reminder failed: ${e.message}`); }
   }, 5 * 60e3).unref();
 });
+/* Privacy: after 2 years, a request's personal details (name, phone, email, message, price-match
+   screenshot) are removed. What was rented, when, from which partner and for how much stays, so the
+   reports still add up. Runs a minute after start-up and then daily. */
+const KEEP_PERSONAL_DAYS = 730;
+async function forgetOldCustomers() {
+  const cut = Date.now() - KEEP_PERSONAL_DAYS * 86400e3; let n = 0;
+  for (const r of requests) {
+    if (r.anonymizedAt || !(new Date(r.createdAt).getTime() < cut)) continue;
+    r.name = "(removed after 2 years)";
+    for (const k of ["phone", "email", "message", "pickup", "bestTime", "company", "claim"]) delete r[k];
+    if (r.match) { removeProof(r.match.proof); delete r.match.proof; delete r.match.url; }
+    r.anonymizedAt = new Date().toISOString(); n++;
+  }
+  if (n) { await writeJson(FILES.requests, requests); console.log(`Privacy cleanup: removed the personal details from ${n} request${n === 1 ? "" : "s"} older than 2 years.`); }
+  return n;
+}
 // Is the store open at this moment (this PC's clock), going by the Hours in Business info?
 function openAt(site, d) {
   const DAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"], today = d.getDay(), mins = d.getHours() * 60 + d.getMinutes();

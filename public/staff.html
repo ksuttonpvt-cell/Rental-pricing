@@ -7,6 +7,12 @@
 <title>Staff – Rental Rates</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<!-- Installable on a phone's home screen as "Rentals" (the staff app). -->
+<link rel="manifest" href="/staff.webmanifest">
+<meta name="theme-color" content="#13294b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rentals">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,600..900&family=Inter:wght@400;500;600&display=swap">
@@ -54,6 +60,7 @@
     <p class="intro">Log in to change prices, build quotes and see quote requests.</p>
     <div class="field"><label for="l-user">Username</label><input id="l-user" autocomplete="username" required></div>
     <div class="field"><label for="l-pass">Password</label><input id="l-pass" type="password" autocomplete="current-password" required></div>
+    <div class="field" id="l-code-wrap" hidden><label for="l-code">6-digit code <span class="hint">(from the authenticator app on your phone)</span></label><input id="l-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9 ]*"></div>
     <div class="actions"><button class="btn primary" type="submit">Log in</button><span id="l-out" role="status"></span></div>
   </form>
 </main>
@@ -121,6 +128,10 @@
   <section data-panel="requests" class="panel" hidden>
     <h2>Quote requests</h2>
     <p class="intro">Requests visitors sent from the website. Totals are worked out with the prices at the time they sent it. <b>Ready to rent</b> means they want to go ahead; <b>Price match</b> shows the lower price they found, with their screenshot as proof.</p>
+    <p class="muted" style="font-size:13px;margin:-6px 0 10px">Privacy: after 2 years, a request's name, phone, email and message are removed automatically. What was rented and for how much stays for the reports.</p>
+    <details class="app-tip" id="app-tip"><summary>Put this on your phone's home screen</summary>
+      <p><b>iPhone:</b> open this page in Safari, tap the Share button, then <b>Add to Home Screen</b>.<br><b>Android:</b> open it in Chrome, tap <b>⋮</b>, then <b>Install app</b> (or <b>Add to Home screen</b>).</p>
+      <p class="muted">You get a "Rentals" icon that opens straight to this list, with Call and Text buttons on every request. Stay logged in on your own phone only.</p></details>
     <div class="actions" style="margin-bottom:12px">
       <label class="check" style="margin:0"><input type="checkbox" id="show-done"> Show finished requests</label>
       <button class="btn small" id="reload-req" type="button">Refresh</button>
@@ -400,6 +411,7 @@
         <div class="field"><label for="b-directPhone">Direct line <span class="hint">(optional)</span></label><input id="b-directPhone" data-s="directPhone" maxlength="40"></div>
         <div class="field"><label for="b-textPhone">Text number <span class="hint">(a cell phone that gets texts. Adds "Text us" buttons. Leave empty to hide them.)</span></label><input id="b-textPhone" data-s="textPhone" maxlength="40" inputmode="tel" placeholder="(303) 555-0123"></div>
         <div class="field"><label for="b-followUpHours">Follow-up reminder email <span class="hint">(when a customer is still waiting for a first call, during open hours)</span></label><select id="b-followUpHours" data-s="followUpHours"><option value="1">After 1 hour</option><option value="2">After 2 hours</option><option value="3">After 3 hours</option><option value="4">After 4 hours</option><option value="0">Off</option></select></div>
+        <div class="field"><label for="b-quoteFollowUpDays">Quote follow-up reminder <span class="hint">(a quote was sent but they haven't reserved or said no)</span></label><select id="b-quoteFollowUpDays" data-s="quoteFollowUpDays"><option value="1">After 1 day</option><option value="2">After 2 days</option><option value="3">After 3 days</option><option value="5">After 5 days</option><option value="0">Off</option></select></div>
         <div class="field"><label for="b-replyPromise">After a request, customers are told <span class="hint">(shown under "What happens next". Empty = "We'll call or text you within 2 business hours.")</span></label><input id="b-replyPromise" data-s="replyPromise" maxlength="160" placeholder="We'll call or text you within 2 business hours."></div>
         <div class="field"><label for="b-roadsidePhone">Toyota 24-hour roadside assistance <span class="hint">(towing covered up to 25 miles)</span></label><input id="b-roadsidePhone" data-s="roadsidePhone" maxlength="40"></div>
         <div class="field"><label for="b-startUrl">"Start your rental" link <span class="hint">(your rental software's form; leave blank and the button opens our "I'm ready to rent" form instead)</span></label><input id="b-startUrl" data-s="startUrl" type="url" maxlength="500" placeholder="https://"></div>
@@ -455,6 +467,10 @@
       <div class="actions"><button class="btn" type="submit">Add staff account</button><span id="u-out" role="status"></span></div>
     </form>
     </div>
+    <h3 style="margin-top:28px;font-size:20px">Two-step login</h3>
+    <p class="intro" style="margin:0 0 8px">Logging in then needs your password <b>and</b> a 6-digit code from an app on your phone (Google Authenticator, Microsoft Authenticator or Authy, all free). Someone who guesses or steals your password still can't get in.</p>
+    <div id="ts-box"><p class="muted">Loading…</p></div>
+    <span id="ts-out" role="status"></span>
     <h3 style="margin-top:28px;font-size:20px">Change your password</h3>
     <form id="pw-form" class="two" style="margin-top:10px;align-items:end">
       <div class="field"><label for="pw-old">Current password</label><input id="pw-old" type="password" required autocomplete="current-password"></div>

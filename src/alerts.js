@@ -189,6 +189,31 @@ module.exports = function alerts(Rates, log = console) {
     return r.ok ? due : [];
   }
 
+  /* Second follow-up: a quote was sent N days ago (Business info, default 2) and the customer hasn't
+     reserved or said no. One reminder per request, for quotes up to 14 days old, while the store is
+     open. Returns the requests it reminded about. */
+  async function quoteFollowUp(requests, site, isOpen, now = Date.now()) {
+    if (!configured()) return [];
+    const st = Rates.settingsOf(site), days = st.quoteFollowUpDays === undefined || st.quoteFollowUpDays === "" ? 2 : Number(st.quoteFollowUpDays);
+    if (!(days > 0) || !isOpen(new Date(now))) return [];
+    const quotedAt = r => { const h = (r.history || []).filter(x => x.stage === "quoted").slice(-1)[0]; return new Date(h ? h.at : r.createdAt).getTime(); };
+    const due = requests.filter(r => Rates.stageOf(r) === "quoted" && r.status !== "done" && !r.quoteRemindedAt && (r.phone || r.email)) // no way to reach them: skip
+      .filter(r => { const age = now - quotedAt(r); return age >= days * 86400e3 && age < 14 * 86400e3; })
+      .sort((a, b) => quotedAt(a) - quotedAt(b));
+    if (!due.length) return [];
+    const ago = r => { const d = Math.floor((now - quotedAt(r)) / 86400e3); return `${d} day${d === 1 ? "" : "s"} ago`; };
+    const lines = [
+      `${due.length === 1 ? "This customer got a quote" : `These ${due.length} customers got a quote`} but ${due.length === 1 ? "hasn't" : "haven't"} reserved yet. One more quick call or text often books them:`, "",
+      ...due.flatMap(r => [`• ${r.name}${r.lang === "es" ? " (Spanish)" : ""} · quote sent ${ago(r)}`, `  ${[r.phone, r.email].filter(Boolean).join(" · ")}`.trimEnd() || null,
+        ...(r.options || []).slice(0, 2).map(o => `  ${o.itemName}, ${Rates.lenName(o.days)}${o.start ? ` (${o.start} to ${o.end})` : ""}: ${Rates.fmt(o.total)}`), ""].filter(x => x !== null)),
+      "If they book, tap \"Reserved\". If they don't, tap \"Didn't rent\" and pick why.",
+      env("PUBLIC_URL") ? `Open: ${env("PUBLIC_URL").replace(/\/+$/, "")}/staff` : "",
+    ];
+    const short = `Quote follow-up: ${due[0].name}${due[0].phone ? " " + due[0].phone : ""}${due.length > 1 ? ` and ${due.length - 1} more haven't` : " hasn't"} reserved yet. One more call?`;
+    const r = await send(`Quote follow-up: ${due.length === 1 ? due[0].name : due.length + " customers"} ${due.length === 1 ? "hasn't" : "haven't"} reserved yet`, lines.join("\n").replace(/\n{3,}/g, "\n\n").trim(), short);
+    return r.ok ? due : [];
+  }
+
   // The alert for a new request: who, how to reach them, what they want, and where they came from.
   function newRequest(r, site, earlier = []) {
     if (!configured()) return;
@@ -213,7 +238,7 @@ module.exports = function alerts(Rates, log = console) {
   }
 
   return {
-    newRequest, send, dailySummary, summaryText, scheduleSummary, followUp,
+    newRequest, send, dailySummary, summaryText, scheduleSummary, followUp, quoteFollowUp,
     status: () => { const c = cfg(), at = summaryAt(); return { configured: configured(), to: c.to.map(mask), texts: c.textTo.map(mask), host: c.host, last, summary: { at: at ? `${at.h}:${String(at.m).padStart(2, "0")}` : null, last: lastSummary } }; },
   };
 };

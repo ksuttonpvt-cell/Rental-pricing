@@ -30,6 +30,7 @@
   function estRender() {
     const rows = estRows(); lastRows = rows;
     const r = rows[0];
+    try { if (!$("req-form").hidden) needDate(); } catch {} // (switching days/dates with the form open)
     // Holiday/busy-week pricing is by date: tell people pricing by number of days.
     { const up = est.view ? R.upcomingSeasons(R.settingsOf(est.view)) : [];
       const fmtD = iso => R.parseDate(iso).toLocaleDateString(window.SiteLang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -439,8 +440,15 @@
     $("r-send").textContent = ready ? "Send: I'm ready to rent" : "Send me the quote";
   }
   document.querySelectorAll('input[name="r-kind"]').forEach(r => r.addEventListener("change", setKind));
+  // Priced by number of days (no dates)? Ask for the pick-up date, so staff can check what's free
+  // (and date pricing applies) on the first call.
+  function needDate() {
+    const rows = builder.rows(), need = !!rows.length && rows.every(r => r.mode !== "dates");
+    $("r-date-wrap").hidden = !need; $("r-date").required = need; $("r-date").min = todayIso();
+    return need;
+  }
   function openForm(ready, focusId) {
-    $("req-form").hidden = false;
+    $("req-form").hidden = false; needDate();
     if (ready) $("r-ready").checked = true; else $("req-form").querySelector('input[value="quote"]').checked = true;
     setKind();
     $("req-form").scrollIntoView({ behavior: smooth(), block: "start" });
@@ -593,6 +601,8 @@
     $("r-send").disabled = true;
     const rows = builder.rows();
     if (!rows.length) { out.className = "note-err"; out.textContent = "Pick at least one vehicle first."; $("r-send").disabled = false; return; }
+    const pick = needDate() ? $("r-date").value : "";
+    if (needDate() && (!pick || pick < todayIso())) { out.className = "note-err"; out.textContent = "Please pick the date you need it."; $("r-date").focus(); $("r-send").disabled = false; return; }
     let match = null;
     try { match = await readMatch(); } catch (err) {
       out.className = "note-err";
@@ -609,7 +619,7 @@
           name, phone, email, message: $("r-msg").value.trim(), company: $("r-company").value, lang: window.SiteLang === "es" ? "es" : "en",
           ready: $("r-ready").checked, shuttle: !$("r-shuttle-wrap").hidden && $("r-shuttle").checked, ...(match ? { match } : {}),
           source: slug || "", combined: false,
-          options: rows.map(r => ({ itemId: r.item.id, model: r.model, mode: r.mode, days: r.days, start: r.start, end: r.end }))
+          options: rows.map(r => pick ? { itemId: r.item.id, model: r.model, mode: "dates", start: pick, end: R.addDaysIso(pick, r.days) } : { itemId: r.item.id, model: r.model, mode: r.mode, days: r.days, start: r.start, end: r.end })
         })
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "failed");

@@ -34,10 +34,14 @@
   $("login-form").addEventListener("submit", async e => {
     e.preventDefault();
     try {
-      me = await api("/api/login", { method: "POST", body: { username: $("l-user").value.trim(), password: $("l-pass").value } });
-      $("l-pass").value = "";
+      me = await api("/api/login", { method: "POST", body: { username: $("l-user").value.trim(), password: $("l-pass").value, code: $("l-code").value.trim() } });
+      $("l-pass").value = ""; $("l-code").value = ""; $("l-code-wrap").hidden = true;
       start();
-    } catch (err) { say($("l-out"), err.status === 429 ? "Too many tries. Wait a few minutes." : "Wrong username or password."); }
+    } catch (err) {
+      const e2 = err.data && err.data.error;
+      if (e2 === "code_needed" || e2 === "bad_code") { $("l-code-wrap").hidden = false; $("l-code").value = ""; $("l-code").focus(); }
+      say($("l-out"), err.status === 429 ? "Too many tries. Wait a few minutes." : e2 === "code_needed" ? "Now type the 6-digit code from your authenticator app." : e2 === "bad_code" ? "That code didn't match. Type the newest code from the app." : "Wrong username or password.");
+    }
   });
   $("logout").addEventListener("click", async () => { try { await api("/api/logout", { method: "POST" }); } catch {} showLogin(); });
 
@@ -49,6 +53,8 @@
     document.querySelectorAll("[data-admin]").forEach(el => el.hidden = !me.admin);
     await loadSite();
     loadRequests();
+    // Opened from the phone's home-screen icon: go straight to the requests.
+    if (new URLSearchParams(location.search).get("app") === "1" || matchMedia("(display-mode: standalone)").matches) { const t = document.querySelector('.sb-nav [data-tab="requests"]'); if (t) t.click(); }
   }
   async function loadSite() {
     site = await api("/api/site");
@@ -88,6 +94,7 @@
     if (t.dataset.tab === "report") openReport();
     if (t.dataset.tab === "quotes") drawLogBox();
     if (t.dataset.tab === "accounts" && me.admin) loadUsers();
+    if (t.dataset.tab === "accounts") loadTwoStep();
     if (t.dataset.tab === "server") openServerTab();
     if (t.dataset.tab === "design") openDesign();
     if (t.dataset.tab === "kiosk") openKiosk();
@@ -321,6 +328,7 @@
       return `<article class="req ${r.status !== "done" ? "new" : ""}" data-id="${R.esc(r.id)}">
         <div class="req-head"><h3>${R.esc(r.name)}${r.ready ? `<span class="rtag ready">Ready to rent</span>` : ""}${r.match ? `<span class="rtag match">Price match</span>` : ""}${r.info ? `<span class="rtag">Question</span>` : ""}${r.origin === "desk" ? `<span class="rtag desk">Kiosk</span>` : ""}${r.lang === "es" && r.origin !== "desk" ? `<span class="rtag">Spanish</span>` : ""}${returningTag(r)}${r.claim ? `<span class="rtag">Insurance</span>` : ""}${r.callback ? `<span class="rtag ready">Call me back${r.bestTime && r.bestTime !== "anytime" ? ` · ${R.esc(r.bestTime)}` : ""}</span>` : ""}</h3><span class="muted">${new Date(r.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} · ${R.esc(src)}</span></div>
         <p>${[r.phone, r.email].filter(Boolean).map(R.esc).join(" · ")}</p>
+        ${r.phone ? `<div class="req-quick"><a class="btn small" data-act="call" href="tel:${R.esc(r.phone.replace(/[^\d+]/g, ""))}">Call</a>${r.phone.replace(/\D/g, "").length >= 10 ? `<a class="btn small" data-act="text" href="${R.esc(replySms(r))}">Text ${r.lang === "es" ? "them (Spanish)" : "them"}</a>` : ""}${r.email ? `<a class="btn small ghost" href="mailto:${R.esc(r.email)}">Email</a>` : ""}</div>` : ""}
         <ul class="money">${(r.options || []).map((o, i) => `<li>Option ${i + 1}: ${R.esc(o.model ? o.model + " · " : "")}${R.esc(o.itemName)}, ${R.esc(R.lenName(o.days))}${o.mode === "dates" && o.start ? ` (${R.esc(R.niceDate(o.start))} to ${R.esc(R.niceDate(o.end))})` : ""}: <b>${R.fmt(o.total)}</b></li>`).join("")}
           ${r.combined ? `<li>Renting all together: <b>${R.fmt((r.options || []).reduce((s, o) => s + o.total, 0))}</b></li>` : ""}</ul>
         ${r.origin === "desk" ? deskHtml(r) : ""}
@@ -330,7 +338,6 @@
         ${trackHtml(r)}
         <div class="actions">
           <button class="btn small" data-act="quote">Open in quote builder</button>
-          ${r.phone && r.phone.replace(/\D/g, "").length >= 10 ? `<a class="btn small" data-act="text" href="${R.esc(replySms(r))}">Text ${r.lang === "es" ? "them (Spanish)" : "them"}</a>` : ""}
           <button class="btn small" data-act="${r.status === "done" ? "reopen" : "done"}">${r.status === "done" ? "Mark as new" : "Mark as finished"}</button>
           <button class="btn small danger" data-act="delete">Delete</button>
         </div>
@@ -355,7 +362,7 @@
       return;
     }
     const b = e.target.closest("[data-act]"); if (!b) return;
-    if (b.dataset.act === "text") return; // the link opens the texting app by itself
+    if (b.dataset.act === "text" || b.dataset.act === "call") return; // the link opens the phone or texting app by itself
     const card = b.closest("[data-id]"); const r = requests.find(x => x.id === card.dataset.id);
     if (b.dataset.act === "lost-open") { const f = card.querySelector("[data-lost]"); f.hidden = false; f.querySelector("button").focus(); return; }
     if (b.dataset.act === "lost-cancel") { card.querySelector("[data-lost]").hidden = true; return; }
@@ -1212,8 +1219,9 @@
   /* Accounts */
   async function loadUsers() {
     const { users } = await api("/api/users");
-    $("users-table").innerHTML = `<thead><tr><th>Username</th><th>Admin</th><th>Added</th><th></th></tr></thead><tbody>${users.map(u => `<tr><td>${R.esc(u.username)}${u.username === me.username ? " (you)" : ""}</td>
+    $("users-table").innerHTML = `<thead><tr><th>Username</th><th>Admin</th><th>Two-step</th><th>Added</th><th></th></tr></thead><tbody>${users.map(u => `<tr><td>${R.esc(u.username)}${u.username === me.username ? " (you)" : ""}</td>
       <td>${u.username === me.username ? "Yes" : `<label class="check" style="margin:0"><input type="checkbox" data-admin-user="${R.esc(u.username)}" ${u.admin ? "checked" : ""}> Admin</label>`}</td>
+      <td>${u.twoStep ? `On${u.username === me.username ? "" : ` <button class="btn small ghost" data-reset-2step="${R.esc(u.username)}" title="For someone who lost their phone">Reset</button>`}` : `<span class="muted">Off</span>`}</td>
       <td>${u.createdAt ? new Date(u.createdAt).toLocaleDateString() : ""}</td><td>${u.username === me.username ? "" : `<button class="btn small danger" data-user="${R.esc(u.username)}">Remove</button>`}</td></tr>`).join("")}</tbody>`;
   }
   $("users-table").addEventListener("change", async e => {
@@ -1222,6 +1230,12 @@
     catch (err) { c.checked = !c.checked; say($("u-out"), err.message); }
   });
   $("users-table").addEventListener("click", async e => {
+    const rb = e.target.closest("[data-reset-2step]");
+    if (rb) {
+      if (!rb.dataset.armed) { rb.dataset.armed = "1"; rb.textContent = "Click again to reset"; return; }
+      try { await api(`/api/users/${encodeURIComponent(rb.dataset.reset2step)}/two-step`, { method: "DELETE" }); say($("u-out"), `Two-step login reset for ${rb.dataset.reset2step}. They log in with their password and can turn it on again.`, true); } catch (err) { say($("u-out"), err.message); }
+      loadUsers(); return;
+    }
     const b = e.target.closest("[data-user]"); if (!b) return;
     if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Click again to remove"; return; }
     await api(`/api/users/${encodeURIComponent(b.dataset.user)}`, { method: "DELETE" }); loadUsers();
@@ -1230,6 +1244,39 @@
     e.preventDefault();
     try { await api("/api/users", { method: "POST", body: { username: $("u-name").value.trim(), password: $("u-pass").value, admin: $("u-admin").checked } }); $("add-user").reset(); say($("u-out"), "Added.", true); loadUsers(); }
     catch (err) { say($("u-out"), err.message); }
+  });
+  /* Two-step login for your own account. */
+  async function loadTwoStep() {
+    let on = false; try { on = (await api("/api/two-step")).on; } catch { return; }
+    $("ts-box").innerHTML = on
+      ? `<p><b class="k-on">On</b> for your account.</p>
+         <details><summary>Turn it off</summary><form id="ts-off" class="two" style="margin-top:10px;align-items:end">
+           <div class="field"><label for="ts-pw">Your password</label><input id="ts-pw" type="password" required autocomplete="current-password"></div>
+           <div class="field"><label for="ts-code-off">6-digit code</label><input id="ts-code-off" inputmode="numeric" autocomplete="one-time-code" required maxlength="8"></div>
+           <div class="actions"><button class="btn small danger" type="submit">Turn off two-step login</button></div></form></details>`
+      : `<p><b class="k-off">Off</b> for your account.</p><button class="btn" type="button" id="ts-start">Turn on two-step login</button>`;
+  }
+  $("ts-box").addEventListener("click", async e => {
+    if (!e.target.closest("#ts-start")) return;
+    try {
+      const r = await api("/api/two-step/setup", { method: "POST" });
+      $("ts-box").innerHTML = `<ol class="ts-steps">
+          <li>On your phone, open an authenticator app (or install Google Authenticator, Microsoft Authenticator or Authy, all free).</li>
+          <li>Tap <b>+</b> / <b>Add account</b> and scan this code:<div class="ts-qr">${qrSvg(r.uri)}</div>
+            <span class="muted" style="font-size:13px">Can't scan? Choose "Enter a setup key" and type: <span class="mono">${R.esc(r.secret.replace(/(.{4})/g, "$1 ").trim())}</span></span></li>
+          <li>Type the 6-digit code the app shows:
+            <form id="ts-confirm" class="ts-confirm"><input id="ts-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required aria-label="6-digit code"><button class="btn primary" type="submit">Turn on</button></form></li>
+        </ol>`;
+      $("ts-code").focus();
+    } catch (err) { say($("ts-out"), err.message); }
+  });
+  $("ts-box").addEventListener("submit", async e => {
+    e.preventDefault();
+    try {
+      if (e.target.id === "ts-confirm") { await api("/api/two-step/confirm", { method: "POST", body: { code: $("ts-code").value } }); say($("ts-out"), "Two-step login is on. Next time you log in, you'll be asked for a code.", true); }
+      if (e.target.id === "ts-off") { await api("/api/two-step/off", { method: "POST", body: { password: $("ts-pw").value, code: $("ts-code-off").value } }); say($("ts-out"), "Two-step login is off.", true); }
+      loadTwoStep(); if (me.admin) loadUsers();
+    } catch (err) { say($("ts-out"), err.message); }
   });
   $("pw-form").addEventListener("submit", async e => {
     e.preventDefault();

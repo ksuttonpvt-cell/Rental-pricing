@@ -926,3 +926,24 @@ html.gate .starter-q { font-size: 22px; }
 .gbp-card img { width: 120px; height: 90px; object-fit: cover; border-radius: 8px; flex: none; }
 .gbp-card p { margin: 0 0 6px; }
 .mono { font-family: ui-monospace, monospace; word-break: break-all; }
+
+.ts-steps { display: grid; gap: 12px; padding-left: 20px; max-width: 560px; }
+.ts-qr { width: 200px; height: 200px; margin: 10px 0; padding: 8px; background: #fff; border-radius: 8px; }
+.ts-qr svg { width: 100%; height: 100%; }
+.ts-confirm { display: flex; gap: 8px; margin-top: 8px; }
+.ts-confirm input { width: 140px; font-size: 20px; letter-spacing: 4px; }
+
+.app-tip { margin: 0 0 12px; font-size: 14px; }
+.app-tip summary { cursor: pointer; font-weight: 600; }
+@media (min-width: 900px) { .app-tip { display: none; } }
+/* Staff on a phone: bigger buttons on request cards, easy to tap with a thumb. */
+@media (max-width: 760px) {
+  .req .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .req .actions .btn { padding-block: 12px; font-size: 15px; text-align: center; justify-content: center; }
+  .req, .req .track, .req .track-row { min-width: 0; max-width: 100%; }
+  .req .steps { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; min-width: 0; max-width: 100%; }
+  .req-quick .btn { flex: 1; padding-block: 12px; font-size: 15px; justify-content: center; }
+  .req .step { flex: none; padding-block: 10px; }
+}
+
+.req-quick { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }

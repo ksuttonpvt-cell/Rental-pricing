@@ -48,6 +48,19 @@ module.exports = function health({ dataDir, backups, alerts, log = console }) {
     for (let i = 1; i <= 7; i++) { const d = new Date(now - i * DAY); if (!days.has(dayKey(d))) missing.push(d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })); }
     if (missing.length) problems.push(`Backups missing for ${missing.length} day${missing.length === 1 ? "" : "s"} (${missing.join(", ")}). The PC was probably off or asleep at night.`);
     lines.push(`Backups: ${days.size} of the last 7 days backed up${list[0] ? ` (latest ${when(list[0].at)})` : ""}.`);
+    // Restore test: open the newest backup and check every file in it reads back complete.
+    if (list[0]) {
+      const bad = [], got = {};
+      for (const f of ["site.json", "requests.json", "users.json"]) {
+        try {
+          const v = JSON.parse(fs.readFileSync(path.join(backups.dir, list[0].name, f), "utf8"));
+          const ok = f === "site.json" ? Array.isArray(v.sections) && v.settings : Array.isArray(v);
+          if (!ok) bad.push(f); else got[f] = f === "site.json" ? v.sections.reduce((s, x) => s + (x.items || []).length, 0) : v.length;
+        } catch (e) { if (!(f === "requests.json" && e.code === "ENOENT")) bad.push(f); }
+      }
+      if (bad.length) problems.push(`The newest backup didn't open cleanly (${bad.join(", ")}). Make a new backup in Staff → Server and check again.`);
+      else lines.push(`Restore test: the newest backup opens fine (${got["site.json"]} prices, ${got["requests.json"] ?? 0} requests, ${got["users.json"]} staff login${got["users.json"] === 1 ? "" : "s"}).`);
+    }
     let copy = null; try { copy = backups.copyStatus(); } catch {}
     if (copy && copy.on) {
       if (copy.last && copy.last.ok === false) problems.push(`The second backup copy failed: ${copy.last.error || "unknown error"}. Check that the backup folder (OneDrive, USB drive) is there.`);
