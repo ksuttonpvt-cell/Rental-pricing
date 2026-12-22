@@ -31,20 +31,7 @@ module.exports = function seo(Rates) {
     return m ? { streetAddress: m[1], addressLocality: m[2], addressRegion: m[3], postalCode: m[4], addressCountry: "US" } : null;
   }
   // "M-F 7 am to 6 pm | Saturday 8 am to 5 pm | Sunday - CLOSED" -> ["Mo-Fr 07:00-18:00", "Sa 08:00-17:00"]
-  function hours(site) {
-    const DAY = { m: "Mo", mo: "Mo", mon: "Mo", monday: "Mo", t: "Tu", tu: "Tu", tue: "Tu", tues: "Tu", tuesday: "Tu", w: "We", we: "We", wed: "We", wednesday: "We", th: "Th", thu: "Th", thur: "Th", thurs: "Th", thursday: "Th", f: "Fr", fr: "Fr", fri: "Fr", friday: "Fr", sa: "Sa", sat: "Sa", saturday: "Sa", su: "Su", sun: "Su", sunday: "Su" };
-    const t24 = (h, mi, ap) => { h = Number(h) % 12 + (/p/i.test(ap) ? 12 : 0); return `${String(h).padStart(2, "0")}:${mi ? mi.slice(1) : "00"}`; };
-    const out = [];
-    for (const part of String(st(site).hours || "").split(/\||\n|;/)) {
-      if (/closed/i.test(part)) continue;
-      const tm = part.match(/(\d{1,2})(:\d\d)?\s*(am|pm)\s*(?:to|-|–)\s*(\d{1,2})(:\d\d)?\s*(am|pm)/i);
-      const dm = part.slice(0, tm ? tm.index : 0).toLowerCase().match(/([a-z]+)\s*(?:-|–|to)\s*([a-z]+)|([a-z]+)/);
-      if (!tm || !dm) continue;
-      const days = dm[3] ? DAY[dm[3]] : DAY[dm[1]] && DAY[dm[2]] ? `${DAY[dm[1]]}-${DAY[dm[2]]}` : null;
-      if (days) out.push(`${days} ${t24(tm[1], tm[2], tm[3])}-${t24(tm[4], tm[5], tm[6])}`);
-    }
-    return out;
-  }
+  const hours = site => Rates.hoursSpec(st(site));
 
   const urlOf = (slug, lang) => lang === "es" ? `${ORIGIN}/es${slug ? "/" + slug : ""}` : `${ORIGIN}/${slug || ""}`;
   // Spanish titles and descriptions for the /es pages.

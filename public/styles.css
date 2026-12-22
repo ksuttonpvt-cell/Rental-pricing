@@ -954,3 +954,30 @@ html.gate .starter-q { font-size: 22px; }
 .ow-steps { display: grid; gap: 8px; padding-left: 20px; }
 
 .photo-stock { font-size: 12px; font-weight: 600; color: #8a5a00; background: #fff4d6; border-radius: 999px; padding: 3px 9px; }
+
+.fleet-warn { margin: 6px 0 0; padding: 8px 12px; border-radius: 8px; background: #fff4d6; color: #6b4500; font-size: 14px; font-weight: 600; }
+
+/* Fleet calendar */
+.cal-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line, #e3e6ea); border-radius: 10px; margin-top: 10px; }
+.cal { border-collapse: collapse; font-size: 13px; min-width: 100%; }
+.cal th, .cal td { border-bottom: 1px solid var(--line, #e3e6ea); padding: 6px 4px; text-align: center; min-width: 38px; }
+.cal thead th { font-weight: 600; line-height: 1.1; }
+.cal thead th small { display: block; font-weight: 500; color: #667; font-size: 11px; }
+.cal th.today { background: #13294b; color: #fff; border-radius: 6px; }
+.cal th.today small { color: #dfe6f2; }
+.cal .cal-name { text-align: left; position: sticky; left: 0; background: var(--card, #fff); min-width: 150px; padding-left: 10px; font-weight: 600; z-index: 1; }
+.cal .cal-name small { color: #667; font-weight: 500; }
+.cal td.free { background: #e8f6ec; color: #1d6b35; }
+.cal td.last { background: #fff4d6; color: #7a5200; font-weight: 600; }
+.cal td.full { background: #fde2e2; color: #a01818; font-weight: 700; }
+.cal td.over { background: #c8102e; color: #fff; font-weight: 700; }
+.cal td.used { background: #eef1f5; }
+.cal td.closed { background-image: repeating-linear-gradient(135deg, transparent 0 5px, rgba(0,0,0,.06) 5px 7px); }
+.cal-key { display: inline-block; padding: 1px 8px; border-radius: 999px; margin-right: 4px; }
+.cal-key.free { background: #e8f6ec; } .cal-key.last { background: #fff4d6; } .cal-key.full { background: #fde2e2; } .cal-key.over { background: #c8102e; color: #fff; }
+.fleet-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 16px; }
+.fleet-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+.fleet-row input { width: 80px; }
+.cal-items { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.cal-items li { font-size: 14px; }
+.req.flash { outline: 3px solid #f2b705; outline-offset: 2px; }

@@ -41,7 +41,7 @@
     return Object.assign({
       businessName: "", tagline: "", phone: "", email: "", address: "", hours: "", mapUrl: "",
       weeklyDiscount: 30, fuelPerGallon: 10, terms: "", contact: "",
-      directPhone: "", roadsidePhone: "(800) 444-4195", textPhone: "", replyPromise: "", reviews: "", followUpHours: 2, quoteFollowUpDays: 2,
+      directPhone: "", roadsidePhone: "(800) 444-4195", textPhone: "", replyPromise: "", reviews: "", followUpHours: 2, quoteFollowUpDays: 2, closedDates: "",
       // Link to the rental software's own booking form. Blank: "Start your rental" opens our "I'm ready to rent" form.
       startUrl: "", startLabel: "Start your rental",
       // Shown in the estimator with links to other rental companies. Blank turns price matching off.
@@ -714,6 +714,112 @@
       for (const [sel, key] of Object.entries(map)) if (el.matches(sel)) return send(key);
     }, true);
   }
+  /* ----- Fleet calendar: how many of each vehicle are reserved on each day -----
+     settings.fleet = { "compacts & sedans": 3, ... } (how many the store owns, by vehicle name).
+     A Reserved request holds one vehicle from its pick-up day up to (not including) its return day. */
+  const fleetKey = s => String(s || "").trim().toLowerCase();
+  const resItemOf = r => String((r && r.resItem) || (((r && r.options) || [])[0] || {}).itemName || "");
+  // (today: a reservation past its return date that isn't marked Completed is still out, so it
+  // keeps its vehicle through today.)
+  function resDays(r, today) {
+    if (!r || !/^\d{4}-\d{2}-\d{2}$/.test(String(r.pickUpDate || ""))) return [];
+    let end = r.returnDate && r.returnDate > r.pickUpDate ? r.returnDate : addDaysIso(r.pickUpDate, 1); const out = [];
+    if (today && r.returnDate && end <= today && r.pickUpDate <= today) end = addDaysIso(today, 1);
+    for (let d = r.pickUpDate; d < end && out.length < 120; d = addDaysIso(d, 1)) out.push(d);
+    return out;
+  }
+  // { "compacts & sedans": { "2026-12-28": [request, ...] } } for the days from `from` (YYYY-MM-DD).
+  function fleetUse(requests, from, days, today = storeNow().iso) {
+    const to = addDaysIso(from, days), use = {};
+    for (const r of requests || []) {
+      if (stageOf(r) !== "reserved") continue;
+      const name = fleetKey(resItemOf(r)); if (!name) continue;
+      for (const d of resDays(r, today)) if (d >= from && d < to) ((use[name] = use[name] || {})[d] = use[name][d] || []).push(r);
+    }
+    return use;
+  }
+  // Days each counted vehicle is fully reserved: { "compacts & sedans": ["2026-12-28", ...] }.
+  function fullDates(requests, st, from, days) {
+    const fleet = (st && st.fleet) || {}, out = {};
+    for (const [name, byDay] of Object.entries(fleetUse(requests, from, days))) {
+      const n = Number(fleet[name]) || 0; if (!n) continue;
+      const full = Object.keys(byDay).filter(d => byDay[d].length >= n).sort();
+      if (full.length) out[name] = full;
+    }
+    return out;
+  }
+  // Is this vehicle fully reserved on any day from start up to end (visitor estimate, by date)?
+  function fullFor(st, item, start, end) {
+    const full = ((st && st.fullDates) || {})[fleetKey(item && item.name)];
+    if (!full || !start) return "";
+    const stop = end && end > start ? end : addDaysIso(start, 1);
+    for (let d = start; d < stop; d = addDaysIso(d, 1)) if (full.includes(d)) return d;
+    return "";
+  }
+
+  /* ----- Opening hours and closed days (the store's own time zone) ----- */
+  const STORE_TZ = "America/Denver";
+  function hoursSpec(st) {
+    const DAY = { m: "Mo", mo: "Mo", mon: "Mo", monday: "Mo", t: "Tu", tu: "Tu", tue: "Tu", tues: "Tu", tuesday: "Tu", w: "We", we: "We", wed: "We", wednesday: "We", th: "Th", thu: "Th", thur: "Th", thurs: "Th", thursday: "Th", f: "Fr", fr: "Fr", fri: "Fr", friday: "Fr", sa: "Sa", sat: "Sa", saturday: "Sa", su: "Su", sun: "Su", sunday: "Su" };
+    const t24 = (h, mi, ap) => { h = Number(h) % 12 + (/p/i.test(ap) ? 12 : 0); return `${String(h).padStart(2, "0")}:${mi ? mi.slice(1) : "00"}`; };
+    const out = [];
+    for (const part of String(st.hours || "").split(/\||\n|;/)) {
+      if (/closed/i.test(part)) continue;
+      const tm = part.match(/(\d{1,2})(:\d\d)?\s*(am|pm)\s*(?:to|-|–)\s*(\d{1,2})(:\d\d)?\s*(am|pm)/i);
+      const dm = part.slice(0, tm ? tm.index : 0).toLowerCase().match(/([a-z]+)\s*(?:-|–|to)\s*([a-z]+)|([a-z]+)/);
+      if (!tm || !dm) continue;
+      const days = dm[3] ? DAY[dm[3]] : DAY[dm[1]] && DAY[dm[2]] ? `${DAY[dm[1]]}-${DAY[dm[2]]}` : null;
+      if (days) out.push(`${days} ${t24(tm[1], tm[2], tm[3])}-${t24(tm[4], tm[5], tm[6])}`);
+    }
+    return out;
+  }
+
+  const DOW = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+  // Hours for a weekday (0 = Sunday): { open: "07:00", close: "18:00" }, or null when closed.
+  function dayHours(st, dow) {
+    for (const h of hoursSpec(st)) {
+      const m = /^(\w\w)(?:-(\w\w))? (\d\d:\d\d)-(\d\d:\d\d)$/.exec(h); if (!m) continue;
+      const a = DOW.indexOf(m[1]), b = m[2] ? DOW.indexOf(m[2]) : a;
+      if (a <= b ? dow >= a && dow <= b : dow >= a || dow <= b) return { open: m[3], close: m[4] };
+    }
+    return null;
+  }
+  // Closed dates from Business info: one per line, "2026-12-24 Christmas Eve" or "12-25 Christmas" (every year).
+  const closedDatesOf = st => String(st.closedDates || "").split("\n").map(l => l.trim()).filter(Boolean)
+    .map(l => { const m = /^(\d{4}-)?(\d{2}-\d{2})\b\s*(.*)$/.exec(l); return m ? { date: (m[1] || "") + m[2], yearly: !m[1], name: m[3].trim() } : null; }).filter(Boolean);
+  // Is the store closed all day on this date (YYYY-MM-DD)? Returns why ("Sundays", "Christmas"), or "".
+  function closedOn(st, iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ""))) return "";
+    const c = closedDatesOf(st).find(x => x.yearly ? iso.slice(5) === x.date : iso === x.date);
+    if (c) return c.name || niceDate(iso);
+    if (!hoursSpec(st).length) return ""; // no hours set: don't guess
+    const dow = parseDate(iso).getUTCDay();
+    return dayHours(st, dow) ? "" : ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"][dow];
+  }
+  // The store's date and minutes right now, in its own time zone (visitors may be anywhere).
+  function storeNow(d = new Date()) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: STORE_TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map(x => [x.type, x.value]));
+    return { iso: `${p.year}-${p.month}-${p.day}`, mins: Number(p.hour) % 24 * 60 + Number(p.minute) };
+  }
+  const clock = hm => { const [h, m] = hm.split(":").map(Number); return `${h % 12 || 12}${m ? ":" + String(m).padStart(2, "0") : ""} ${h < 12 ? "am" : "pm"}`; };
+  // Open right now? If not, when it next opens: { open: false, when: "8 am on Saturday" }.
+  function openNow(st, d = new Date()) {
+    if (!hoursSpec(st).length) return { open: true };
+    const now = storeNow(d);
+    for (let i = 0; i < 14; i++) {
+      const iso = addDaysIso(now.iso, i), h = closedOn(st, iso) ? null : dayHours(st, parseDate(iso).getUTCDay());
+      if (!h) continue;
+      const [oh, om] = h.open.split(":").map(Number), [ch, cm] = h.close.split(":").map(Number);
+      if (i === 0 && now.mins >= oh * 60 + om && now.mins < ch * 60 + cm) return { open: true };
+      if (i === 0 && now.mins >= ch * 60 + cm) continue;
+      const dow = parseDate(iso).getUTCDay();
+      const day = i === 0 ? "today" : i === 1 ? "tomorrow" : `on ${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][dow]}`;
+      const dayEs = i === 0 ? "hoy" : i === 1 ? "mañana" : `el ${["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"][dow]}`;
+      return { open: false, when: `${clock(h.open)} ${day}`, whenEs: `${dayEs} a las ${clock(h.open)}` };
+    }
+    return { open: false, when: "" };
+  }
+
   /* The visitor page's Questions section, built from Business info (also given to Google as FAQ
      data, see src/seo.js). Answers are a sentence, a list of sentences, or a list of {b, t}. */
   function faqItems(st) {
@@ -749,7 +855,7 @@
       if (!(navigator.sendBeacon && navigator.sendBeacon("/api/usage/step", body))) fetch("/api/usage/step", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
     } catch {}
   }
-  const api = { bgUrl, faqItems, trackStep, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

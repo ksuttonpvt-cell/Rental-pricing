@@ -95,6 +95,7 @@
     if (t.dataset.tab === "quotes") drawLogBox();
     if (t.dataset.tab === "accounts" && me.admin) loadUsers();
     if (t.dataset.tab === "accounts") loadTwoStep();
+    if (t.dataset.tab === "calendar") loadRequests().then(drawCalendar);
     if (t.dataset.tab === "server") openServerTab();
     if (t.dataset.tab === "design") openDesign();
     if (t.dataset.tab === "kiosk") openKiosk();
@@ -238,6 +239,50 @@
       ${r.email ? `<a class="btn small ghost" data-act="review-sent" href="mailto:${R.esc(r.email)}?subject=${encodeURIComponent(`Thank you from ${st.businessName || "us"}`)}&body=${msg}">Email</a>` : ""}
       ${r.reviewAskedAt ? `<span class="muted" style="font-size:12px">Asked ${R.esc(new Date(r.reviewAskedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }))}</span>` : ""}</div>`;
   }
+  /* Fleet calendar: reserved vehicles per day, against how many the store owns. */
+  let calFrom = 0; // weeks from this week
+  function drawCalendar() {
+    const st = R.settingsOf(site), fleet = st.fleet || {}, today = R.storeNow().iso;
+    const start = R.addDaysIso(today, calFrom * 7), DAYS = 21, days = Array.from({ length: DAYS }, (_, i) => R.addDaysIso(start, i));
+    const use = R.fleetUse(requests, start, DAYS);
+    const names = [...new Set([...R.allItems(R.pageView(site, "")).map(x => x.item.name), ...Object.keys(use).map(k => (requests.find(r => R.fleetKey(R.resItemOf(r)) === k) ? R.resItemOf(requests.find(r => R.fleetKey(R.resItemOf(r)) === k)) : k))])]
+      .filter((n, i, a) => a.findIndex(x => R.fleetKey(x) === R.fleetKey(n)) === i);
+    const head = d => { const x = R.parseDate(d); return `<th class="${d === today ? "today" : ""}${x.getUTCDay() === 0 ? " sun" : ""}"><small>${x.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })}</small>${x.getUTCDate()}</th>`; };
+    $("cal-grid").innerHTML = `<table class="cal"><thead><tr><th class="cal-name">${R.esc(R.parseDate(start).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" }))}</th>${days.map(head).join("")}</tr></thead><tbody>${names.map(n => {
+      const k = R.fleetKey(n), own = Number(fleet[k]) || 0;
+      return `<tr><th class="cal-name">${R.esc(n)}${own ? ` <small>(${own})</small>` : ""}</th>${days.map(d => {
+        const list = (use[k] || {})[d] || [], c = list.length, closed = R.closedOn(st, d);
+        const cls = !own ? (c ? "used" : "") : c > own ? "over" : c === own ? "full" : c === own - 1 && c ? "last" : "free";
+        return `<td class="${cls}${closed ? " closed" : ""}" title="${R.esc(list.map(r => r.name).join(", ") || (closed ? "Closed: " + closed : ""))}">${own || c ? `${c}${own ? "/" + own : ""}` : ""}</td>`;
+      }).join("")}</tr>`;
+    }).join("")}</tbody></table>`;
+    // Fleet counts
+    $("fleet-form").innerHTML = names.map(n => `<label class="fleet-row"><span>${R.esc(n)}</span><input type="number" min="0" max="999" step="1" inputmode="numeric" data-fleet="${R.esc(R.fleetKey(n))}" value="${Number(fleet[R.fleetKey(n)]) || ""}" placeholder="—"></label>`).join("");
+    $("fleet-auto").checked = st.autoFull !== false;
+    // Upcoming reservations: next 30 days, by pick-up date
+    const soon = requests.filter(r => R.stageOf(r) === "reserved")
+      .sort((a, b) => String(a.pickUpDate || "9").localeCompare(String(b.pickUpDate || "9")));
+    $("cal-list").innerHTML = soon.length ? `<ul class="cal-items">${soon.map(r => `<li><b>${R.esc(r.name)}</b> · ${R.esc(R.resItemOf(r) || "no vehicle")} · ${r.pickUpDate ? `${R.esc(R.niceDate(r.pickUpDate))}${r.returnDate ? ` to ${R.esc(R.niceDate(r.returnDate))}` : ""}` : `<span class="muted">no pick-up date yet</span>`}${r.returnDate && r.returnDate < today ? ` <span class="rtag">Past return date</span>` : ""} <button type="button" class="linkish" data-open-req="${R.esc(r.id)}">Open</button></li>`).join("")}</ul>` : `<p class="muted">No reservations yet. Mark a request <b>Reserved</b> in Requests and add its dates.</p>`;
+  }
+  $("cal-prev").addEventListener("click", () => { calFrom--; drawCalendar(); });
+  $("cal-next").addEventListener("click", () => { calFrom++; drawCalendar(); });
+  $("cal-today").addEventListener("click", () => { calFrom = 0; drawCalendar(); });
+  $("cal-list").addEventListener("click", e => {
+    const b = e.target.closest("[data-open-req]"); if (!b) return;
+    $("show-done").checked = false; document.querySelector('.sb-nav [data-tab="requests"]').click();
+    setTimeout(() => { const c = document.querySelector(`#req-list [data-id="${CSS.escape(b.dataset.openReq)}"]`); if (c) { c.scrollIntoView({ block: "start", behavior: "smooth" }); c.classList.add("flash"); } }, 400);
+  });
+  $("fleet-save").addEventListener("click", async () => {
+    const fleet = {}; $("fleet-form").querySelectorAll("[data-fleet]").forEach(i => { const n = Math.round(Number(i.value)); if (n > 0) fleet[i.dataset.fleet] = n; });
+    try { await saveSite(Object.assign({}, site, { settings: Object.assign({}, site.settings, { fleet, autoFull: $("fleet-auto").checked }) })); say($("fleet-out"), "Saved.", true); drawCalendar(); }
+    catch (err) { say($("fleet-out"), err.message); }
+  });
+  // Which vehicle a reservation holds (for the Calendar): the main price list's vehicles.
+  function vehSelect(cur) {
+    const names = [...new Set(R.allItems(R.pageView(site, "")).map(x => x.item.name))];
+    if (cur && !names.some(n => R.fleetKey(n) === R.fleetKey(cur))) names.unshift(cur);
+    return `<select data-resitem>${names.map(n => `<option ${R.fleetKey(n) === R.fleetKey(cur) ? "selected" : ""}>${R.esc(n)}</option>`).join("")}</select>`;
+  }
   function trackHtml(r) {
     const st = R.stageOf(r), last = (r.history || []).slice(-1)[0];
     const est = (r.options || [])[0];
@@ -254,6 +299,7 @@
       ${st === "reserved" ? `<div class="track-row wrap res-dates"><span class="track-l">Dates</span>
         <label>Pick-up <input type="date" data-resdate="pickUpDate" value="${R.esc(r.pickUpDate || "")}"></label>
         <label>Return <input type="date" data-resdate="returnDate" value="${R.esc(r.returnDate || "")}" min="${R.esc(r.pickUpDate || "")}"></label>
+        <label>Vehicle ${vehSelect(R.resItemOf(r))}</label>
         <span class="muted" style="font-size:12px">${r.pickUpDate ? "They'll be in the morning email on the day." : "Add the pick-up date so they show up in the morning email."}</span></div>` : ""}
       ${st === "completed" ? `<p class="done-line">Completed: <b>${R.esc(R.lenName(r.rentalDays || 0))}</b> · <b>${R.fmt(r.revenue || 0)}</b> confirmed revenue</p>${reviewHtml(r)}` : ""}
       <div class="complete-form" data-complete hidden>
@@ -267,16 +313,24 @@
         <label class="check" style="margin:0"><input type="checkbox" data-shuttle ${r.shuttle ? "checked" : ""}> Shuttle ride requested</label>
       </div>
       ${last && last.by && last.by !== "customer" ? `<p class="muted" style="font-size:12px;margin:0">Last step: ${R.esc(R.STAGE_NAMES[last.stage] || last.stage)} by ${R.esc(last.by)}, ${new Date(last.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</p>` : ""}
+      ${fleetWarn[r.id] ? `<p class="fleet-warn" role="alert">${R.esc(fleetWarn[r.id])}</p>` : ""}
       <span data-msg role="status"></span>
     </div>`;
   }
-  const patchReq = (id, body) => api(`/api/requests/${encodeURIComponent(id)}`, { method: "PATCH", body });
+  // Overbooking warnings from the server stay on the card after the list redraws.
+  const fleetWarn = {};
+  const patchReq = async (id, body) => {
+    const res = await api(`/api/requests/${encodeURIComponent(id)}`, { method: "PATCH", body });
+    if (res && res.warning) fleetWarn[id] = res.warning; else delete fleetWarn[id];
+    return res;
+  };
   $("req-list").addEventListener("change", async e => {
     const card = e.target.closest("[data-id]"); if (!card) return;
     const msg = card.querySelector("[data-msg]");
     try {
       if (e.target.matches("[data-ref]")) await patchReq(card.dataset.id, { source: e.target.value });
       else if (e.target.matches("[data-resdate]")) await patchReq(card.dataset.id, { [e.target.dataset.resdate]: e.target.value });
+      else if (e.target.matches("[data-resitem]")) await patchReq(card.dataset.id, { resItem: e.target.value });
       else if (e.target.matches("[data-shuttle]")) await patchReq(card.dataset.id, { shuttle: e.target.checked });
       else return;
       say(msg, "Saved.", true); loadRequests();
@@ -1432,6 +1486,12 @@
     catch (err) { say($("sum-out"), err.message); }
     finally { loadAlerts(); }
   });
+  $("weekly-send").addEventListener("click", async () => {
+    $("weekly-send").disabled = true; say($("weekly-out"), "Sending…", true);
+    try { await api("/api/server/test-weekly", { method: "POST" }); say($("weekly-out"), "Report sent. Check your email.", true); }
+    catch (err) { say($("weekly-out"), err.message); }
+    finally { $("weekly-send").disabled = false; }
+  });
   $("health-send").addEventListener("click", async () => {
     $("health-send").disabled = true; say($("health-out"), "Sending…", true);
     try { await api("/api/server/test-health", { method: "POST" }); say($("health-out"), "Health check sent. Check your email.", true); }
@@ -1474,6 +1534,40 @@
       <p style="font-size:14px;margin:6px 0 0">${s.contact ? `<b>${s.contact}</b> visit${s.contact === 1 ? "" : "s"} tapped Call or Text instead of the form. ` : ""}${worst && worst.lost > 0 ? `Biggest drop: <b>${pct(worst.lost, worst.lost + (s[rows.find(r => r[1] === worst.to)[0]]))}%</b> stop between \u201c${worst.from}\u201d and \u201c${worst.to}\u201d. ${HINT[worst.to] || ""}` : ""}</p>
       <p class="muted" style="font-size:12px;margin:4px 0 0">Each visit counts once per step. No names, cookies or addresses.</p>`;
   }
+  /* Make photos lighter: re-save each big uploaded photo in this browser, then the server swaps it in. */
+  $("ph-light").addEventListener("click", async () => {
+    const b = $("ph-light"); b.disabled = true; $("ph-list").innerHTML = "";
+    try {
+      // Every uploaded photo the site uses (not logos, not the built-in photos).
+      const used = new Set(), walk = (v, k) => { if (k === "logo") return; if (Array.isArray(v)) v.forEach(x => walk(x)); else if (v && typeof v === "object") Object.entries(v).forEach(([kk, x]) => walk(x, kk)); else if (typeof v === "string" && /^[a-f0-9]{16}\.(jpg|webp)$/.test(v)) used.add(v); };
+      walk(site);
+      if (!used.size) { say($("ph-out"), "No uploaded photos to do.", true); return; }
+      let saved = 0, done = 0;
+      for (const f of used) {
+        say($("ph-out"), `Working on photo ${done + 1} of ${used.size}…`, true);
+        const li = document.createElement("li"); $("ph-list").append(li);
+        try {
+          const got = await fetch(`/logos/${f}`);
+          if (!got.ok) { li.textContent = `A photo the site uses (${f}) is missing from this PC, so it was skipped.`; done++; continue; }
+          const blob = await got.blob();
+          const img = await createImageBitmap(blob);
+          const k = Math.min(1, 1100 / img.width), cv = document.createElement("canvas");
+          cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+          const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+          let url = cv.toDataURL("image/webp", 0.72);
+          if (!url.startsWith("data:image/webp")) url = cv.toDataURL("image/jpeg", 0.76); // browsers that can't make WebP
+          const newSize = Math.round(url.length * 0.75 - 30);
+          if (newSize > blob.size * 0.8) { li.textContent = `A photo (${Math.round(blob.size / 1024)} KB) is already light. Left as it is.`; done++; continue; }
+          const r = await api("/api/server/photo-swap", { method: "POST", body: { from: f, dataUrl: url } });
+          saved += blob.size - newSize; done++;
+          li.innerHTML = `<img src="/logos/${R.esc(r.file)}" alt="" style="height:36px;vertical-align:middle;border-radius:4px;margin-right:8px">${Math.round(blob.size / 1024)} KB → <b>${Math.round(newSize / 1024)} KB</b>, used in ${r.places} place${r.places === 1 ? "" : "s"}`;
+        } catch (err) { li.textContent = `A photo couldn't be done: ${err.message}`; done++; }
+      }
+      await loadSite();
+      say($("ph-out"), saved ? `Done. ${Math.round(saved / 1024)} KB lighter in total.` : "Done. Your photos were already light.", true);
+    } catch (err) { say($("ph-out"), err.message); }
+    finally { b.disabled = false; }
+  });
   $("ow-copy").addEventListener("click", async () => {
     try {
       const { code } = await api("/api/server/offline-worker");

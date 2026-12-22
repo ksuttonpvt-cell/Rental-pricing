@@ -316,6 +316,20 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time: closed dates for the holidays the banner already announces (Christmas and New Year's
+// Day), so pick-up dates, the follow-up reminders and the closed-now message know about them.
+{
+  const marker = path.join(DATA_DIR, ".closed-dates-1");
+  if (site && site.settings && !fs.existsSync(marker)) {
+    if (!String(site.settings.closedDates || "").trim()) {
+      site.settings.closedDates = "12-25 Christmas\n01-01 New Year's Day";
+      site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+      console.log("Added closed dates: Christmas and New Year's Day (Business info → Closed dates).");
+    }
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time: vehicles may now be driven anywhere in the United States, not only Colorado (asked for
 // by the owner). Only those exact lines are replaced, so other wording staff changed is kept.
 {
@@ -394,6 +408,8 @@ const offline = require("./src/offline")(Rates);
 const leadAlerts = require("./src/alerts")(Rates, console);
 // Weekly health check email (Mondays): backups, disk space, time the site was off, errors.
 const health = require("./src/health")({ dataDir: DATA_DIR, backups, alerts: leadAlerts, log: console });
+// The Monday business report email (requests, bookings, revenue, sources, drop-off). See src/weekly.js.
+const weekly = require("./src/weekly")({ Rates, alerts: leadAlerts, usage, log: console });
 // Passcode for the dealership kiosk (see src/kioskpass.js).
 const kioskPass = require("./src/kioskpass")(DATA_DIR);
 // Search engine tags, sitemap and robots.txt (see src/seo.js).
@@ -503,6 +519,40 @@ function traffic() {
 function isHttps(req) { return TRUST_PROXY ? (req.headers["x-forwarded-proto"] || "").includes("https") : !!req.socket.encrypted; }
 // Browsers that have logged into the staff side are left out of the visit counts (staff checking
 // the site aren't customers). The mark stays after logging out.
+/* New-device alert: each browser that logs in gets its own random id (a cookie). A login from a
+   browser that user hasn't logged in from before sends an email to the alert addresses, so a
+   stolen password gets noticed. A user's very first login after this was added is just noted. */
+function deviceName(ua) {
+  ua = String(ua || "");
+  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android phone" : /Windows/.test(ua) ? "Windows computer" : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux computer" : "device";
+  const br = /Edg\//.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /Firefox|FxiOS/.test(ua) ? "Firefox" : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "";
+  return br ? `${os} (${br})` : os;
+}
+async function noteDevice(req, u) {
+  let dev = getCookie(req, "rt_dev");
+  if (!/^[A-Za-z0-9_-]{24,64}$/.test(dev || "")) dev = crypto.randomBytes(24).toString("base64url");
+  const h = tokenHash(dev), now = new Date().toISOString(), name = deviceName(req.headers["user-agent"]);
+  u.devices = Array.isArray(u.devices) ? u.devices : [];
+  const known = u.devices.find(d => d.h === h);
+  if (known) known.last = now;
+  else {
+    const first = !u.devices.length;
+    u.devices.push({ h, name, first: now, last: now });
+    u.devices = u.devices.sort((a, b) => String(b.last).localeCompare(String(a.last))).slice(0, 20);
+    if (!first && !/^(off|no|0|false)$/i.test(String(process.env.NEW_DEVICE_ALERTS || ""))) {
+      const where = [req.headers["cf-ipcity"], req.headers["cf-region"], req.headers["cf-ipcountry"]].filter(Boolean).map(x => String(x).slice(0, 40)).join(", ");
+      const when = new Date().toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      leadAlerts.send(`New staff login: ${u.username} on a new ${name}`,
+        [`${u.username} just logged in to the rentals staff site from a phone or computer it hasn't been used on before:`, "",
+          `• Device: ${name}`, `• When: ${when}`, where ? `• Where (roughly): ${where}` : null, "",
+          "If this was you or someone you know, there's nothing to do.",
+          `If not: change ${u.username}'s password right away (Staff → Accounts), and turn on two-step login.`].filter(x => x !== null).join("\n"),
+        `New staff login: ${u.username} on a new ${name} at ${when}. Not you? Change the password.`).catch(() => {});
+    }
+  }
+  await writeJson(FILES.users, users);
+  return `rt_dev=${dev}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${400 * 86400}${isHttps(req) ? "; Secure" : ""}`;
+}
 function staffMarkCookie(req) { return `rt_staff=1; Path=/; SameSite=Lax; Max-Age=${400 * 86400}${isHttps(req) ? "; Secure" : ""}`; }
 const staffBrowser = req => getCookie(req, "rt_staff") === "1" || !!(getCookie(req, "sid") && currentUser(req));
 function sessionCookie(req, token, maxAge) {
@@ -615,7 +665,10 @@ function cleanSite(input, version) {
   const s = Rates.settingsOf(input);
   const settings = {
     businessName: str(s.businessName, 100), tagline: str(s.tagline, 120), phone: str(s.phone, 40),
-    email: str(s.email, 120), address: str(s.address, 300), hours: str(s.hours, 400),
+    email: str(s.email, 120), address: str(s.address, 300), hours: str(s.hours, 400), closedDates: str(s.closedDates, 1000),
+    // Fleet calendar: how many of each vehicle the store owns (by name), and whether the website says when one is fully reserved.
+    fleet: Object.fromEntries(Object.entries(s.fleet && typeof s.fleet === "object" ? s.fleet : {}).slice(0, 60).map(([k, v]) => [Rates.fleetKey(str(k, 80)), Math.round(Number(v))]).filter(([k, v]) => k && v > 0 && v < 1000)),
+    autoFull: s.autoFull !== false && s.autoFull !== "false",
     mapUrl: /^https:\/\//.test(str(s.mapUrl, 500)) ? str(s.mapUrl, 500) : "",
     weeklyDiscount: num(s.weeklyDiscount, 0, 100), fuelPerGallon: num(s.fuelPerGallon, 0, 1000),
     terms: str(s.terms, 600), contact: str(s.contact, 300),
@@ -700,8 +753,24 @@ function cleanSite(input, version) {
 const PRIVATE_LOCATION = ["contact", "phone", "email", "notes", "active", "addedAt"];
 // What logged-out visitors get. "Only at Corwin" pages (like service rental prices) are left out,
 // except for the kiosk (?for=desk), which runs at the dealership.
+// After a reservation changes: more of that vehicle reserved on some day than the store owns?
+function fleetWarning(r) {
+  if (!r || Rates.stageOf(r) !== "reserved" || !r.pickUpDate) return {};
+  const name = Rates.resItemOf(r), n = Number((Rates.settingsOf(site).fleet || {})[Rates.fleetKey(name)]) || 0;
+  if (!n) return {};
+  const days = Rates.resDays(r), byDay = Rates.fleetUse(requests, days[0], days.length)[Rates.fleetKey(name)] || {};
+  const over = days.filter(d => (byDay[d] || []).length > n);
+  if (!over.length) return {};
+  const most = Math.max(...over.map(d => byDay[d].length));
+  return { warning: `Heads up: you have ${n} ${name} and ${most} are now reserved on ${Rates.niceDate(over[0])}${over.length > 1 ? ` (and ${over.length - 1} more day${over.length > 2 ? "s" : ""})` : ""}. It's saved, but check the Calendar.` };
+}
+// Days each counted vehicle is fully reserved (dates only, no customer details), for the visitor estimate.
+function fullNow() {
+  const st = Rates.settingsOf(site);
+  return st.autoFull === false ? {} : Rates.fullDates(requests, st, Rates.storeNow().iso, 180);
+}
 function publicSite(s, forDesk) {
-  return Object.assign({}, s, { partners: (s.partners || []).filter(c => forDesk || !c.dealerOnly).map(c => Object.assign({}, c, {
+  return Object.assign({}, s, { settings: Object.assign({}, s.settings, { fullDates: fullNow() }), partners: (s.partners || []).filter(c => forDesk || !c.dealerOnly).map(c => Object.assign({}, c, {
     locations: (c.locations || []).map(l => Object.fromEntries(Object.entries(l).filter(([k]) => !PRIVATE_LOCATION.includes(k)))),
   })) });
 }
@@ -896,7 +965,8 @@ async function handle(req, res) {
         u.totp.last = st; await writeJson(FILES.users, users);
       }
       const token = newSession(u.username);
-      return json(res, 200, { username: u.username, admin: isAdmin(u.username) }, { "Set-Cookie": [sessionCookie(req, token, SESSION_HOURS * 3600), staffMarkCookie(req)] });
+      const devCookie = await noteDevice(req, u).catch(e => { console.error(`Couldn't note the login device: ${e.message}`); return null; });
+      return json(res, 200, { username: u.username, admin: isAdmin(u.username) }, { "Set-Cookie": [sessionCookie(req, token, SESSION_HOURS * 3600), staffMarkCookie(req), ...(devCookie ? [devCookie] : [])] });
     }
     if (p === "/api/logout" && m === "POST") {
       const t = getCookie(req, "sid"); if (t) { sessions.delete(tokenHash(t)); saveSessions(); }
@@ -1032,6 +1102,7 @@ async function handle(req, res) {
           if (b.stage === "completed" || b.stage === "canceled") r.status = "done";
           // Reserved: start with the dates they asked for (if any), so the morning list knows the day.
           if (b.stage === "reserved" && !r.pickUpDate) { const o = (r.options || []).find(x => x.start && x.end); if (o) { r.pickUpDate = o.start; r.returnDate = o.end; } }
+          if (b.stage === "reserved" && !r.resItem && r.options && r.options[0]) r.resItem = str(r.options[0].itemName, 80);
         }
         // Pick-up and return dates (Reserved requests): shown in the morning list on the day.
         // (Checked first, so a wrong date changes nothing.)
@@ -1043,9 +1114,10 @@ async function handle(req, res) {
         }
         if (next.pickUpDate && next.returnDate && next.returnDate < next.pickUpDate) return json(res, 400, { error: "bad_dates", message: "The return date is before the pick-up date." });
         for (const k of ["pickUpDate", "returnDate"]) if (next[k]) r[k] = next[k]; else delete r[k];
+        if ("resItem" in b) { const v = str(b.resItem, 80); if (v) r.resItem = v; else delete r.resItem; }
       }
       await writeJson(FILES.requests, requests);
-      return json(res, 200, { ok: true });
+      return json(res, 200, { ok: true, ...(m === "PATCH" ? fleetWarning(requests.find(x => x.id === rm[1])) : {}) });
     }
 
     const needAdmin = () => { if (needUser()) return true; if (!isAdmin(user)) { json(res, 403, { error: "admin_only", message: "Only admins can do that." }); return true; } return false; };
@@ -1233,6 +1305,28 @@ async function handle(req, res) {
         const r = await leadAlerts.dailySummary(requests, site, true);
         return json(res, r.ok ? 200 : 400, Object.assign(leadAlerts.status(), r.ok ? {} : { error: "alert_failed", message: r.error }));
       }
+      // "Make photos lighter": a smaller copy of an uploaded photo (made in the admin's browser) is saved
+      // under a new name and every place the site used the old one now uses it. The old file is kept.
+      if (what === "photo-swap" && m === "POST") {
+        const b = await readBody(req, 2_200_000), from = str(b.from, 40);
+        if (!LOGO_NAME.test(from) || !fs.existsSync(path.join(LOGO_DIR, from))) return json(res, 400, { error: "bad_photo", message: "That photo isn't on the site." });
+        const img = imageFromDataUrl(b.dataUrl, 1_500_000);
+        if (img.error || img.ext === "png") return json(res, 400, { error: "bad_image", message: "That isn't a JPG or WebP image." });
+        let n = 0;
+        const swap = v => Array.isArray(v) ? v.map(swap) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "logo" ? x : swap(x)])) : v === from ? (n++, to) : v;
+        const to = `${crypto.randomBytes(8).toString("hex")}.${img.ext}`;
+        const next = swap(site);
+        if (!n) return json(res, 400, { error: "not_used", message: "That photo isn't used anywhere." });
+        await fsp.writeFile(path.join(LOGO_DIR, to), img.buf);
+        site = Object.assign(next, { version: (site.version || 0) + 1 });
+        await writeJson(FILES.site, site);
+        console.log(`${user} made a photo lighter: ${from} → ${to} (${n} place${n === 1 ? "" : "s"}).`);
+        return json(res, 200, { ok: true, file: to, places: n, version: site.version });
+      }
+      if (what === "test-weekly" && m === "POST") {
+        const r = await weekly.send(() => ({ requests, site }));
+        return json(res, r.ok ? 200 : 400, Object.assign(leadAlerts.status(), r.ok ? {} : { error: "alert_failed", message: r.error }));
+      }
       if (what === "test-health" && m === "POST") {
         const r = await health.send();
         return json(res, r.ok ? 200 : 400, Object.assign(leadAlerts.status(), r.ok ? {} : { error: "alert_failed", message: r.error }));
@@ -1366,6 +1460,7 @@ server.listen(PORT, HOST, () => {
   backups.schedule();
   leadAlerts.scheduleSummary(() => ({ requests, site }));
   health.start(); health.schedule();
+  weekly.schedule(() => ({ requests, site }));
   setTimeout(() => forgetOldCustomers().catch(e => console.error(`Privacy cleanup failed: ${e.message}`)), 60e3).unref();
   setInterval(() => forgetOldCustomers().catch(e => console.error(`Privacy cleanup failed: ${e.message}`)), 86400e3).unref();
   // Every 5 minutes: remind staff about customers still waiting for a first call (see src/alerts.js).
@@ -1398,6 +1493,7 @@ async function forgetOldCustomers() {
 }
 // Is the store open at this moment (this PC's clock), going by the Hours in Business info?
 function openAt(site, d) {
+  if (Rates.closedOn(Rates.settingsOf(site), `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)) return false; // a holiday
   const DAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"], today = d.getDay(), mins = d.getHours() * 60 + d.getMinutes();
   const list = seo.hours(site);
   if (!list.length) return d.getDay() !== 0 && mins >= 8 * 60 && mins < 17 * 60; // no hours set: Mon-Sat 8 to 5

@@ -31,6 +31,13 @@
     const rows = estRows(); lastRows = rows;
     const r = rows[0];
     try { if (!$("req-form").hidden) needDate(); } catch {} // (switching days/dates with the form open)
+    // A pick-up date on a day the store is closed: say so next to the dates.
+    { const why = est.view && est.mode === "dates" && est.start ? R.closedOn(R.settingsOf(est.view), est.start) : "";
+      $("est-closed").hidden = !why; if (why) $("est-closed").textContent = closedMsg(est.start); }
+    // Every one of this vehicle is already reserved on one of their days (Calendar in staff).
+    { const f = est.view && est.mode === "dates" ? R.findItem(est.view, est.itemId) : null, day = f ? R.fullFor(R.settingsOf(site), f.item, est.start, est.end) : "";
+      $("est-full").hidden = !day;
+      if (day) $("est-full").textContent = `All our ${f.item.name} are reserved on ${shortDate(day)}. You can still send a request and we'll check, or try other dates.`; }
     // Holiday/busy-week pricing is by date: tell people pricing by number of days.
     { const up = est.view ? R.upcomingSeasons(R.settingsOf(est.view)) : [];
       const fmtD = iso => R.parseDate(iso).toLocaleDateString(window.SiteLang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -434,6 +441,12 @@
     $("r-date-wrap").hidden = !need; $("r-date").required = need; $("r-date").min = todayIso();
     return need;
   }
+  function closedMsg(d) { return `We're closed on ${R.closedOn(R.settingsOf(site), d)}. Please pick another pick-up date.`; }
+  // Tell them right away if the pick-up date they chose is a closed day.
+  $("r-date").addEventListener("change", () => {
+    const d = $("r-date").value, why = d && R.closedOn(R.settingsOf(site), d), out = $("r-msg-out");
+    if (why) { out.className = "note-err"; out.textContent = closedMsg(d); } else if (/pick another pick-up date|Elija otra fecha/.test(out.textContent)) out.textContent = "";
+  });
   function openForm(ready, focusId) {
     $("req-form").hidden = false; needDate(); step("form");
     if (ready) $("r-ready").checked = true; else $("req-form").querySelector('input[value="quote"]').checked = true;
@@ -590,6 +603,9 @@
     if (!rows.length) { out.className = "note-err"; out.textContent = "Pick at least one vehicle first."; $("r-send").disabled = false; return; }
     const pick = needDate() ? $("r-date").value : "";
     if (needDate() && (!pick || pick < todayIso())) { out.className = "note-err"; out.textContent = "Please pick the date you need it."; $("r-date").focus(); $("r-send").disabled = false; return; }
+    // Not on a day the store is closed (Sundays, holidays...).
+    const closedPick = [pick, ...rows.filter(r => r.mode === "dates").map(r => r.start)].find(d => d && R.closedOn(R.settingsOf(site), d));
+    if (closedPick) { out.className = "note-err"; out.textContent = closedMsg(closedPick); (pick ? $("r-date") : $("est-start") || $("r-send")).focus(); $("r-send").disabled = false; return; }
     let match = null;
     try { match = await readMatch(); } catch (err) {
       out.className = "note-err";
@@ -613,6 +629,9 @@
       out.className = "note-ok"; step("sent");
       out.textContent = $("r-ready").checked ? "Got it, you're ready to rent. We'll reach out soon to confirm, and we can send you a link to finish your paperwork before you come in." : "Request sent. We'll be in touch soon.";
       if (match) out.textContent += " We'll check the lower price and confirm the match with you.";
+      // Sent after hours: say when we'll be back, so nobody waits by the phone tonight.
+      const on = R.openNow(R.settingsOf(site));
+      if (!on.open && on.when) { const sp = document.createElement("span"); sp.setAttribute("data-no-tr", ""); sp.textContent = window.SiteLang === "es" ? ` Ahora estamos cerrados. Le contactaremos cuando abramos, ${on.whenEs}.` : ` We're closed right now. We'll get back to you after we open, at ${on.when}.`; out.append(sp); }
       showNext();
       $("req-form").reset(); $("pm-fields").open = false; $("pm-other-wrap").hidden = true; setKind();
     } catch (err) {

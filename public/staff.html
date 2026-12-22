@@ -25,6 +25,7 @@
     <div class="side-label">Desk</div>
     <button type="button" role="tab" data-tab="quotes" aria-selected="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span>Quotes</span></button>
     <button type="button" role="tab" data-tab="requests" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H5l-1 4z"/></svg><span>Requests</span><span class="badge" id="req-badge" hidden></span></button>
+    <button type="button" role="tab" data-tab="calendar" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Calendar</span></button>
     <button type="button" role="tab" data-tab="pricecheck" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg><span>Price check</span></button>
     <button type="button" role="tab" data-tab="credit" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14h3M8 17h6"/></svg><span>Weekly credit</span></button>
     <button type="button" role="tab" data-tab="report" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg><span>Partner report</span></button>
@@ -184,6 +185,20 @@
       <div class="actions"><button class="btn small primary" type="button" id="gbp-copy">Copy post</button><button class="btn small" type="button" id="gbp-link">Copy link</button><a class="btn small ghost" id="gbp-photo" download>Download photo</a><button class="btn small ghost" type="button" id="gbp-next">Show another idea</button></div>
       <span id="gbp-out" role="status"></span>
     </div>
+  </section>
+
+  <section data-panel="calendar" class="panel" hidden>
+    <h2>Fleet calendar</h2>
+    <p class="intro">Who has what, day by day, from the <b>Reserved</b> requests (their pick-up and return dates and vehicle). Enter how many of each you own, and the site warns you before you reserve more than you have.</p>
+    <div class="cal-nav actions"><button class="btn small" type="button" id="cal-prev">← Earlier</button><button class="btn small" type="button" id="cal-today">Today</button><button class="btn small" type="button" id="cal-next">Later →</button></div>
+    <div class="cal-wrap" id="cal-grid"></div>
+    <p class="muted" style="font-size:13px;margin:6px 0 0">Each box: reserved / how many you own. <span class="cal-key free">free</span> <span class="cal-key last">last one</span> <span class="cal-key full">full</span> <span class="cal-key over">over</span></p>
+    <h3 style="margin-top:22px">How many you own</h3>
+    <div class="fleet-form" id="fleet-form"></div>
+    <label class="check" style="margin-top:8px"><input type="checkbox" id="fleet-auto"> On the website, tell customers when a vehicle is fully reserved for the dates they picked <span class="hint">(they can still send a request)</span></label>
+    <div class="actions"><button class="btn small primary" type="button" id="fleet-save">Save</button><span id="fleet-out" role="status"></span></div>
+    <h3 style="margin-top:22px">Coming up</h3>
+    <div id="cal-list"></div>
   </section>
 
   <section data-panel="pricecheck" hidden>
@@ -432,6 +447,8 @@
         <div class="field"><label for="b-email">Email</label><input id="b-email" data-s="email" type="email" maxlength="120"></div>
         <div class="field"><label for="b-address">Address</label><textarea id="b-address" data-s="address" rows="2" maxlength="300"></textarea></div>
         <div class="field"><label for="b-hours">Hours <span class="hint">(one line each, or split with |)</span></label><textarea id="b-hours" data-s="hours" rows="3" maxlength="400"></textarea></div>
+        <div class="field"><label for="b-closedDates">Closed dates <span class="hint">(holidays: one per line, like <code>12-25 Christmas</code> for every year, or <code>2026-12-24 Christmas Eve</code> for one year)</span></label><textarea id="b-closedDates" data-s="closedDates" rows="3" maxlength="1000" placeholder="12-25 Christmas"></textarea>
+          <p class="muted" style="font-size:12px;margin:4px 0 0">Customers can't pick these days (or days your hours say you're closed) as a pick-up date, and follow-up reminders wait until you're open.</p></div>
         <div class="field"><label for="b-mapUrl">Map link <span class="hint">(optional, made from the address if blank)</span></label><input id="b-mapUrl" data-s="mapUrl" maxlength="500"></div>
         <div class="field"><label for="b-fuel">Fuel charge per gallon ($)</label><input id="b-fuel" data-s="fuelPerGallon" type="number" min="0" step="0.01"></div>
         <div class="field"><label for="b-disc">Weekly discount (%) <span class="hint">(every 7-day price left blank in Prices follows this)</span></label><input id="b-disc" data-s="weeklyDiscount" type="number" min="0" max="100" step="1"></div>
@@ -555,6 +572,27 @@
     </div>
 
     <div class="panel">
+      <h2>Text me when the site is down</h2>
+      <p class="intro">The weekly health email tells you about outages afterwards. A free outside service can check the site every 5 minutes and alert you the moment it stops answering, for example when this PC went to sleep or Windows restarted for updates. It runs outside your PC, so it still works when the PC is off.</p>
+      <details class="al-help"><summary>How to set it up with UptimeRobot (free, about 5 minutes)</summary>
+        <ol class="ow-steps">
+          <li>Go to <b>uptimerobot.com</b> and make a free account.</li>
+          <li>Click <b>New monitor</b>. Type: <b>HTTP(s)</b>. URL: <code>https://rentalsaroundtown.com/healthz</code>. Check every <b>5 minutes</b>.</li>
+          <li>Under who to alert, add your email. To get it as a <b>text</b>, add your phone's email-to-text address as an extra email contact, like <code>3035550100@vtext.com</code> (Verizon), <code>@txt.att.net</code> (AT&amp;T) or <code>@tmomail.net</code> (T-Mobile). Or install the free UptimeRobot app for phone notifications.</li>
+          <li>Save. You'll get one alert when the site goes down and another when it's back.</li>
+        </ol>
+        <p class="muted" style="font-size:13px">Texts through UptimeRobot itself cost extra; the email-to-text address above is free.</p>
+      </details>
+    </div>
+
+    <div class="panel">
+      <h2>Make photos lighter</h2>
+      <p class="intro">Big photos are what make the page slow on phones. This re-saves your uploaded photos at a sensible size (at most 1,100 pixels wide, in a modern format), usually half the size with no difference you can see, and switches the site over to the new copies. The originals are kept on this PC. Logos aren't touched.</p>
+      <div class="actions"><button class="btn" type="button" id="ph-light">Make photos lighter</button><span id="ph-out" role="status"></span></div>
+      <ul class="hist" id="ph-list"></ul>
+    </div>
+
+    <div class="panel">
       <h2>Backups</h2>
       <p class="intro">A copy of the prices, quote requests and staff logins is made every night at 12:30 AM (or as soon as the PC is back on, if it was off) and kept 14 days. Restoring saves the current data first.</p>
       <p id="bk-copy">Checking…</p>
@@ -576,6 +614,9 @@
       <p class="intro" style="margin:0 0 8px">Monday to Saturday, one email with today's pick-ups and returns (from the dates on Reserved requests), anyone past their return date, recent rentals to ask for a Google review, and everyone still waiting for a first call or email, oldest first. No email on days when nobody is waiting. Once you've contacted someone, mark them "Quote sent" in Requests and they drop off.</p>
       <p id="sum-status"></p>
       <div class="actions"><button class="btn" type="button" id="sum-send">Send the summary now</button><span id="sum-out" role="status"></span></div>
+      <h3 style="margin-top:18px">Monday business report</h3>
+      <p class="intro" style="margin:0 0 8px">Mondays at 8:15 am, one short email about the rental business: requests, quotes, bookings and confirmed revenue for the last 7 days (compared with the week before), why people didn't rent, where leads came from, where website visitors drop off, review requests sent, and this week's pick-ups and returns. Counts only, no customer details.</p>
+      <div class="actions"><button class="btn" type="button" id="weekly-send">Send the report now</button><span id="weekly-out" role="status"></span></div>
       <h3 style="margin-top:18px">Weekly health check</h3>
       <p class="intro" style="margin:0 0 8px">Mondays at 8 am, one email about the website itself: did every nightly backup happen, is the disk getting full, was the site off (PC asleep, restarted or crashed), and were there page errors. Change the time with <code>WEEKLY_HEALTH_AT=08:00</code> in .env, or <code>off</code>.</p>
       <div class="actions"><button class="btn" type="button" id="health-send">Send the health check now</button><span id="health-out" role="status"></span></div>
