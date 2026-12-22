@@ -669,6 +669,13 @@ function cleanSite(input, version) {
     // Fleet calendar: how many of each vehicle the store owns (by name), and whether the website says when one is fully reserved.
     fleet: Object.fromEntries(Object.entries(s.fleet && typeof s.fleet === "object" ? s.fleet : {}).slice(0, 60).map(([k, v]) => [Rates.fleetKey(str(k, 80)), Math.round(Number(v))]).filter(([k, v]) => k && v > 0 && v < 1000)),
     autoFull: s.autoFull !== false && s.autoFull !== "false",
+    // Vehicles blocked out by hand in the Calendar (booked elsewhere, in the shop). Notes are staff-only.
+    // Entries that ended over 30 days ago are dropped.
+    fleetHolds: (Array.isArray(s.fleetHolds) ? s.fleetHolds : []).slice(0, 300).map(h => {
+      const from = /^\d{4}-\d{2}-\d{2}$/.test(String(h && h.from)) ? h.from : "", to0 = /^\d{4}-\d{2}-\d{2}$/.test(String(h && h.to)) ? h.to : "";
+      return { id: /^[a-z0-9]{4,16}$/.test(String(h && h.id)) ? h.id : crypto.randomBytes(5).toString("hex"), name: str(h && h.name, 80), n: Math.max(1, Math.min(999, Math.round(Number(h && h.n) || 1))),
+        from, to: to0 && to0 > from ? to0 : (from ? Rates.addDaysIso(from, 1) : ""), note: str(h && h.note, 100) };
+    }).filter(h => h.name && h.from && h.to >= Rates.addDaysIso(Rates.storeNow().iso, -30)),
     mapUrl: /^https:\/\//.test(str(s.mapUrl, 500)) ? str(s.mapUrl, 500) : "",
     weeklyDiscount: num(s.weeklyDiscount, 0, 100), fuelPerGallon: num(s.fuelPerGallon, 0, 1000),
     terms: str(s.terms, 600), contact: str(s.contact, 300),
@@ -758,19 +765,21 @@ function fleetWarning(r) {
   if (!r || Rates.stageOf(r) !== "reserved" || !r.pickUpDate) return {};
   const name = Rates.resItemOf(r), n = Number((Rates.settingsOf(site).fleet || {})[Rates.fleetKey(name)]) || 0;
   if (!n) return {};
-  const days = Rates.resDays(r), byDay = Rates.fleetUse(requests, days[0], days.length)[Rates.fleetKey(name)] || {};
+  const days = Rates.resDays(r), byDay = Rates.fleetUse(requests, days[0], days.length, undefined, Rates.settingsOf(site).fleetHolds)[Rates.fleetKey(name)] || {};
   const over = days.filter(d => (byDay[d] || []).length > n);
   if (!over.length) return {};
   const most = Math.max(...over.map(d => byDay[d].length));
   return { warning: `Heads up: you have ${n} ${name} and ${most} are now reserved on ${Rates.niceDate(over[0])}${over.length > 1 ? ` (and ${over.length - 1} more day${over.length > 2 ? "s" : ""})` : ""}. It's saved, but check the Calendar.` };
 }
 // Days each counted vehicle is fully reserved (dates only, no customer details), for the visitor estimate.
-function fullNow() {
+function availNow() {
   const st = Rates.settingsOf(site);
-  return st.autoFull === false ? {} : Rates.fullDates(requests, st, Rates.storeNow().iso, 180);
+  return st.autoFull === false ? { full: {}, last: {} } : Rates.availability(requests, st, Rates.storeNow().iso, 180);
 }
 function publicSite(s, forDesk) {
-  return Object.assign({}, s, { settings: Object.assign({}, s.settings, { fullDates: fullNow() }), partners: (s.partners || []).filter(c => forDesk || !c.dealerOnly).map(c => Object.assign({}, c, {
+  const a = availNow(), settings = Object.assign({}, s.settings, { fullDates: a.full, lastDates: a.last });
+  delete settings.fleetHolds; // staff notes stay off the website
+  return Object.assign({}, s, { settings, partners: (s.partners || []).filter(c => forDesk || !c.dealerOnly).map(c => Object.assign({}, c, {
     locations: (c.locations || []).map(l => Object.fromEntries(Object.entries(l).filter(([k]) => !PRIVATE_LOCATION.includes(k)))),
   })) });
 }

@@ -192,10 +192,22 @@
     <p class="intro">Who has what, day by day, from the <b>Reserved</b> requests (their pick-up and return dates and vehicle). Enter how many of each you own, and the site warns you before you reserve more than you have.</p>
     <div class="cal-nav actions"><button class="btn small" type="button" id="cal-prev">← Earlier</button><button class="btn small" type="button" id="cal-today">Today</button><button class="btn small" type="button" id="cal-next">Later →</button></div>
     <div class="cal-wrap" id="cal-grid"></div>
-    <p class="muted" style="font-size:13px;margin:6px 0 0">Each box: reserved / how many you own. <span class="cal-key free">free</span> <span class="cal-key last">last one</span> <span class="cal-key full">full</span> <span class="cal-key over">over</span></p>
+    <p class="muted" style="font-size:13px;margin:6px 0 0">Each box: reserved / how many you own. <span class="cal-key free">free</span> <span class="cal-key last">last one</span> <span class="cal-key full">full</span> <span class="cal-key over">over</span> · Tap a box to block out that vehicle from that day.</p>
+    <h3 style="margin-top:22px">Block out vehicles</h3>
+    <p class="muted" style="margin:0 0 8px">For rentals booked somewhere else (phone, walk-in, your rental software), cars in the shop, or anything else that takes a vehicle off the lot. They count just like Reserved requests, here and on the website.</p>
+    <form class="hold-form" id="hold-form">
+      <label>Vehicle <select id="hold-name" required></select></label>
+      <label>How many <input id="hold-n" type="number" min="1" max="999" value="1" required inputmode="numeric"></label>
+      <label>Out from <input id="hold-from" type="date" required></label>
+      <label>Back on <input id="hold-to" type="date" required></label>
+      <label class="hold-note">Note <span class="hint">(staff only, e.g. "Booked by phone" or "In the shop")</span><input id="hold-note" maxlength="100"></label>
+      <button class="btn primary" type="submit">Block out</button>
+    </form>
+    <span id="hold-out" role="status"></span>
+    <div id="hold-list"></div>
     <h3 style="margin-top:22px">How many you own</h3>
     <div class="fleet-form" id="fleet-form"></div>
-    <label class="check" style="margin-top:8px"><input type="checkbox" id="fleet-auto"> On the website, tell customers when a vehicle is fully reserved for the dates they picked <span class="hint">(they can still send a request)</span></label>
+    <label class="check" style="margin-top:8px"><input type="checkbox" id="fleet-auto"> Show availability on the website <span class="hint">(a 2-week strip on each counted vehicle, and "available for your dates" when pricing by date; customers can still send a request for a booked day)</span></label>
     <div class="actions"><button class="btn small primary" type="button" id="fleet-save">Save</button><span id="fleet-out" role="status"></span></div>
     <h3 style="margin-top:22px">Coming up</h3>
     <div id="cal-list"></div>

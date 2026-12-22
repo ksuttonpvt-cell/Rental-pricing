@@ -729,24 +729,43 @@
     return out;
   }
   // { "compacts & sedans": { "2026-12-28": [request, ...] } } for the days from `from` (YYYY-MM-DD).
-  function fleetUse(requests, from, days, today = storeNow().iso) {
+  // holds: vehicles blocked out by hand in the Calendar (booked in another system, in the shop...):
+  // [{ name, n, from, to, note }], out from `from` up to (not including) `to`.
+  function fleetUse(requests, from, days, today = storeNow().iso, holds = []) {
     const to = addDaysIso(from, days), use = {};
+    const add = (name, d, x) => ((use[name] = use[name] || {})[d] = use[name][d] || []).push(x);
     for (const r of requests || []) {
       if (stageOf(r) !== "reserved") continue;
       const name = fleetKey(resItemOf(r)); if (!name) continue;
-      for (const d of resDays(r, today)) if (d >= from && d < to) ((use[name] = use[name] || {})[d] = use[name][d] || []).push(r);
+      for (const d of resDays(r, today)) if (d >= from && d < to) add(name, d, r);
+    }
+    for (const h of holds || []) {
+      const name = fleetKey(h.name), n = Math.max(1, Math.min(999, Math.round(Number(h.n) || 1)));
+      if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(String(h.from || ""))) continue;
+      const end = h.to && h.to > h.from ? h.to : addDaysIso(h.from, 1);
+      for (let d = h.from > from ? h.from : from, i = 0; d < end && d < to && i < 400; d = addDaysIso(d, 1), i++) for (let k = 0; k < n; k++) add(name, d, { hold: true, name: h.note || "Blocked out", id: h.id });
     }
     return use;
   }
   // Days each counted vehicle is fully reserved: { "compacts & sedans": ["2026-12-28", ...] }.
-  function fullDates(requests, st, from, days) {
-    const fleet = (st && st.fleet) || {}, out = {};
-    for (const [name, byDay] of Object.entries(fleetUse(requests, from, days))) {
+  function fullDates(requests, st, from, days) { return availability(requests, st, from, days).full; }
+  // For the website: { full: { name: [dates] }, last: { name: [dates with one left] } }. Dates only.
+  function availability(requests, st, from, days) {
+    const fleet = (st && st.fleet) || {}, full = {}, last = {};
+    for (const [name, byDay] of Object.entries(fleetUse(requests, from, days, undefined, st && st.fleetHolds))) {
       const n = Number(fleet[name]) || 0; if (!n) continue;
-      const full = Object.keys(byDay).filter(d => byDay[d].length >= n).sort();
-      if (full.length) out[name] = full;
+      const f = Object.keys(byDay).filter(d => byDay[d].length >= n).sort();
+      const l = n > 1 ? Object.keys(byDay).filter(d => byDay[d].length === n - 1).sort() : [];
+      if (f.length) full[name] = f;
+      if (l.length) last[name] = l;
     }
-    return out;
+    return { full, last };
+  }
+  // The website's view of one vehicle on one day: "full", "last", "open", or "" when it isn't counted.
+  function dayStatus(st, item, d) {
+    const k = fleetKey(item && item.name);
+    if (!(Number(((st && st.fleet) || {})[k]) > 0)) return "";
+    return (((st.fullDates || {})[k]) || []).includes(d) ? "full" : (((st.lastDates || {})[k]) || []).includes(d) ? "last" : "open";
   }
   // Is this vehicle fully reserved on any day from start up to end (visitor estimate, by date)?
   function fullFor(st, item, start, end) {
@@ -855,7 +874,7 @@
       if (!(navigator.sendBeacon && navigator.sendBeacon("/api/usage/step", body))) fetch("/api/usage/step", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
     } catch {}
   }
-  const api = { fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

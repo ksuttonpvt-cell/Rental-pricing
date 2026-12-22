@@ -36,8 +36,13 @@
       $("est-closed").hidden = !why; if (why) $("est-closed").textContent = closedMsg(est.start); }
     // Every one of this vehicle is already reserved on one of their days (Calendar in staff).
     { const f = est.view && est.mode === "dates" ? R.findItem(est.view, est.itemId) : null, day = f ? R.fullFor(R.settingsOf(site), f.item, est.start, est.end) : "";
-      $("est-full").hidden = !day;
-      if (day) $("est-full").textContent = `All our ${f.item.name} are reserved on ${shortDate(day)}. You can still send a request and we'll check, or try other dates.`; }
+      const st2 = R.settingsOf(site), counted = f && R.dayStatus(st2, f.item, est.start);
+      let lastDay = ""; if (counted && !day) for (let d = est.start; d < (est.end > est.start ? est.end : R.addDaysIso(est.start, 1)); d = R.addDaysIso(d, 1)) if (R.dayStatus(st2, f.item, d) === "last") { lastDay = d; break; }
+      $("est-full").hidden = !counted;
+      $("est-full").classList.toggle("est-ok", !!counted && !day && !lastDay);
+      if (day) $("est-full").textContent = `All our ${f.item.name} are reserved on ${shortDate(day)}. You can still send a request and we'll check, or try other dates.`;
+      else if (lastDay) $("est-full").textContent = `Only one left on ${shortDate(lastDay)}. Send your request soon.`;
+      else if (counted) $("est-full").textContent = "Good news: it's available for your dates."; }
     // Holiday/busy-week pricing is by date: tell people pricing by number of days.
     { const up = est.view ? R.upcomingSeasons(R.settingsOf(est.view)) : [];
       const fmtD = iso => R.parseDate(iso).toLocaleDateString(window.SiteLang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -239,6 +244,18 @@
   }
 
   // A vehicle that's booked up: a label and a call button instead of "Price this".
+  /* Availability for the next 2 weeks on a vehicle card (only vehicles counted in the staff Calendar):
+     open, one left, booked, or closed. Built from dates only. */
+  function availStrip(st, it) {
+    const today = R.storeNow().iso; if (!R.dayStatus(st, it, today)) return "";
+    const es = window.SiteLang === "es", word = { open: es ? "Disponible" : "Available", last: es ? "Queda 1" : "1 left", full: es ? "Reservado" : "Booked", closed: es ? "Cerrado" : "Closed" };
+    const days = Array.from({ length: 14 }, (_, i) => R.addDaysIso(today, i));
+    return `<div class="avail" data-no-tr><span class="avail-h">${es ? "Disponibilidad, próximas 2 semanas" : "Availability, next 2 weeks"}</span><div class="avail-days">${days.map(d => {
+      const x = R.parseDate(d), closed = R.closedOn(st, d), s = closed ? "closed" : R.dayStatus(st, it, d);
+      const label = x.toLocaleDateString(es ? "es-US" : "en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+      return `<span class="avd ${s}" title="${R.esc(label)}: ${word[s]}"><small>${R.esc(x.toLocaleDateString(es ? "es-US" : "en-US", { weekday: "narrow", timeZone: "UTC" }))}</small>${x.getUTCDate()}</span>`;
+    }).join("")}</div><span class="avail-key"><i class="open"></i>${word.open} <i class="last"></i>${word.last} <i class="full"></i>${word.full} <i class="closed"></i>${word.closed}</span></div>`;
+  }
   function bookedHtml(st, cls, it) {
     const tel = st.directPhone || st.phone, until = R.bookedUntil(st, it), day = `<span class="nowrap" data-no-tr>${R.esc(shortDate(until))}</span>`;
     // With an "available again" date: ask for it from that day instead of calling.
@@ -345,6 +362,7 @@
                   <div class="vcard-week">${r.week === null ? `<span class="unit">Daily rate only</span>` : `<span class="unit">7 days:</span><b class="money">${R.fmt(r.week)}</b>`}</div>
                 </div>
                 <p class="vcard-est money">3 days: <b>${R.fmt(three)}</b> ${R.hasFees(st) ? "with taxes and fees" : ""}</p>
+                ${booked ? "" : availStrip(st, it)}
               </div>
               ${booked ? `<div class="vcard-booked">${bookedHtml(st, "btn", it)}</div>` : `<button class="btn" data-quote="${R.esc(it.id)}">Price this</button>`}
             </article>`;
