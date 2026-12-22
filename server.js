@@ -390,6 +390,8 @@ let requests = readJson(FILES.requests, []);
 const usage = require("./src/usage")(DATA_DIR, Rates);
 // Lead alerts to staff by email or text (see src/alerts.js; settings in .env).
 const leadAlerts = require("./src/alerts")(Rates, console);
+// Weekly health check email (Mondays): backups, disk space, time the site was off, errors.
+const health = require("./src/health")({ dataDir: DATA_DIR, backups, alerts: leadAlerts, log: console });
 // Passcode for the dealership kiosk (see src/kioskpass.js).
 const kioskPass = require("./src/kioskpass")(DATA_DIR);
 // Search engine tags, sitemap and robots.txt (see src/seo.js).
@@ -476,7 +478,7 @@ const perMinute = new Map(); // minute -> { n, ms, errors }
 function track(status, ms) {
   const k = Math.floor(Date.now() / 60000);
   const b = perMinute.get(k) || { n: 0, ms: 0, errors: 0 };
-  b.n++; b.ms += ms; if (status >= 500) b.errors++;
+  b.n++; b.ms += ms; if (status >= 500) { b.errors++; health.error(); }
   perMinute.set(k, b);
   if (perMinute.size > 70) for (const key of perMinute.keys()) if (key < k - 60) perMinute.delete(key);
 }
@@ -628,6 +630,13 @@ function cleanSite(input, version) {
     bannerText: str(s.bannerText, 160), bannerTextEs: str(s.bannerTextEs, 200),
     bannerUntil: /^\d{4}-\d{2}-\d{2}$/.test(str(s.bannerUntil, 10)) ? str(s.bannerUntil, 10) : "",
     // Vehicles booked up right now, by name (matches that name on every page and the kiosk).
+    // Booked-up vehicle name -> "available again" date (YYYY-MM-DD).
+    bookedUntil: Object.fromEntries(Object.entries(s.bookedUntil && typeof s.bookedUntil === "object" ? s.bookedUntil : {}).slice(0, 100)
+      .map(([k, v]) => [str(k, 100).toLowerCase(), String(v)]).filter(([k, v]) => k && /^\d{4}-\d{2}-\d{2}$/.test(v))),
+    // Date pricing: holidays and busy weeks (+) or quiet weeks (-).
+    seasons: (Array.isArray(s.seasons) ? s.seasons : []).slice(0, 20).map(x => x && typeof x === "object" ? {
+      name: str(x.name, 60), from: /^\d{4}-\d{2}-\d{2}$/.test(x.from) ? x.from : "", to: /^\d{4}-\d{2}-\d{2}$/.test(x.to) ? x.to : "",
+      pct: Math.max(-50, Math.min(100, Math.round(Number(x.pct) || 0))) } : null).filter(x => x && x.from && x.to && x.pct).map(x => x.to < x.from ? Object.assign(x, { from: x.to, to: x.from }) : x),
     bookedUp: [...new Set((Array.isArray(s.bookedUp) ? s.bookedUp : []).slice(0, 100).map(x => str(x, 100).toLowerCase()).filter(Boolean))],
   };
   // every price id must be unique across the main page and all partner pages
@@ -707,7 +716,8 @@ function cleanOptions(list, source, staff = false) {
     } : null;
     const f = custom ? { item: custom, section: { title: "Custom price", kind: "custom" } } : Rates.findItem(view, String(o.itemId));
     if (!f) return null;
-    if (!staff && Rates.isBookedUp(st, f.item)) return null; // booked up right now: customers can't ask for it
+    const asksFrom = o.mode === "dates" && /^\d{4}-\d{2}-\d{2}$/.test(o.start) ? (o.end && o.end < o.start ? o.end : o.start) : "";
+    if (!staff && Rates.isBookedUp(st, f.item, asksFrom)) return null; // booked up: customers can't ask for it (until its "available again" date)
     const fees = staff && o.fees && typeof o.fees === "object" ? {
       off: (Array.isArray(o.fees.off) ? o.fees.off : []).slice(0, 250).map(x => str(x, 24)),
       extra: (Array.isArray(o.fees.extra) ? o.fees.extra : []).slice(0, 200).map(cleanFee).filter(Boolean),
@@ -719,7 +729,7 @@ function cleanOptions(list, source, staff = false) {
     return {
       itemId: f.item.id, itemName: f.item.name, section: f.section.title, model: str(o.model, 60),
       mode: dates ? "dates" : "days", start: dates ? o.start : "", end: dates ? o.end : "", days,
-      total: Rates.priceFor(f.item, days, st, fees || undefined).total,
+      total: Rates.priceFor(f.item, days, st, fees || undefined, dates ? o.start : "").total,
       ...(custom ? { custom: { name: custom.name, daily: custom.daily, weekly: custom.weekly, noWeekly: custom.noWeekly } } : {}),
       ...(fees && (fees.off.length || fees.extra.length) ? { fees } : {}),
     };
@@ -1137,8 +1147,12 @@ async function handle(req, res) {
         const r = await leadAlerts.dailySummary(requests, site, true);
         return json(res, r.ok ? 200 : 400, Object.assign(leadAlerts.status(), r.ok ? {} : { error: "alert_failed", message: r.error }));
       }
+      if (what === "test-health" && m === "POST") {
+        const r = await health.send();
+        return json(res, r.ok ? 200 : 400, Object.assign(leadAlerts.status(), r.ok ? {} : { error: "alert_failed", message: r.error }));
+      }
       if (what === "test-alert" && m === "POST") {
-        const r = await leadAlerts.send("Test: rental lead alerts are working", `This is a test alert from the rentals website, sent by ${user}.\nNew requests from the website and kiosks will arrive like this.`);
+        const r = await leadAlerts.send("Test: rental lead alerts are working", `This is a test alert from the rentals website, sent by ${user}.\nNew requests from the website and kiosks will arrive like this.`, "Test: rental lead texts are working. New requests will arrive like this.");
         return json(res, r.ok ? 200 : 400, Object.assign(leadAlerts.status(), r.ok ? {} : { error: "alert_failed", message: r.error }));
       }
       if (what === "report-key" && m === "GET") return json(res, 200, { key: usage.key() });
@@ -1261,6 +1275,7 @@ server.listen(PORT, HOST, () => {
   updater.start();
   backups.schedule();
   leadAlerts.scheduleSummary(() => ({ requests, site }));
+  health.start(); health.schedule();
   // Every 5 minutes: remind staff about customers still waiting for a first call (see src/alerts.js).
   setInterval(async () => {
     try {

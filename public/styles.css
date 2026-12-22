@@ -911,3 +911,18 @@ html.gate .starter-q { font-size: 22px; }
 .lost-bar { height: 10px; background: var(--line); border-radius: 6px; overflow: hidden; }
 .lost-bar i { display: block; height: 100%; background: var(--accent); border-radius: 6px; }
 .lost-bars b { text-align: right; }
+
+.est-season { margin: 4px 0 0; font-size: 14px; padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); }
+.nowrap { white-space: nowrap; }
+
+.booked-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.booked-until { font-size: 13px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+.season-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.season-row label { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
+.season-row input[data-k="name"] { flex: 1 1 200px; }
+.season-box { margin-top: 12px; }
+
+.gbp-card { display: flex; gap: 14px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; }
+.gbp-card img { width: 120px; height: 90px; object-fit: cover; border-radius: 8px; flex: none; }
+.gbp-card p { margin: 0 0 6px; }
+.mono { font-family: ui-monospace, monospace; word-break: break-all; }

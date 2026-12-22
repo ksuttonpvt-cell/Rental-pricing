@@ -39,7 +39,7 @@
         const f = o.itemId === CUSTOM ? (Number(o.cDaily) > 0 ? { item: customItem(o), section: { title: "Custom price", kind: "custom" } } : null) : findItem(site, o.itemId);
         if (!f) return null;
         const days = optDays(o), fo = feeOpt(o);
-        return { n: i + 1, id: o.id, item: f.item, section: f.section, model: o.model.trim(), days, mode: o.mode, start: o.start, end: o.end, feeOpt: fo, p: priceFor(f.item, days, st, fo) };
+        return { n: i + 1, id: o.id, item: f.item, section: f.section, model: o.model.trim(), days, mode: o.mode, start: o.start, end: o.end, feeOpt: fo, p: priceFor(f.item, days, st, fo, o.mode === "dates" ? o.start : "") };
       }).filter(Boolean);
     }
 

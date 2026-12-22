@@ -296,6 +296,20 @@
       ${m.proof ? `<p class="muted" style="font-size:13px">Screenshot saved as proof. Click it to open full size.</p>` : `<p class="muted" style="font-size:13px">No screenshot sent. Ask for one or check the link.</p>`}
     </div>${m.proof ? `<a href="/api/proofs/${R.esc(m.proof)}" target="_blank" rel="noopener"><img src="/api/proofs/${R.esc(m.proof)}" alt="Screenshot of ${R.esc(m.company)} price" loading="lazy"></a>` : ""}</div>`;
   }
+  /* "Text them": opens the texting app (phone, or Messages / Phone Link on a computer) with a
+     reply already written in the customer's language. Staff read it over and send it themselves. */
+  function replyText(r) {
+    const st = R.settingsOf(site), biz = st.businessName || "Corwin Toyota Boulder", tel = st.directPhone || st.phone || "";
+    const first = String(r.name || "").trim().split(/\s+/)[0] || "", o = (r.options || [])[0], es = r.lang === "es";
+    const nice = iso => R.parseDate(iso).toLocaleDateString(es ? "es-US" : "en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+    const what = o ? (es
+      ? `${o.itemName}, ${o.days} ${o.days === 1 ? "día" : "días"}${o.start ? ` (${nice(o.start)} al ${nice(o.end)})` : ""}: ${R.fmt(o.total)} con impuestos y cargos`
+      : `${o.itemName}, ${R.lenName(o.days)}${o.start ? ` (${nice(o.start)} to ${nice(o.end)})` : ""}: ${R.fmt(o.total)} with taxes and fees`) : "";
+    return es
+      ? `Hola ${first}, le escribe ${biz} sobre su solicitud de renta${what ? `: ${what}` : ""}. ¿Cuándo le queda bien una llamada rápida para confirmar? Puede responder aquí${tel ? ` o llamarnos al ${tel}` : ""}.`
+      : `Hi ${first}, this is ${biz} about your rental request${what ? `: ${what}` : ""}. When is a good time for a quick call to confirm? You can reply here${tel ? ` or call us at ${tel}` : ""}.`;
+  }
+  const replySms = r => `sms:${String(r.phone).replace(/[^\d+]/g, "")}${/iPhone|iPad|Mac/.test(navigator.userAgent) ? "&" : "?"}body=${encodeURIComponent(replyText(r))}`;
   function renderRequests() {
     const showDone = $("show-done").checked;
     const list = requests.filter(r => showDone || r.status !== "done");
@@ -316,6 +330,7 @@
         ${trackHtml(r)}
         <div class="actions">
           <button class="btn small" data-act="quote">Open in quote builder</button>
+          ${r.phone && r.phone.replace(/\D/g, "").length >= 10 ? `<a class="btn small" data-act="text" href="${R.esc(replySms(r))}">Text ${r.lang === "es" ? "them (Spanish)" : "them"}</a>` : ""}
           <button class="btn small" data-act="${r.status === "done" ? "reopen" : "done"}">${r.status === "done" ? "Mark as new" : "Mark as finished"}</button>
           <button class="btn small danger" data-act="delete">Delete</button>
         </div>
@@ -340,6 +355,7 @@
       return;
     }
     const b = e.target.closest("[data-act]"); if (!b) return;
+    if (b.dataset.act === "text") return; // the link opens the texting app by itself
     const card = b.closest("[data-id]"); const r = requests.find(x => x.id === card.dataset.id);
     if (b.dataset.act === "lost-open") { const f = card.querySelector("[data-lost]"); f.hidden = false; f.querySelector("button").focus(); return; }
     if (b.dataset.act === "lost-cancel") { card.querySelector("[data-lost]").hidden = true; return; }
@@ -504,17 +520,49 @@
     save: sections => saveSite(Object.assign({}, site, { sections })),
     emptyText: "No prices yet. Add a specials section or a regular price list."
   });
-  function renderPriceEditor() { mainEditor.reset(); drawBooked(); }
+  function renderPriceEditor() { mainEditor.reset(); drawBooked(); drawSeasons(); }
   // Booked up right now: one checkbox per vehicle name (the same name on every page counts as one).
   function drawBooked() {
     const on = new Set(R.settingsOf(site).bookedUp || []), names = new Map();
     R.allSections(site).forEach(sec => (sec.items || []).forEach(it => { const k = String(it.name || "").trim().toLowerCase(); if (k && !names.has(k)) names.set(k, it.name.trim()); }));
-    $("booked-list").innerHTML = names.size ? [...names].map(([k, n]) => `<label class="check"><input type="checkbox" data-booked="${R.esc(k)}" ${on.has(k) ? "checked" : ""}> ${R.esc(n)}</label>`).join("") : `<p class="muted">No vehicles yet.</p>`;
+    const until = R.settingsOf(site).bookedUntil || {};
+    $("booked-list").innerHTML = names.size ? [...names].map(([k, n]) => `<div class="booked-row"><label class="check"><input type="checkbox" data-booked="${R.esc(k)}" ${on.has(k) ? "checked" : ""}> ${R.esc(n)}</label>${on.has(k) ? `<label class="booked-until">Available again <input type="date" data-until="${R.esc(k)}" value="${R.esc(until[k] || "")}" min="${R.localToday()}" aria-label="${R.esc(n)}: available again on"></label>` : ""}</div>`).join("") : `<p class="muted">No vehicles yet.</p>`;
   }
-  $("booked-list").addEventListener("change", async () => {
+  // Saves wait their turn (typing a date can fire several changes quickly), and each one saves what
+  // the boxes show at that moment.
+  let bookedChain = Promise.resolve();
+  $("booked-list").addEventListener("change", () => { bookedChain = bookedChain.then(saveBooked, saveBooked); });
+  async function saveBooked() {
     const bookedUp = [...$("booked-list").querySelectorAll("[data-booked]:checked")].map(x => x.dataset.booked);
-    try { await saveSite(Object.assign({}, site, { settings: Object.assign({}, site.settings, { bookedUp }) })); say($("booked-out"), bookedUp.length ? `Saved. ${bookedUp.length} booked up.` : "Saved. Everything is available.", true); drawBooked(); }
+    const bookedUntil = {}; $("booked-list").querySelectorAll("[data-until]").forEach(x => { if (x.value && bookedUp.includes(x.dataset.until)) bookedUntil[x.dataset.until] = x.value; });
+    try { await saveSite(Object.assign({}, site, { settings: Object.assign({}, site.settings, { bookedUp, bookedUntil }) })); drawBooked(); say($("booked-out"), bookedUp.length ? `Saved. ${bookedUp.length} booked up.` : "Saved. Everything is available.", true); drawBooked(); }
     catch (err) { say($("booked-out"), err.message); drawBooked(); }
+  }
+
+  /* Date pricing (Prices): holidays and busy weeks. */
+  function seasonRow(x) {
+    x = x || { name: "", from: "", to: "", pct: "" };
+    const d = document.createElement("div"); d.className = "season-row";
+    d.innerHTML = `<input data-k="name" maxlength="60" placeholder="Name, e.g. Holiday pricing" value="${R.esc(x.name)}" aria-label="Name">
+      <label>From <input type="date" data-k="from" value="${R.esc(x.from)}"></label><label>To <input type="date" data-k="to" value="${R.esc(x.to)}"></label>
+      <label><input type="number" data-k="pct" min="-50" max="100" step="1" value="${R.esc(x.pct)}" aria-label="Percent change" style="width:80px"> %</label>
+      <button type="button" class="btn small ghost" data-del aria-label="Remove these dates">Remove</button>`;
+    $("season-list").appendChild(d);
+  }
+  function drawSeasons() {
+    $("season-list").innerHTML = "";
+    const list = (R.settingsOf(site).seasons || []);
+    if (list.length) list.forEach(seasonRow); else $("season-list").innerHTML = `<p class="muted" data-empty>No date pricing. Every day uses the regular prices.</p>`;
+  }
+  $("season-add").addEventListener("click", () => { const e = $("season-list").querySelector("[data-empty]"); if (e) e.remove(); seasonRow(); $("season-list").lastElementChild.querySelector("input").focus(); });
+  $("season-list").addEventListener("click", e => { const b = e.target.closest("[data-del]"); if (b) b.closest(".season-row").remove(); });
+  $("season-save").addEventListener("click", async () => {
+    const rows = [...$("season-list").querySelectorAll(".season-row")].map(r => Object.fromEntries([...r.querySelectorAll("[data-k]")].map(i => [i.dataset.k, i.type === "number" ? Number(i.value) : i.value.trim()])));
+    const bad = rows.find(r => !r.from || !r.to || !r.pct);
+    if (bad) { say($("season-out"), "Each row needs a From date, a To date and a percent (like 15 or -10)."); return; }
+    if (rows.some(r => r.pct > 100 || r.pct < -50)) { say($("season-out"), "Keep the percent between -50 and +100."); return; }
+    try { await saveSite(Object.assign({}, site, { settings: Object.assign({}, site.settings, { seasons: rows }) })); drawSeasons(); say($("season-out"), rows.length ? `Saved. ${rows.length} date range${rows.length === 1 ? "" : "s"}.` : "Saved. No date pricing.", true); }
+    catch (err) { say($("season-out"), err.message); }
   });
 
   /* Business info */
@@ -628,7 +676,7 @@
   }
 
   /* Partner pages: categories (e.g. Body shop) and their locations (e.g. ABC Collision) */
-  const RESERVED = ["staff", "api", "vendor", "logos", "healthz", "desk", "brochure"];
+  const RESERVED = ["staff", "api", "vendor", "logos", "healthz", "desk", "brochure", "es"];
   const slugify = v => String(v || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
   const pageUrl = slug => `${location.origin}/${slug || ""}`;
   const allSlugs = () => (site.partners || []).flatMap(c => [c.slug, ...(c.locations || []).map(l => l.slug)]);
@@ -977,6 +1025,7 @@
     drawReport();
   }
   function drawReport() {
+    try { drawGbp(); } catch {}
     const range = reportRange(), c = $("rp-cat").value;
     $("rp-from").closest(".field").hidden = $("rp-to").closest(".field").hidden = $("rp-range").value !== "custom";
     const f = Object.assign({}, range, c.startsWith("g:") ? { group: c.slice(2) } : c.startsWith("c:") ? { category: c.slice(2) } : {});
@@ -1017,6 +1066,38 @@
   }
   ["rp-range", "rp-from", "rp-to", "rp-cat", "rp-quiet"].forEach(id => $(id).addEventListener("change", drawReport));
 
+  /* Google Business post helper: a short post built from the live prices, a different idea each
+     week. Staff copy it into Google themselves; nothing is posted from here. */
+  let gbpShift = 0;
+  function gbpIdeas() {
+    const st = R.settingsOf(site), view = R.pageView(site, ""), items = R.allItems(view).map(x => x.item).filter(it => !R.isBookedUp(st, it));
+    const price = it => R.rates(it, st).daily, low = list => list.filter(it => price(it) > 0).sort((a, b) => price(a) - price(b))[0];
+    const base = location.origin, link = (path, tag = "gbp") => `${base}${path}${path.includes("?") ? "&" : "?"}src=${tag}`;
+    const cheap = low(items), suv = low(items.filter(it => /suv|4runner|rav4|highlander|crossover|truck|tacoma|tundra/i.test(it.name + " " + (it.detail || ""))));
+    const specials = view.sections.filter(s => s.kind === "special").flatMap(s => s.items || []).filter(it => !R.isBookedUp(st, it));
+    const ideas = [];
+    if (cheap) ideas.push({ text: `Toyota rentals in Boulder from ${R.fmt(price(cheap))}/day. Cars, SUVs and trucks with no mileage fee, and every price shows taxes and fees up front. Get your exact price in seconds.`, url: link("/"), item: cheap });
+    if (suv && R.partnerOf(site, "ski-trips")) ideas.push({ text: `Ski season is here. Rent a Toyota SUV or truck in Boulder from ${R.fmt(price(suv))}/day, with no mileage fee to any resort. Room for the whole crew and your gear.`, url: link("/ski-trips"), item: suv });
+    ideas.push({ text: `Car in the shop? Keep moving with a late-model Toyota from ${st.businessName || "us"}${cheap ? `, from ${R.fmt(price(cheap))}/day` : ""}. Ask your body shop or repair shop about our partner prices.`, url: link("/"), item: cheap });
+    specials.slice(0, 2).forEach(it => ideas.push({ text: `This week's special: ${it.name} for ${R.fmt(price(it))}/day${it.detail ? ` (${it.detail})` : ""}. No mileage fee, taxes and fees shown up front.`, url: link("/"), item: it }));
+    if (Number(st.shuttleMiles) && st.shuttleOn !== false) ideas.push({ text: `Need a ride to pick up your rental? We offer a free shuttle within ${Number(st.shuttleMiles)} miles of ${st.businessName || "the dealership"}. Call to arrange it, then drive away in a Toyota${cheap ? ` from ${R.fmt(price(cheap))}/day` : ""}.`, url: link("/"), item: suv || cheap });
+    ideas.push({ text: `¿Habla español? Vea nuestros precios de renta en español y pida su cotización. Autos, SUV y camionetas Toyota en Boulder${cheap ? ` desde ${R.fmt(price(cheap))}/día` : ""}, sin cargo por millaje.`, url: link("/es"), item: cheap });
+    return ideas;
+  }
+  function drawGbp() {
+    const ideas = gbpIdeas(); if (!ideas.length) return;
+    const week = Math.floor((Date.now() / 86400e3 + 3) / 7); // changes every Monday
+    const idea = ideas[(week + gbpShift) % ideas.length];
+    const ph = idea.item ? R.itemPhoto(idea.item) : "";
+    $("gbp").innerHTML = `<div class="gbp-card">${ph ? `<img src="${R.esc(ph)}" alt="">` : ""}<div><p>${R.esc(idea.text)}</p><p class="muted" style="font-size:13px;margin:0">Button: Learn more → <span class="mono">${R.esc(idea.url)}</span></p></div></div>`;
+    $("gbp").dataset.text = idea.text; $("gbp").dataset.url = idea.url;
+    $("gbp-photo").hidden = !ph; if (ph) { $("gbp-photo").href = ph; $("gbp-photo").download = `rental-photo${ph.slice(ph.lastIndexOf("."))}`; }
+  }
+  $("gbp-next").addEventListener("click", () => { gbpShift++; drawGbp(); });
+  [["gbp-copy", "text", "Post copied. Paste it into Google."], ["gbp-link", "url", "Link copied."]].forEach(([id, k, msg]) => $(id).addEventListener("click", async () => {
+    const v = $("gbp").dataset[k] || ""; try { await navigator.clipboard.writeText(v); say($("gbp-out"), msg, true); } catch { prompt("Copy this:", v); }
+  }));
+
   /* Partner results to send: a ready-made thank-you with their numbers (no revenue), for staff to
      paste into their own email. Nothing is sent from the website. */
   // Your own pages (like service rentals, "Only at Corwin") aren't partners, so there's nothing to send.
@@ -1044,11 +1125,54 @@
       "If you need more brochures, a counter sign or your QR code, just let me know.", "", "Thanks,", st.businessName || "", st.directPhone || st.phone || "");
     return L.filter((x, i, a) => !(x === "" && a[i - 1] === "")).join("\n").trim();
   }
+  /* One printable page for a partner: their numbers for the dates picked above (no revenue, no
+     customer names), a thank-you, and their QR code. To hand over or attach to an email. */
+  function printThanks(r) {
+    const st = R.settingsOf(site), p = partnerInfo(r.key), f = lastReport.f;
+    const nice = iso => R.parseDate(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+    const now = new Date(), lm = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const period = { month: now.toLocaleDateString("en-US", { month: "long", year: "numeric" }), lastmonth: lm.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+      "90": "The last 90 days", year: String(now.getFullYear()), all: "All time" }[$("rp-range").value] || (f.from && f.to ? `${nice(f.from)} to ${nice(f.to)}` : "All time");
+    const url = `${location.origin}/${r.key}`;
+    let qrUrl = url; try { const u = new URL(url); u.searchParams.set("src", "qr"); qrUrl = u.href; } catch {}
+    const box = (n, label) => `<div class="n"><b>${n}</b><span>${label}</span></div>`;
+    const w = window.open("", "_blank");
+    if (!w) { alertInline("Your browser blocked the print window. Allow pop-ups for this site and try again."); return; }
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Thank you, ${R.esc(p.name)}</title>
+      <style>
+        @page { size: letter; margin: 0.7in; }
+        body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 0; text-align: center; }
+        .biz { font-size: 16px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #c8102e; }
+        h1 { font-size: 40px; margin: 14px 0 4px; }
+        .period { font-size: 18px; color: #444; margin: 0 0 26px; }
+        .nums { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; margin-bottom: 26px; }
+        .n { border: 3px solid #111; border-radius: 14px; padding: 16px 22px; min-width: 1.6in; }
+        .n b { display: block; font-size: 52px; line-height: 1; }
+        .n span { font-size: 15px; color: #333; }
+        .msg { font-size: 18px; line-height: 1.5; max-width: 6in; margin: 0 auto 22px; }
+        .qr { width: 2.2in; height: 2.2in; margin: 0 auto; } .qr svg { width: 100%; height: 100%; }
+        .url { font-family: monospace; font-size: 15px; margin: 6px 0 22px; }
+        .sig { font-size: 16px; white-space: pre-line; color: #333; }
+      </style></head><body>
+      <div class="biz">${R.esc(st.businessName || "")}</div>
+      <h1>Thank you, ${R.esc(p.name)}!</h1>
+      <p class="period">Your referrals · ${R.esc(period)}</p>
+      <div class="nums">${box(r.inquiries, r.inquiries === 1 ? "customer reached out" : "customers reached out")}${box(r.completed, r.completed === 1 ? "rental" : "rentals")}${r.rentalDays ? box(r.rentalDays, "rental days") : ""}${r.pending ? box(r.pending, "booked, coming up") : ""}</div>
+      <p class="msg">${r.inquiries ? "Every customer you send our way gets a reliable Toyota, no mileage fee and honest, up-front prices. Thank you for trusting us with them." : "We'd love to help your customers. Share your link or QR code below, and they can see prices and request a rental anytime."}</p>
+      <div class="qr">${qrSvg(qrUrl)}</div>
+      <div class="url">${R.esc(url.replace(/^https?:\/\//, ""))}</div>
+      <div class="sig">${R.esc([st.businessName, st.directPhone || st.phone].filter(Boolean).join("\n"))}</div>
+      </body></html>`);
+    w.document.close();
+    setTimeout(() => { w.focus(); w.print(); }, 300);
+  }
   function shareButtons(r) {
     const p = partnerInfo(r.key);
-    return `<button class="btn small" type="button" data-share="${R.esc(r.key)}">Copy summary</button>${p.email ? ` <a class="btn small ghost" data-share-mail="${R.esc(r.key)}" href="#">Email</a>` : ""}`;
+    return `<button class="btn small" type="button" data-share="${R.esc(r.key)}">Copy summary</button> <button class="btn small ghost" type="button" data-share-print="${R.esc(r.key)}">Print thank-you</button>${p.email ? ` <a class="btn small ghost" data-share-mail="${R.esc(r.key)}" href="#">Email</a>` : ""}`;
   }
   document.querySelector('[data-panel="report"]').addEventListener("click", async e => {
+    const pb = e.target.closest("[data-share-print]");
+    if (pb && lastReport) { const row = lastReport.rep.rows.find(x => x.key === pb.dataset.sharePrint); if (row) printThanks(row); return; }
     const b = e.target.closest("[data-share], [data-share-mail]"); if (!b || !lastReport) return;
     const slug = b.dataset.share || b.dataset.shareMail, row = lastReport.rep.rows.find(x => x.key === slug); if (!row) return;
     const text = partnerSummary(row), p = partnerInfo(slug);
@@ -1236,7 +1360,7 @@
     try {
       const a = await api("/api/server/alerts");
       $("al-status").innerHTML = a.configured
-        ? `<b class="k-on">On</b>, sending to ${R.esc(a.to.join(", "))}.` + (a.last ? ` Last alert: ${R.esc(new Date(a.last.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }))}, ${a.last.ok ? "sent" : `<span class="note-err">not sent: ${R.esc(a.last.error)}</span>`}.` : "")
+        ? `<b class="k-on">On</b>, ${[a.to.length ? `emails to ${R.esc(a.to.join(", "))}` : "", (a.texts || []).length ? `short texts to ${R.esc(a.texts.join(", "))}` : ""].filter(Boolean).join(" and ")}.` + (a.last ? ` Last alert: ${R.esc(new Date(a.last.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }))}, ${a.last.ok ? "sent" : `<span class="note-err">not sent: ${R.esc(a.last.error)}</span>`}.` : "")
         : `<b class="k-off">Off</b>. Add the email settings to .env (see "How to set up alerts" below).`;
       $("al-test").disabled = !a.configured; $("sum-send").disabled = !a.configured;
       const s = a.summary || {};
@@ -1251,6 +1375,12 @@
     try { await api("/api/server/test-summary", { method: "POST" }); say($("sum-out"), "Summary sent. Check your email.", true); }
     catch (err) { say($("sum-out"), err.message); }
     finally { loadAlerts(); }
+  });
+  $("health-send").addEventListener("click", async () => {
+    $("health-send").disabled = true; say($("health-out"), "Sending…", true);
+    try { await api("/api/server/test-health", { method: "POST" }); say($("health-out"), "Health check sent. Check your email.", true); }
+    catch (err) { say($("health-out"), err.message); }
+    finally { $("health-send").disabled = false; }
   });
   $("al-test").addEventListener("click", async () => {
     $("al-test").disabled = true; say($("al-out"), "Sending…", true);

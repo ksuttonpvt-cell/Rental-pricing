@@ -18,10 +18,17 @@ module.exports = function alerts(Rates, log = console) {
   const env = k => String(process.env[k] || "").trim();
   const cfg = () => ({
     host: env("SMTP_HOST"), port: Number(env("SMTP_PORT")) || 587, user: env("SMTP_USER"), pass: env("SMTP_PASS"),
-    from: env("SMTP_FROM") || env("SMTP_USER"), to: env("ALERT_TO").split(/[,;\s]+/).filter(x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)),
+    from: env("SMTP_FROM") || env("SMTP_USER"),
+    ...(() => {
+      // Phone text addresses (carrier email-to-text) in ALERT_TO get a short text; the rest get the full email.
+      const all = env("ALERT_TO").split(/[,;\s]+/).filter(x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
+      return { to: all.filter(a => !isPhone(a)), textTo: all.filter(isPhone) };
+    })(),
   });
+  const PHONE_DOMAINS = /@(vtext\.com|vzwpix\.com|txt\.att\.net|mms\.att\.net|tmomail\.net|messaging\.sprintpcs\.com|pm\.sprint\.com|msg\.fi\.google\.com|mymetropcs\.com|sms\.myboostmobile\.com|myboostmobile\.com|email\.uscc\.net|vmobl\.com|mailmymobile\.net|sms\.cricketwireless\.net|mms\.cricketwireless\.net|text\.republicwireless\.com|msg\.telus\.com|txt\.bell\.ca|vtext\.net)$/i;
+  const isPhone = a => /^\+?\d{10,11}@/.test(a) && PHONE_DOMAINS.test(a);
   let last = null; // { at, ok, error, subject }
-  const configured = () => { const c = cfg(); return !!(c.host && c.from && c.to.length); };
+  const configured = () => { const c = cfg(); return !!(c.host && c.from && (c.to.length || c.textTo.length)); };
   const mask = a => a.replace(/^(.)(.*)(@.*)$/, (m, f, mid, d) => f + "•".repeat(Math.min(6, mid.length)) + d);
 
   // One SMTP conversation. Resolves when the server accepted the message.
@@ -36,7 +43,7 @@ module.exports = function alerts(Rates, log = console) {
       const b64 = s => Buffer.from(s, "utf8").toString("base64");
       const msgId = `<${crypto.randomBytes(8).toString("hex")}@${(c.from.split("@")[1] || "rentals")}>`;
       const body = [
-        `From: Rental leads <${c.from}>`, `To: ${c.to.join(", ")}`, `Subject: =?UTF-8?B?${b64(subject)}?=`, `Date: ${new Date().toUTCString()}`,
+        `From: Rental leads <${c.from}>`, `To: ${c.to.join(", ")}`, ...(subject ? [`Subject: =?UTF-8?B?${b64(subject)}?=`] : []), `Date: ${new Date().toUTCString()}`,
         `Message-ID: ${msgId}`, "MIME-Version: 1.0", "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64", "",
         b64(text).replace(/.{1,76}/g, "$&\r\n"),
       ].join("\r\n");
@@ -91,10 +98,14 @@ module.exports = function alerts(Rates, log = console) {
     });
   }
 
-  async function send(subject, text) {
+  // short: the text-message version for phones (kept under 150 characters); default is the subject.
+  async function send(subject, text, short) {
     const c = cfg();
     if (!configured()) return { ok: false, error: "Alerts aren't set up (SMTP_HOST, SMTP_USER/SMTP_FROM and ALERT_TO in .env)." };
-    try { await smtp(c, subject, text); last = { at: new Date().toISOString(), ok: true, subject }; return { ok: true }; }
+    const jobs = [];
+    if (c.to.length) jobs.push(smtp(c, subject, text));
+    if (c.textTo.length) jobs.push(smtp(Object.assign({}, c, { to: c.textTo }), "", String(short || subject).slice(0, 150)));
+    try { await Promise.all(jobs); last = { at: new Date().toISOString(), ok: true, subject }; return { ok: true }; }
     catch (e) { last = { at: new Date().toISOString(), ok: false, error: e.message, subject }; log.error(`Lead alert not sent: ${e.message}`); return { ok: false, error: e.message }; }
   }
 
@@ -132,7 +143,7 @@ module.exports = function alerts(Rates, log = console) {
     if (!configured()) return { ok: false, error: "Alerts aren't set up (SMTP_HOST, SMTP_USER/SMTP_FROM and ALERT_TO in .env)." };
     const s = summaryText(requests, site, Date.now(), force);
     if (!s) { lastSummary = { at: new Date().toISOString(), ok: true, skipped: true }; return { ok: true, skipped: true }; }
-    const r = await send(s.subject, s.text);
+    const r = await send(s.subject, s.text, s.subject + ".");
     lastSummary = { at: new Date().toISOString(), ok: r.ok, count: s.count, ...(r.ok ? {} : { error: r.error }) };
     return r;
   }
@@ -173,7 +184,8 @@ module.exports = function alerts(Rates, log = console) {
       "After you reach them, tap \"Quote sent\" (or finish the request) in Requests and they won't come up again.",
       env("PUBLIC_URL") ? `Open: ${env("PUBLIC_URL").replace(/\/+$/, "")}/staff` : "",
     ];
-    const r = await send(`Follow up: ${due.length === 1 ? due[0].name + " is" : due.length + " customers are"} still waiting`, lines.join("\n").replace(/\n{3,}/g, "\n\n").trim());
+    const short = `Still waiting over ${hours} hr${hours === 1 ? "" : "s"}: ${due[0].name}${due[0].phone ? " " + due[0].phone : ""}${due.length > 1 ? ` (+${due.length - 1} more)` : ""}. Please call.`;
+    const r = await send(`Follow up: ${due.length === 1 ? due[0].name + " is" : due.length + " customers are"} still waiting`, lines.join("\n").replace(/\n{3,}/g, "\n\n").trim(), short);
     return r.ok ? due : [];
   }
 
@@ -195,11 +207,13 @@ module.exports = function alerts(Rates, log = console) {
       `From: ${from}`,
       env("PUBLIC_URL") ? `Open: ${env("PUBLIC_URL").replace(/\/+$/, "")}/staff` : "",
     ].filter(Boolean);
-    send(`New rental lead: ${r.name} (${kind})`, lines.join("\n")).catch(() => {});
+    const o = (r.options || [])[0];
+    const short = `New rental lead: ${r.name}${r.phone ? ", " + r.phone : ""}. ${o ? `${o.itemName}, ${Rates.lenName(o.days)}. ` : ""}${kind === "Quote request" ? "" : kind + ". "}From ${from}.`;
+    send(`New rental lead: ${r.name} (${kind})`, lines.join("\n"), short).catch(() => {});
   }
 
   return {
     newRequest, send, dailySummary, summaryText, scheduleSummary, followUp,
-    status: () => { const c = cfg(), at = summaryAt(); return { configured: configured(), to: c.to.map(mask), host: c.host, last, summary: { at: at ? `${at.h}:${String(at.m).padStart(2, "0")}` : null, last: lastSummary } }; },
+    status: () => { const c = cfg(), at = summaryAt(); return { configured: configured(), to: c.to.map(mask), texts: c.textTo.map(mask), host: c.host, last, summary: { at: at ? `${at.h}:${String(at.m).padStart(2, "0")}` : null, last: lastSummary } }; },
   };
 };

@@ -117,10 +117,13 @@
   const fasterPickup = "Want a faster pickup? Ask us for a link to finish your paperwork before you come in.";
   const totalNote = settings => hasFees(settings) ? "with taxes and fees" : "before taxes and fees";
   // p.total is what the customer pays (with taxes and fees); p.rental is the rental before them.
-  function priceFor(item, days, settings, opt) {
+  // start: the pick-up date (YYYY-MM-DD) when the rental has dates; it turns on date pricing.
+  function priceFor(item, days, settings, opt, start) {
     const r = rentalPrice(item, days, settings);
-    const f = feesFor(r.total, days, settings, opt);
-    return { rental: r.total, lines: r.lines, feeLines: f.lines, fees: f.total, total: round2(r.total + f.total) };
+    const extra = item && item.id === "custom" ? [] : seasonLines(r.total, days, settings, start); // staff's own prices are as typed
+    const rental = Math.max(0, round2(r.total + extra.reduce((s, l) => s + l[1], 0)));
+    const f = feesFor(rental, days, settings, opt);
+    return { rental, lines: r.lines.concat(extra), feeLines: f.lines, fees: f.total, total: round2(rental + f.total) };
   }
 
   function allItems(site) {
@@ -425,7 +428,39 @@
     return out;
   }
   // Booked up right now (staff → Prices): matched by vehicle name on every page and the kiosk.
-  const isBookedUp = (settings, item) => !!item && ((settings && settings.bookedUp) || []).includes(String(item.name || "").trim().toLowerCase());
+  const localToday = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
+  // "Available again" date for a booked-up vehicle (Prices → Booked up), or "".
+  const bookedUntil = (settings, item) => item ? String(((settings && settings.bookedUntil) || {})[String(item.name || "").trim().toLowerCase()] || "") : "";
+  // Booked up: checked in Prices, until its "available again" date (if one is set). A rental that
+  // starts on or after that date can still be asked for.
+  const isBookedUp = (settings, item, start) => {
+    if (!item || !((settings && settings.bookedUp) || []).includes(String(item.name || "").trim().toLowerCase())) return false;
+    const until = bookedUntil(settings, item);
+    if (!until) return true;
+    if (localToday() >= until) return false;
+    return !(start && start >= until);
+  };
+
+  /* Holiday and busy-week pricing (Prices → Date pricing): { name, from, to, pct } with pct from -50
+     to +100. It changes the rental rate for the days of a rental that fall in those dates, so it
+     only applies when the rental has dates (estimates by number of days show a note instead). */
+  const seasonsOf = settings => (Array.isArray(settings && settings.seasons) ? settings.seasons : [])
+    .filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.from) && /^\d{4}-\d{2}-\d{2}$/.test(x.to) && x.to >= x.from && Number(x.pct));
+  const addDaysIso = (iso, n) => new Date(parseDate(iso).getTime() + n * 86400e3).toISOString().slice(0, 10); // parseDate is UTC midnight
+  function seasonLines(rental, days, settings, start) {
+    if (!start || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !(days > 0) || !rental) return [];
+    const out = [];
+    for (const s of seasonsOf(settings)) {
+      let n = 0; for (let i = 0; i < days; i++) { const d = addDaysIso(start, i); if (d >= s.from && d <= s.to) n++; }
+      if (!n) continue;
+      const pct = Math.max(-50, Math.min(100, Number(s.pct)));
+      const amt = round2(rental * pct / 100 * n / days);
+      if (amt) out.push([`${s.name || (pct > 0 ? "Holiday pricing" : "Special dates")} (${pct > 0 ? "+" : ""}${pct}%${n < days ? ` on ${n} of ${days} days` : ""})`, amt]);
+    }
+    return out;
+  }
+  // Date pricing that's on now or coming up, for a note when someone prices by number of days.
+  const upcomingSeasons = settings => seasonsOf(settings).filter(s => s.to >= localToday());
   // The announcement banner, or "" when it's empty or past its last day (the visitor's own date).
   function bannerOf(settings, lang) {
     const s = settings || {}, text = lang === "es" && s.bannerTextEs ? s.bannerTextEs : s.bannerText;
@@ -677,7 +712,7 @@
       for (const [sel, key] of Object.entries(map)) if (el.matches(sel)) return send(key);
     }, true);
   }
-  const api = { LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

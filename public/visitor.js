@@ -18,7 +18,9 @@
   const QUICK = [[1, "1 day"], [2, "2 days"], [3, "3 days"], [7, "1 week"], [14, "2 weeks"], [21, "3 weeks"]];
   const est = { view: null, itemId: "", mode: "days", days: 3, start: "", end: "", clamped: false };
   const estDays = () => est.mode === "dates" ? R.daysBetween(est.start, est.end) : R.cleanDays(est.days);
-  const priceOf = (item, days) => R.priceFor(item, days, R.settingsOf(est.view));
+  // With dates picked, date pricing (holidays) applies from the pick-up day.
+  const estStart = () => est.mode === "dates" ? est.start : "";
+  const priceOf = (item, days) => R.priceFor(item, days, R.settingsOf(est.view), undefined, estStart());
   function estRows() {
     if (!est.view) return [];
     const f = R.findItem(est.view, est.itemId); if (!f) return [];
@@ -28,6 +30,11 @@
   function estRender() {
     const rows = estRows(); lastRows = rows;
     const r = rows[0];
+    // Holiday/busy-week pricing is by date: tell people pricing by number of days.
+    { const up = est.view ? R.upcomingSeasons(R.settingsOf(est.view)) : [];
+      const fmtD = iso => R.parseDate(iso).toLocaleDateString(window.SiteLang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+      $("est-season").hidden = !(up.length && est.mode === "days");
+      $("est-season").innerHTML = up.slice(0, 2).map(s => `<span data-no-tr>${R.esc(s.name || (s.pct > 0 ? "Holiday pricing" : "Special dates"))}, ${R.esc(fmtD(s.from))}–${R.esc(fmtD(s.to))}: ${s.pct > 0 ? "+" : ""}${Number(s.pct)}%.</span> `).join("") + `<span>Pick your dates for the exact price.</span>`; }
     $("est-quick").innerHTML = QUICK.map(([n, l]) => `<button type="button" data-days="${n}" aria-pressed="${est.mode === "days" && R.cleanDays(est.days) === n}">${l}</button>`).join("");
     $("est-mode").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === est.mode)));
     $("est-days-wrap").hidden = est.mode !== "days"; $("est-dates-wrap").hidden = est.mode !== "dates";
@@ -52,9 +59,9 @@
     setSite(v) {
       est.view = v;
       if (!est.start) { est.start = addIso(todayIso(), 1); est.end = addIso(est.start, 3); }
-      const st = R.settingsOf(v), items = R.allItems(v), open = items.filter(x => !R.isBookedUp(st, x.item));
+      const st = R.settingsOf(v), items = R.allItems(v), open = items.filter(x => !R.isBookedUp(st, x.item, estStart()));
       const cur = R.findItem(v, est.itemId);
-      if ((!cur || R.isBookedUp(st, cur.item)) && items.length) est.itemId = (open[0] || items[0]).item.id;
+      if ((!cur || R.isBookedUp(st, cur.item, estStart())) && items.length) est.itemId = (open[0] || items[0]).item.id;
       estRender();
     },
     rows: estRows,
@@ -88,11 +95,11 @@
     $("veh-dlg-sub").textContent = `Same ${R.lenName(days)} for each one${R.hasFees(st) ? ", with taxes and fees" : ""}. Tap one to pick it.`;
     const secs = (est.view.sections || []).filter(s => (s.items || []).length);
     $("veh-list").innerHTML = secs.map(sec => `${secs.length > 1 ? `<div class="veh-group">${R.esc(sec.title)}</div>` : ""}` + sec.items.map(it => {
-      const p = priceOf(it, days), on = it.id === est.itemId, ph = R.itemPhoto(it), booked = R.isBookedUp(st, it);
+      const p = priceOf(it, days), on = it.id === est.itemId, ph = R.itemPhoto(it), booked = R.isBookedUp(st, it, estStart());
       if (booked) return `<div class="veh-row booked" aria-disabled="true">
         ${ph ? `<img src="${R.esc(ph)}" alt="">` : `<span class="veh-ph" aria-hidden="true"></span>`}
         <span class="veh-name"><b>${R.esc(it.name)}</b>${it.detail ? `<small>${R.esc(it.detail)}</small>` : ""}</span>
-        <span class="veh-price"><small class="booked-tag">Booked up right now</small></span><span class="veh-check" aria-hidden="true"></span></div>`;
+        <span class="veh-price"><small class="booked-tag">${R.bookedUntil(st, it) ? `Available <span data-no-tr>${R.esc(shortDate(R.bookedUntil(st, it)))}</span>` : "Booked up right now"}</small></span><span class="veh-check" aria-hidden="true"></span></div>`;
       return `<button type="button" class="veh-row${on ? " on" : ""}" role="option" aria-selected="${on}" data-pick="${R.esc(it.id)}">
         ${ph ? `<img src="${R.esc(ph)}" alt="">` : `<span class="veh-ph" aria-hidden="true"></span>`}
         <span class="veh-name"><b>${R.esc(it.name)}</b>${sec.kind === "special" ? ` <em class="veh-tag">Special</em>` : ""}${it.detail ? `<small>${R.esc(it.detail)}</small>` : ""}</span>
@@ -237,10 +244,13 @@
   }
 
   // A vehicle that's booked up: a label and a call button instead of "Price this".
-  function bookedHtml(st, cls) {
-    const tel = st.directPhone || st.phone;
+  function bookedHtml(st, cls, it) {
+    const tel = st.directPhone || st.phone, until = R.bookedUntil(st, it), day = `<span class="nowrap" data-no-tr>${R.esc(shortDate(until))}</span>`;
+    // With an "available again" date: ask for it from that day instead of calling.
+    if (until) return `<span class="booked-tag">Booked up · available again ${day}</span><button type="button" class="${cls}" data-from="${R.esc(until)}" data-quote-from="${R.esc(it.id)}">Request from ${day}</button>`;
     return `<span class="booked-tag">Booked up right now</span>${tel ? `<a class="${cls}" href="${telHref(tel)}">Call for the next opening</a>` : `<span class="muted">Call us for the next opening.</span>`}`;
   }
+  const shortDate = iso => R.parseDate(iso).toLocaleDateString(window.SiteLang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   function telHref(p) { return "tel:" + String(p).replace(/[^\d+]/g, ""); }
 
   function render() {
@@ -321,7 +331,7 @@
             ${it.detail ? `<p>${R.esc(it.detail)}</p>` : ""}
             <div class="price"><span class="big money">${R.fmt(r.daily)}</span><span class="unit">per day</span></div>
             <span class="wk money">${r.week === null ? "Daily rate only" : R.fmt(r.week) + " for 7 days"}</span>
-            ${booked ? bookedHtml(st, "btn small") : `<button class="btn small" data-quote="${R.esc(it.id)}">Price this</button>`}
+            ${booked ? bookedHtml(st, "btn small", it) : `<button class="btn small" data-quote="${R.esc(it.id)}">Price this</button>`}
           </article>`;
         }).join("")}</div>`;
       } else {
@@ -341,7 +351,7 @@
                 </div>
                 <p class="vcard-est money">3 days: <b>${R.fmt(three)}</b> ${R.hasFees(st) ? "with taxes and fees" : ""}</p>
               </div>
-              ${booked ? `<div class="vcard-booked">${bookedHtml(st, "btn")}</div>` : `<button class="btn" data-quote="${R.esc(it.id)}">Price this</button>`}
+              ${booked ? `<div class="vcard-booked">${bookedHtml(st, "btn", it)}</div>` : `<button class="btn" data-quote="${R.esc(it.id)}">Price this</button>`}
             </article>`;
           }).join("")}</div>`;
       }
@@ -349,6 +359,10 @@
       el.innerHTML = `<div class="section-head"><h2>${R.esc(heading)}</h2>${sec.note ? `<p>${R.esc(String(sec.note).split("{discount}").join(String(Number(st.weeklyDiscount) || 0)))}</p>` : ""}</div>${body}`;
       mount.appendChild(el);
     });
+    mount.querySelectorAll("[data-quote-from]").forEach(b => b.addEventListener("click", () => {
+      builder.quoteDates(b.dataset.quoteFrom, b.dataset.from, R.addDaysIso(b.dataset.from, 3));
+      $("estimate").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }));
     mount.querySelectorAll("[data-quote]").forEach(b => b.addEventListener("click", () => {
       builder.quote(b.dataset.quote);
       $("estimate").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
