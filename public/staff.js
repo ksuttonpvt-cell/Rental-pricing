@@ -238,6 +238,12 @@
       <div class="track-row"><span class="track-l">Step</span><div class="steps" role="group" aria-label="Step">
         ${R.STAGES.map(x => `<button type="button" class="step ${x}" data-stage="${x}" aria-pressed="${x === st}">${R.STAGE_NAMES[x]}</button>`).join("")}
       </div></div>
+      ${st === "canceled" ? `<p class="done-line">Didn't rent${r.lostReason && R.LOST_REASONS[r.lostReason] ? `: <b>${R.esc(R.LOST_REASONS[r.lostReason])}</b>` : ` <button type="button" class="linkish" data-act="lost-open">Add the reason</button>`}</p>` : ""}
+      <div class="lost-form" data-lost hidden>
+        <p class="track-l" style="margin:0">Why didn't they rent?</p>
+        <div class="lost-opts">${Object.entries(R.LOST_REASONS).map(([k, v]) => `<button type="button" class="btn small" data-lost-reason="${k}">${R.esc(v)}</button>`).join("")}</div>
+        <button type="button" class="btn small ghost" data-act="lost-cancel">Cancel</button>
+      </div>
       ${st === "completed" ? `<p class="done-line">Completed: <b>${R.esc(R.lenName(r.rentalDays || 0))}</b> · <b>${R.fmt(r.revenue || 0)}</b> confirmed revenue</p>${reviewHtml(r)}` : ""}
       <div class="complete-form" data-complete hidden>
         <div class="field"><label>Rental days <span class="hint">(from the contract)</span></label><input type="number" min="1" max="365" step="1" data-k="days" value="${R.esc(r.rentalDays || (est && est.days) || "")}"></div>
@@ -323,11 +329,20 @@
     if (sb) {
       const card = sb.closest("[data-id]"), msg = card.querySelector("[data-msg]");
       if (sb.dataset.stage === "completed") { const f = card.querySelector("[data-complete]"); f.hidden = false; f.querySelector('[data-k="revenue"]').focus(); return; }
+      if (sb.dataset.stage === "canceled") { const f = card.querySelector("[data-lost]"); f.hidden = false; f.querySelector("button").focus(); return; }
       try { await patchReq(card.dataset.id, { stage: sb.dataset.stage }); loadRequests(); } catch (err) { say(msg, err.message); }
+      return;
+    }
+    const lr = e.target.closest("[data-lost-reason]");
+    if (lr) {
+      const card = lr.closest("[data-id]"), msg = card.querySelector("[data-msg]");
+      try { await patchReq(card.dataset.id, { stage: "canceled", lostReason: lr.dataset.lostReason }); loadRequests(); } catch (err) { say(msg, err.message); }
       return;
     }
     const b = e.target.closest("[data-act]"); if (!b) return;
     const card = b.closest("[data-id]"); const r = requests.find(x => x.id === card.dataset.id);
+    if (b.dataset.act === "lost-open") { const f = card.querySelector("[data-lost]"); f.hidden = false; f.querySelector("button").focus(); return; }
+    if (b.dataset.act === "lost-cancel") { card.querySelector("[data-lost]").hidden = true; return; }
     if (b.dataset.act === "complete-cancel") { card.querySelector("[data-complete]").hidden = true; return; }
     if (b.dataset.act === "complete") {
       const f = card.querySelector("[data-complete]"), msg = card.querySelector("[data-msg]");
@@ -975,18 +990,22 @@
       kpi("Quotes", T.quotes, `${pct(T.quoteRate)} of inquiries`),
       kpi("Reservations", T.reservations, `${T.pending} pending pick-up`),
       kpi("Completed rentals", T.completed, `${pct(T.conversion)} conversion`),
-      kpi("Canceled", T.canceled, ""),
+      kpi("Didn't rent", T.canceled, (() => { const top = Object.entries(rep.reasons).filter(([k]) => k !== "unknown").sort((a, b) => b[1] - a[1])[0]; return top ? `most often: ${R.LOST_REASONS[top[0]].toLowerCase()}` : ""; })()),
       kpi("Rental days", T.rentalDays, "completed rentals only"),
       kpi("Confirmed revenue", R.fmt(T.revenue), T.completed ? `${R.fmt(R.round2(T.revenue / T.completed))} per rental` : "from contracts"),
       kpi("Shuttle requests", T.shuttle, R.settingsOf(site).shuttleOn === false ? "shuttle is switched off" : `free ride, within ${Number(R.settingsOf(site).shuttleMiles) || 15} miles`),
     ].join("");
+    // Why people didn't rent, most common first.
+    const lost = Object.entries(rep.reasons).sort((a, b) => b[1] - a[1]), lostN = lost.reduce((s, [, n]) => s + n, 0);
+    $("rp-lost").innerHTML = lostN ? `<ul class="lost-bars">${lost.map(([k, n]) => `<li><span>${R.esc(R.LOST_REASONS[k] || "No reason picked")}</span><span class="lost-bar"><i style="width:${Math.round(n / lostN * 100)}%"></i></span><b>${n}</b></li>`).join("")}</ul>`
+      : `<div class="empty">Nobody marked "Didn't rent" in these dates. When a customer doesn't rent, tap "Didn't rent" on their request and pick why.</div>`;
     $("rp-top").innerHTML = rep.top.length ? rep.top.map((r, i) => `<div class="top-card">
         <span class="rank">${i + 1}</span>
         <div><b>${R.esc(r.name)}</b><span class="muted">${R.esc(r.categoryName)} · ${r.group === "leisure" ? "Leisure" : "Repair"} pricing</span></div>
         <div class="top-nums"><span><b>${r.completed}</b> rented</span><span><b>${R.fmt(r.revenue)}</b></span><span><b>${r.inquiries}</b> ${r.inquiries === 1 ? "inquiry" : "inquiries"} · ${pct(r.conversion)}</span></div>
       </div>`).join("") : `<div class="empty">No partner referrals in these dates yet. Give partners their QR code from Partner pages.</div>`;
     const cols = [["Partner", r => `<b>${R.esc(r.name)}</b><br><span class="muted">${R.esc(r.categoryName)}</span>`], ["Inquiries", r => r.inquiries], ["Quotes", r => r.quotes],
-      ["Reserved", r => `${r.reservations}${r.pending ? ` <span class="muted">(${r.pending} pending)</span>` : ""}`], ["Completed", r => r.completed], ["Canceled", r => r.canceled],
+      ["Reserved", r => `${r.reservations}${r.pending ? ` <span class="muted">(${r.pending} pending)</span>` : ""}`], ["Completed", r => r.completed], ["Didn't rent", r => r.canceled],
       ["Days", r => r.rentalDays], ["Revenue", r => R.fmt(r.revenue)], ["Shuttle", r => r.shuttle], ["Kiosk", r => r.desk], ["Conversion", r => pct(r.conversion)],
       ["Share", r => r.key && r.key !== "*" && r.group !== "direct" && !isOwnPage(r.key) ? shareButtons(r) : ""]];
     const rows = rep.rows;
@@ -1049,7 +1068,7 @@
   $("rp-csv").addEventListener("click", () => {
     if (!lastReport) return;
     const { rep } = lastReport;
-    const head = ["Partner", "Category", "Pricing", "Inquiries", "From kiosk", "Ready to rent", "Price match", "Quotes", "Reservations", "Pending reservations", "Completed rentals", "Canceled", "Rental days", "Confirmed revenue", "Shuttle requests", "Quote rate", "Reservation rate", "Conversion rate"];
+    const head = ["Partner", "Category", "Pricing", "Inquiries", "From kiosk", "Ready to rent", "Price match", "Quotes", "Reservations", "Pending reservations", "Completed rentals", "Didn't rent", "Rental days", "Confirmed revenue", "Shuttle requests", "Quote rate", "Reservation rate", "Conversion rate"];
     const line = r => [r.name, r.categoryName, r.group === "leisure" ? "Leisure" : r.group === "repair" ? "Repair" : r.group === "direct" ? "Main" : "", r.inquiries, r.desk, r.ready, r.priceMatch, r.quotes, r.reservations, r.pending, r.completed, r.canceled, r.rentalDays, r.revenue.toFixed(2), r.shuttle, pct(r.quoteRate), pct(r.reserveRate), pct(r.conversion)];
     downloadCsv(csvName("report"), [head, ...rep.rows.map(line), line(Object.assign({}, rep.total, { name: "TOTAL", categoryName: "" }))]);
   });

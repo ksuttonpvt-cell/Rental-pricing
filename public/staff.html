@@ -151,6 +151,11 @@
       <div class="rp-kpis" id="rp-kpis"></div>
     </div>
     <div class="panel">
+      <h3>Why people didn't rent</h3>
+      <p class="intro">From the reason staff pick when they mark a request "Didn't rent". Shows what to change: prices, vehicles, or how fast we call back.</p>
+      <div id="rp-lost"></div>
+    </div>
+    <div class="panel">
       <h3>Top partners</h3>
       <p class="intro">Ranked by completed rentals, then confirmed revenue, then inquiries.</p>
       <div class="rp-top" id="rp-top"></div>
@@ -378,6 +383,9 @@
         <div class="field"><label for="b-tagline">Tagline</label><input id="b-tagline" data-s="tagline" maxlength="120" placeholder="Car, SUV & truck rentals"></div>
         <div class="field"><label for="b-phone">Phone</label><input id="b-phone" data-s="phone" maxlength="40"></div>
         <div class="field"><label for="b-directPhone">Direct line <span class="hint">(optional)</span></label><input id="b-directPhone" data-s="directPhone" maxlength="40"></div>
+        <div class="field"><label for="b-textPhone">Text number <span class="hint">(a cell phone that gets texts. Adds "Text us" buttons. Leave empty to hide them.)</span></label><input id="b-textPhone" data-s="textPhone" maxlength="40" inputmode="tel" placeholder="(303) 555-0123"></div>
+        <div class="field"><label for="b-followUpHours">Follow-up reminder email <span class="hint">(when a customer is still waiting for a first call, during open hours)</span></label><select id="b-followUpHours" data-s="followUpHours"><option value="1">After 1 hour</option><option value="2">After 2 hours</option><option value="3">After 3 hours</option><option value="4">After 4 hours</option><option value="0">Off</option></select></div>
+        <div class="field"><label for="b-replyPromise">After a request, customers are told <span class="hint">(shown under "What happens next". Empty = "We'll call or text you within 2 business hours.")</span></label><input id="b-replyPromise" data-s="replyPromise" maxlength="160" placeholder="We'll call or text you within 2 business hours."></div>
         <div class="field"><label for="b-roadsidePhone">Toyota 24-hour roadside assistance <span class="hint">(towing covered up to 25 miles)</span></label><input id="b-roadsidePhone" data-s="roadsidePhone" maxlength="40"></div>
         <div class="field"><label for="b-startUrl">"Start your rental" link <span class="hint">(your rental software's form; leave blank and the button opens our "I'm ready to rent" form instead)</span></label><input id="b-startUrl" data-s="startUrl" type="url" maxlength="500" placeholder="https://"></div>
         <div class="field"><label for="b-shuttleUrl">Shuttle ride link <span class="hint">(blank hides it)</span></label><input id="b-shuttleUrl" data-s="shuttleUrl" type="url" maxlength="500" placeholder="https://"></div>
@@ -402,6 +410,7 @@
           <button class="btn small" type="button" id="cf-add">+ Add a fee</button>
         </div>
         <div class="field" style="grid-column:1/-1"><label for="b-needs">What you need <span class="hint">(one card per line: Title | short text)</span></label><textarea id="b-needs" data-s="needs" rows="4" maxlength="1500"></textarea></div>
+        <div class="field" style="grid-column:1/-1"><label for="b-reviews">Customer reviews on the website <span class="hint">(up to 6, one per line: First name, City | what they said. Copy real ones from your Google reviews. Use first names only.)</span></label><textarea id="b-reviews" data-s="reviews" rows="4" maxlength="3000" placeholder="Maria, Denver | Easy pickup and a great price for our ski weekend."></textarea></div>
         <div class="field" style="grid-column:1/-1"><label for="b-rentalTerms">Rental rules <span class="hint">(one rule per line; shown on the visitor pages and in quote emails)</span></label><textarea id="b-rentalTerms" data-s="rentalTerms" rows="8" maxlength="3000"></textarea></div>
         <div class="field"><label for="b-terms">Fine print</label><textarea id="b-terms" data-s="terms" rows="2" maxlength="600"></textarea></div>
         <div class="field"><label for="b-contact">Sign-off for emails</label><textarea id="b-contact" data-s="contact" rows="2" maxlength="300" placeholder="e.g. Call us to book. Thanks!"></textarea></div>

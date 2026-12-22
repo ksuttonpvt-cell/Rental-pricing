@@ -81,7 +81,7 @@ module.exports = function usage(dataDir, Rates) {
   }
 
   // Taps on buttons that matter (Call, Start your rental, compare...), per page. Same privacy rules.
-  const TAP_KEYS = new Set(["call", "start", "email", "callback", "vehicles", "compare", "directions", "brochure", "price", "question", "brochure-qr", "spanish", "print", "share", "text", "qr", "lookup"]);
+  const TAP_KEYS = new Set(["call", "start", "email", "callback", "vehicles", "compare", "directions", "brochure", "price", "question", "brochure-qr", "spanish", "print", "share", "text", "qr", "lookup", "all-prices", "starter", "text-us"]);
   function tap(req, page, key, opt = {}) {
     const ua = String(req.headers["user-agent"] || "");
     if (!ua || BOT.test(ua) || !TAP_KEYS.has(key) || !/^(page|kiosk|brochure):[a-z0-9-]{1,40}$/.test(page)) return false;

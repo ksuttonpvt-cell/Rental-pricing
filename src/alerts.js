@@ -155,6 +155,28 @@ module.exports = function alerts(Rates, log = console) {
     }, next - Date.now()).unref();
   }
 
+  /* Follow-up reminder: customers still waiting for a first call or email after the set number of
+     hours (Business info, default 2), sent while the store is open. Each request is reminded once;
+     the morning summary keeps listing anyone still waiting. Returns the requests it reminded about. */
+  async function followUp(requests, site, isOpen, now = Date.now()) {
+    if (!configured()) return [];
+    const st = Rates.settingsOf(site), hours = st.followUpHours === undefined || st.followUpHours === "" ? 2 : Number(st.followUpHours);
+    if (!(hours > 0) || !isOpen(new Date(now))) return [];
+    const due = waiting(requests).filter(r => !r.remindedAt).filter(r => { const age = now - new Date(r.createdAt).getTime(); return age >= hours * 3600e3 && age < 3 * 86400e3; });
+    if (!due.length) return [];
+    const age = r => { const m = Math.floor((now - new Date(r.createdAt).getTime()) / 60e3); return m < 120 ? `${m} minutes` : `${Math.floor(m / 60)} hours`; };
+    const lines = [
+      `${due.length === 1 ? "This customer has" : `These ${due.length} customers have`} been waiting over ${hours} hour${hours === 1 ? "" : "s"} for a first call or email:`, "",
+      ...due.flatMap(r => [`• ${r.name}${r.lang === "es" ? " (Spanish)" : ""} · waiting ${age(r)}`, `  ${[kindOf(r), r.phone, r.email].filter(Boolean).join(" · ")}`,
+        ...(r.options || []).slice(0, 3).map(o => `  ${o.itemName}, ${Rates.lenName(o.days)}: ${Rates.fmt(o.total)}`), ""]),
+      "A quick call now makes a booking much more likely.",
+      "After you reach them, tap \"Quote sent\" (or finish the request) in Requests and they won't come up again.",
+      env("PUBLIC_URL") ? `Open: ${env("PUBLIC_URL").replace(/\/+$/, "")}/staff` : "",
+    ];
+    const r = await send(`Follow up: ${due.length === 1 ? due[0].name + " is" : due.length + " customers are"} still waiting`, lines.join("\n").replace(/\n{3,}/g, "\n\n").trim());
+    return r.ok ? due : [];
+  }
+
   // The alert for a new request: who, how to reach them, what they want, and where they came from.
   function newRequest(r, site, earlier = []) {
     if (!configured()) return;
@@ -177,7 +199,7 @@ module.exports = function alerts(Rates, log = console) {
   }
 
   return {
-    newRequest, send, dailySummary, summaryText, scheduleSummary,
+    newRequest, send, dailySummary, summaryText, scheduleSummary, followUp,
     status: () => { const c = cfg(), at = summaryAt(); return { configured: configured(), to: c.to.map(mask), host: c.host, last, summary: { at: at ? `${at.h}:${String(at.m).padStart(2, "0")}` : null, last: lastSummary } }; },
   };
 };

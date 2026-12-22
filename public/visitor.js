@@ -132,8 +132,9 @@
     travel: '<path d="M2 16l20-8-6 12-3-5-5-2"/>',
     service: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
     other: '<circle cx="12" cy="12" r="8"/><path d="M8 12h8M12 8v8"/>',
+    mountain: '<path d="M3 20l6-11 4 7 2-3 6 7z"/><path d="M8 11l1.5 1.5L11 11"/>',
   };
-  const iconFor = c => /body|repair|collision|shop/i.test(c.slug + c.label) ? "shop" : /hotel|guest|stay/i.test(c.slug + c.label) ? "hotel" : /travel|agen|business/i.test(c.slug + c.label) ? "travel" : /service|loaner/i.test(c.slug + c.label) ? "service" : "other";
+  const iconFor = c => /ski|mountain/i.test(c.slug + c.label) ? "mountain" : /body|repair|collision|shop/i.test(c.slug + c.label) ? "shop" : /hotel|guest|stay/i.test(c.slug + c.label) ? "hotel" : /travel|agen|business/i.test(c.slug + c.label) ? "travel" : /service|loaner/i.test(c.slug + c.label) ? "service" : "other";
   // Starter on the main page: "What brings you in?" Hotel guests and shop customers pick their
   // hotel or shop and go to its own page, so they see its prices (a special deal if it has one)
   // and their request counts for that partner. A trip goes straight to the regular prices.
@@ -168,11 +169,29 @@
       : `<button type="button" class="starter-opt" data-start="${o.id}" aria-expanded="false">${svg(o.ico)}<span>${R.esc(o.label)}</span></button>`).join("");
     $("starter").hidden = false;
     $("who").hidden = true;
+    // First visit to the main page: only the "where are you coming from" choice shows; prices come
+    // after they pick. Skipped when they come back in the same visit, or a link points into the page.
+    let seen = false; try { seen = sessionStorage.getItem("rt_prices") === "1"; } catch {}
+    if (!seen && !location.hash && new URLSearchParams(location.search).get("preview") !== "1") document.documentElement.classList.add("gate");
   }
+  function openPrices(to) {
+    try { sessionStorage.setItem("rt_prices", "1"); } catch {}
+    if (!document.documentElement.classList.contains("gate")) return false;
+    document.documentElement.classList.remove("gate");
+    const t = $(to || "sections"); if (t) setTimeout(() => t.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
+    return true;
+  }
+  // "Get a price", "Compare" and other links into the page open the prices first.
+  document.addEventListener("click", e => {
+    const a = e.target.closest('a[href^="#"], #starter-skip'); if (!a || !document.documentElement.classList.contains("gate")) return;
+    const id = a.id === "starter-skip" ? "sections" : a.getAttribute("href").slice(1);
+    if (id === "top" || id === "hero") return;
+    e.preventDefault(); openPrices(id);
+  });
   function showPicker(kind) {
     const g = starterGroups(), st = R.settingsOf(site);
     document.querySelectorAll("[data-start]").forEach(b => b.setAttribute("aria-expanded", String(b.dataset.start === kind)));
-    if (kind === "trip") { $("who").hidden = true; const t = $("sections"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (kind === "trip") { $("who").hidden = true; if (!openPrices("sections")) { const t = $("sections"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
     const grp = kind === "hotel" ? g.hotels : g.shops;
     $("who-h").textContent = kind === "hotel" ? "Which hotel are you staying at?" : "Which shop has your car?";
     $("who-p").textContent = kind === "hotel" ? "Pick your hotel to see your prices. Some hotels have a special rate for their guests." : "Pick your body shop or repair shop to see your partner prices.";
@@ -193,6 +212,9 @@
 
   /* "What you need" cards and the questions list (both from Business info). */
   function renderNeedsAndFaq(st) {
+    const rv = R.reviewsOf(st);
+    $("reviews").innerHTML = rv.map(r => `<figure class="review"><span class="review-stars" aria-hidden="true">★★★★★</span><blockquote data-no-tr>“${R.esc(r.text)}”</blockquote>${r.who ? `<figcaption data-no-tr>${R.esc(r.who)}</figcaption>` : ""}</figure>`).join("");
+    $("reviews-sec").hidden = !rv.length;
     const needs = R.needCards(st);
     $("needs").innerHTML = needs.map(n => `<div class="need"><b>${R.esc(n.title)}</b>${n.text ? `<span>${R.esc(n.text)}</span>` : ""}</div>`).join("");
     $("needs-sec").hidden = !needs.length;
@@ -373,6 +395,12 @@
     $("v-address").textContent = st.address || "";
     $("v-hours").textContent = R.hoursLines(st.hours).join("\n");
     if (st.phone) { $("v-phone").hidden = false; $("v-phone").textContent = st.phone; $("v-phone").href = telHref(st.phone); }
+    // "Text us": opens their texting app with a message about what they're looking at. Staff answer
+    // from their phone, like any text.
+    const tp = st.textPhone;
+    ["mbar-text", "est-text"].forEach(id => { $(id).hidden = !tp; });
+    $("v-text-wrap").hidden = !tp;
+    if (tp) { $("v-text").textContent = tp; $("mbar").classList.add("three"); ["mbar-text", "est-text", "v-text"].forEach(id => { $(id).href = smsHref(textBody(false)); }); } else $("mbar").classList.remove("three");
     if (st.email) { $("v-email").hidden = false; $("v-email").textContent = st.email; $("v-email").href = "mailto:" + st.email; }
     const map = st.mapUrl || (st.address ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent((st.businessName ? st.businessName + " " : "") + st.address) : "");
     if (map) { $("v-map").hidden = false; $("v-map").href = map; }
@@ -406,6 +434,21 @@
   }
   function goReady() { openForm(true); }
   $("est-email").addEventListener("click", () => openForm(false));
+  // Text message they start with: what they're pricing right now, if anything.
+  function textBody(withQuote) {
+    const es = window.SiteLang === "es", st = R.settingsOf(site || {}), biz = st.businessName || "Corwin Toyota";
+    const f = withQuote && est.view ? R.findItem(est.view, est.itemId) : null, days = estDays();
+    let what = "";
+    if (f && f.item) {
+      const when = est.mode === "dates" && est.start && est.end ? (es ? ` del ${R.niceDate(est.start)} al ${R.niceDate(est.end)}` : ` from ${R.niceDate(est.start)} to ${R.niceDate(est.end)}`) : (es ? ` por ${days} ${days === 1 ? "día" : "días"}` : ` for ${R.lenName(days)}`);
+      what = es ? ` Me interesa rentar ${f.item.name}${when}.` : ` I'm interested in renting the ${f.item.name}${when}.`;
+    } else what = es ? " Me interesa rentar un vehículo." : " I'm interested in a rental.";
+    return (es ? `Hola ${biz},` : `Hi ${biz},`) + what + (es ? " Mi nombre es " : " My name is ");
+  }
+  const smsHref = body => { const n = String(R.settingsOf(site || {}).textPhone || "").replace(/[^\d+]/g, ""); return `sms:${n}${/iPhone|iPad|Mac/.test(navigator.userAgent) ? "&" : "?"}body=${encodeURIComponent(body)}`; };
+  // The link is filled in at the moment of the tap, so it carries the latest choice.
+  document.addEventListener("pointerdown", e => { const a = e.target.closest("#mbar-text, #est-text, #v-text"); if (a) a.href = smsHref(textBody(a.id !== "v-text")); }, true);
+  document.addEventListener("focusin", e => { const a = e.target.closest && e.target.closest("#mbar-text, #est-text, #v-text"); if (a) a.href = smsHref(textBody(a.id !== "v-text")); });
   $("r-cancel").addEventListener("click", () => { $("req-form").hidden = true; $("estimate").scrollIntoView({ behavior: smooth(), block: "start" }); });
 
   /* Compare with other companies: our estimate on one line, theirs on the next. */
@@ -512,8 +555,20 @@
     return { company, total, url, proof: file ? await proofImage(file) : "" };
   }
 
+  // After a request: what happens next, so they don't wonder (or go book somewhere else while waiting).
+  function showNext() {
+    const st = R.settingsOf(site), tel = st.directPhone || st.phone;
+    const li = (b, t) => `<li><b>${R.esc(b)}</b> <span>${t}</span></li>`;
+    $("r-next").innerHTML = `<h4>What happens next</h4><ol>
+      ${li("We reach out.", R.esc(st.replyPromise || "We'll call or text you within 2 business hours.") + (st.hours ? `<br><span class="muted">Hours: <span data-no-tr>${R.esc(st.hours)}</span></span>` : ""))}
+      ${li("We confirm the vehicle and dates.", R.esc(R.fasterPickup))}
+      ${li("You pick up in Boulder.", R.esc(R.payNote()))}
+      </ol>${tel ? `<p class="muted">Can't wait? <a href="${R.esc(telHref(tel))}">Call ${R.esc(tel)}</a></p>` : ""}`;
+    $("r-next").hidden = false;
+  }
   $("req-form").addEventListener("submit", async e => {
     e.preventDefault();
+    $("r-next").hidden = true;
     const out = $("r-msg-out");
     const name = $("r-name").value.trim(), phone = $("r-phone").value.trim(), email = $("r-email").value.trim();
     if (!name) { out.className = "note-err"; out.textContent = "Please enter your name."; $("r-name").focus(); return; }
@@ -547,6 +602,7 @@
       out.className = "note-ok";
       out.textContent = $("r-ready").checked ? "Got it, you're ready to rent. We'll reach out soon to confirm, and we can send you a link to finish your paperwork before you come in." : "Request sent. We'll be in touch soon.";
       if (match) out.textContent += " We'll check the lower price and confirm the match with you.";
+      showNext();
       $("req-form").reset(); $("pm-fields").open = false; $("pm-other-wrap").hidden = true; setKind();
     } catch (err) {
       out.className = "note-err";
@@ -563,7 +619,7 @@
   // Footer: this page's printable brochure (/brochure or /<partner>/brochure).
   { const sl = slug; const a = $("foot-brochure"); if (a) a.href = `/${sl ? sl + "/" : ""}brochure`; }
   // Which buttons people use (anonymous counts for the weekly review).
-  R.trackTaps(`page:${slug || "main"}`, { "#start-link, #top-start": "start", "#est-email": "email", "#est-veh": "vehicles",
+  R.trackTaps(`page:${slug || "main"}`, { "#starter-skip": "all-prices", "[data-start]": "starter", ".starter-opt[href]": "starter", "#start-link, #top-start": "start", "#est-email": "email", "#est-veh": "vehicles",
     "[data-co]": "compare", ".cmp2-table a": "lookup", "#v-map": "directions", "#foot-brochure": "brochure", "#cb-open": "callback" });
   const PREVIEW = new URLSearchParams(location.search).get("preview") === "1";
   if (PREVIEW) {

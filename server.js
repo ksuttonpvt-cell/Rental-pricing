@@ -302,6 +302,20 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time: a "Ski & mountain trips" page (/ski-trips) for winter visitors, using the main prices.
+// Its wording and photo can be changed in Partner pages like the hotel and travel agent pages.
+{
+  const marker = path.join(DATA_DIR, ".ski-page-1");
+  if (site && Array.isArray(site.partners) && !fs.existsSync(marker)) {
+    if (!site.partners.some(c => c.slug === "ski-trips")) {
+      site.partners.push({ label: "Ski & mountain trips", slug: "ski-trips", group: "leisure", headline: "", message: "", alsoMainSpecials: false, alsoRegular: false, sections: [], locations: [] });
+      site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+      console.log("Added the Ski & mountain trips page: /ski-trips");
+    }
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time: vehicles may now be driven anywhere in the United States, not only Colorado (asked for
 // by the owner). Only those exact lines are replaced, so other wording staff changed is kept.
 {
@@ -592,6 +606,9 @@ function cleanSite(input, version) {
     weeklyDiscount: num(s.weeklyDiscount, 0, 100), fuelPerGallon: num(s.fuelPerGallon, 0, 1000),
     terms: str(s.terms, 600), contact: str(s.contact, 300),
     directPhone: str(s.directPhone, 40), roadsidePhone: str(s.roadsidePhone, 40),
+    replyPromise: str(s.replyPromise, 160),
+    followUpHours: [0, 1, 2, 3, 4].includes(Number(s.followUpHours)) && String(s.followUpHours ?? "") !== "" ? Number(s.followUpHours) : 2, // "What happens next" after a request; empty = the standard wording
+    textPhone: str(s.textPhone, 40), // a cell number that gets texts: turns on the "Text us" buttons
     startUrl: /^https:\/\//.test(str(s.startUrl, 500)) ? str(s.startUrl, 500) : "", startLabel: str(s.startLabel, 40),
     priceMatchNote: str(s.priceMatchNote, 300),
     // Google review link for asking happy customers (Business info); https only.
@@ -600,7 +617,7 @@ function cleanSite(input, version) {
     googleVerify: (/content="([A-Za-z0-9_-]{10,100})"/.exec(str(s.googleVerify, 300)) || [])[1] || (/^[A-Za-z0-9_-]{10,100}$/.test(str(s.googleVerify, 300)) ? str(s.googleVerify, 300) : ""),
     shuttleUrl: /^https:\/\//.test(str(s.shuttleUrl, 500)) ? str(s.shuttleUrl, 500) : "", shuttleMiles: num(s.shuttleMiles, 0, 500),
     dailyRentalFee: num(s.dailyRentalFee, 0, 1000), taxRate: rate(s.taxRate), servicesFeeRate: rate(s.servicesFeeRate), dealerFeeRate: rate(s.dealerFeeRate),
-    rentalTerms: str(s.rentalTerms, 3000), needs: str(s.needs, 1500), heroPhoto: photoOf(s.heroPhoto),
+    rentalTerms: str(s.rentalTerms, 3000), needs: str(s.needs, 1500), reviews: str(s.reviews, 3000), heroPhoto: photoOf(s.heroPhoto),
     ...(s.design ? { design: cleanDesign(s.design) } : {}),
     ...(s.kiosk ? { kiosk: cleanKiosk(s.kiosk) } : {}),
     // As many fees as you need (200 is a safety ceiling, not a working limit).
@@ -974,6 +991,7 @@ async function handle(req, res) {
             r.history = r.history.slice(-30);
           }
           r.stage = b.stage;
+          if (b.stage === "canceled" && Rates.LOST_REASONS[b.lostReason]) r.lostReason = b.lostReason; else if (b.stage !== "canceled") delete r.lostReason;
           if (b.stage === "completed" || b.stage === "canceled") r.status = "done";
         }
       }
@@ -1243,4 +1261,23 @@ server.listen(PORT, HOST, () => {
   updater.start();
   backups.schedule();
   leadAlerts.scheduleSummary(() => ({ requests, site }));
+  // Every 5 minutes: remind staff about customers still waiting for a first call (see src/alerts.js).
+  setInterval(async () => {
+    try {
+      const done = await leadAlerts.followUp(requests, site, d => openAt(site, d));
+      if (done.length) { const at = new Date().toISOString(); done.forEach(r => { r.remindedAt = at; }); await writeJson(FILES.requests, requests); }
+    } catch (e) { console.error(`Follow-up reminder failed: ${e.message}`); }
+  }, 5 * 60e3).unref();
 });
+// Is the store open at this moment (this PC's clock), going by the Hours in Business info?
+function openAt(site, d) {
+  const DAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"], today = d.getDay(), mins = d.getHours() * 60 + d.getMinutes();
+  const list = seo.hours(site);
+  if (!list.length) return d.getDay() !== 0 && mins >= 8 * 60 && mins < 17 * 60; // no hours set: Mon-Sat 8 to 5
+  return list.some(h => {
+    const m = /^(\w\w)(?:-(\w\w))? (\d\d):(\d\d)-(\d\d):(\d\d)$/.exec(h); if (!m) return false;
+    const a = DAYS.indexOf(m[1]), b = m[2] ? DAYS.indexOf(m[2]) : a;
+    const inDays = a <= b ? today >= a && today <= b : today >= a || today <= b;
+    return inDays && mins >= +m[3] * 60 + +m[4] && mins < +m[5] * 60 + +m[6];
+  });
+}

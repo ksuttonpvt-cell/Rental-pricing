@@ -30,6 +30,10 @@
     "Stay in the USA | Rentals are under 30 days and stay in the United States."
   ].join("\n");
   // "Title | text" lines -> [{ title, text }]
+  // Customer reviews staff paste in (Business info), one per line: "Name, City | what they said". At most 6.
+  const reviewsOf = st => String(st.reviews || "").split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+    const i = l.indexOf("|"); return i < 0 ? { who: "", text: l } : { who: l.slice(0, i).trim(), text: l.slice(i + 1).trim() };
+  }).filter(r => r.text).slice(0, 6);
   const needCards = st => String(st.needs || "").split("\n").map(l => l.trim()).filter(Boolean)
     .map(l => { const i = l.indexOf("|"); return i < 0 ? { title: l, text: "" } : { title: l.slice(0, i).trim(), text: l.slice(i + 1).trim() }; });
 
@@ -37,7 +41,7 @@
     return Object.assign({
       businessName: "", tagline: "", phone: "", email: "", address: "", hours: "", mapUrl: "",
       weeklyDiscount: 30, fuelPerGallon: 10, terms: "", contact: "",
-      directPhone: "", roadsidePhone: "(800) 444-4195",
+      directPhone: "", roadsidePhone: "(800) 444-4195", textPhone: "", replyPromise: "", reviews: "", followUpHours: 2,
       // Link to the rental software's own booking form. Blank: "Start your rental" opens our "I'm ready to rent" form.
       startUrl: "", startLabel: "Start your rental",
       // Shown in the estimator with links to other rental companies. Blank turns price matching off.
@@ -184,6 +188,16 @@
       whyTitle: "Why refer Corwin Toyota Boulder?",
       why: ["Local, trusted rental option", "Variety of Toyota vehicle choices", "Convenient for travelers visiting Boulder and nearby destinations", "Free shuttle within 15 miles (call us to arrange)"],
       pricingTitle: "Leisure Rental Rates"
+    },
+    "ski-trips": {
+      badge: "Ski & mountain trips",
+      headline: "Ski Trips Start in Boulder",
+      sub: "Toyota SUVs and trucks for I-70, the mountains and everywhere in between.",
+      photo: "/img/4runner.jpg",
+      benefits: ["No mileage fee, so drive to any resort", "SUVs and trucks with room for the whole crew and your gear", "Taxes and fees shown up front", "Reliable late-model Toyota vehicles", "Free shuttle within 15 miles (call us to arrange)", "Local Boulder dealership support"],
+      stepsTitle: "Plan your trip",
+      steps: ["Pick a vehicle and your dates below", "Send your request. We call or text you to confirm", "Pick up in Boulder and head for the mountains"],
+      whyTitle: "", why: [], pricingTitle: "Mountain trip rental prices"
     }
   };
   const BLANK_CONTENT = { badge: "", headline: "", sub: "", photo: "", benefits: [], stepsTitle: "", steps: [], whyTitle: "", why: [], pricingTitle: "" };
@@ -569,7 +583,10 @@
   /* ---------- Partner performance report ----------
      Built only from requests.json and the partner pages (see docs/partner-report.md). */
   const STAGES = ["inquiry", "quoted", "reserved", "completed", "canceled"];
-  const STAGE_NAMES = { inquiry: "Inquiry", quoted: "Quote sent", reserved: "Reserved", completed: "Completed", canceled: "Canceled" };
+  const STAGE_NAMES = { inquiry: "Inquiry", quoted: "Quote sent", reserved: "Reserved", completed: "Completed", canceled: "Didn't rent" };
+  // Why a customer didn't rent (picked by staff), to learn what to change.
+  const LOST_REASONS = { price: "Price too high", dates: "No vehicle free for their dates", vehicle: "Wanted a vehicle we don't have",
+    elsewhere: "Rented somewhere else", noanswer: "Couldn't reach them", plans: "Plans changed or trip canceled", other: "Other" };
   const LEISURE = ["hotels", "travel-agents"];
   // Leisure partners (hotels, travel agents) use the main prices; repair partners have their own.
   const groupOf = cat => cat && (cat.group === "leisure" || cat.group === "repair") ? cat.group : (cat && LEISURE.includes(cat.slug) ? "leisure" : "repair");
@@ -603,7 +620,7 @@
       if (l.active === false) continue;
       const ref = refOf(site, l.slug); rows.set(ref.slug, blank(ref));
     }
-    const list = [];
+    const list = [], reasons = {};
     for (const r of requests || []) {
       if (!inRange(r)) continue;
       const ref = requestRef(site, r);
@@ -616,7 +633,7 @@
       if (reached(r, "reserved")) row.reservations++;
       if (st === "reserved") row.pending++;
       if (st === "completed") { row.completed++; row.rentalDays += Number(r.rentalDays) || 0; row.revenue = round2(row.revenue + (Number(r.revenue) || 0)); }
-      if (st === "canceled") row.canceled++;
+      if (st === "canceled") { row.canceled++; const k = LOST_REASONS[r.lostReason] ? r.lostReason : "unknown"; reasons[k] = (reasons[k] || 0) + 1; }
       if (r.shuttle) row.shuttle++;
       if (r.ready) row.ready++;
       if (r.match) row.priceMatch++;
@@ -632,7 +649,7 @@
     out.forEach(row => { for (const k of ["inquiries", "quotes", "reservations", "pending", "completed", "canceled", "rentalDays", "shuttle", "ready", "priceMatch", "desk"]) total[k] += row[k]; total.revenue = round2(total.revenue + row.revenue); });
     Object.assign(total, { quoteRate: rate(total.quotes, total.inquiries), reserveRate: rate(total.reservations, total.inquiries), conversion: rate(total.completed, total.inquiries) });
     const top = out.filter(row => row.group !== "direct" && row.inquiries > 0).slice(0, 5);
-    return { rows: out, total, top, requests: list };
+    return { rows: out, total, top, requests: list, reasons };
   }
 
   // Other rental companies customers can compare with (price match).
@@ -656,10 +673,11 @@
       const el = e.target.closest && e.target.closest("a, button");
       if (!el) return;
       if (/^tel:/.test(el.getAttribute("href") || "")) return send("call");
+      if (/^sms:/.test(el.getAttribute("href") || "")) return send("text-us");
       for (const [sel, key] of Object.entries(map)) if (el.matches(sel)) return send(key);
     }, true);
   }
-  const api = { earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

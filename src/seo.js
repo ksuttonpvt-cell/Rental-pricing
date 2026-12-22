@@ -60,6 +60,9 @@ module.exports = function seo(Rates) {
     } else if (slug === "hotels") {
       title = `Renta de autos para huéspedes de hotel en Boulder, CO | ${name}`;
       desc = `¿De visita en Boulder? Renta un Toyota${from}. Sin cargo por millaje${shuttle}.`;
+    } else if (slug === "ski-trips") {
+      title = `Renta de SUV y camionetas para viajes de esquí en Boulder, CO | ${name}`;
+      desc = `¿Va a las montañas? Renta una SUV o camioneta Toyota en Boulder${from}. Sin cargo por millaje a cualquier centro de esquí, impuestos y cargos claros desde el inicio.`;
     } else if (slug === "travel-agents") {
       title = `Renta de autos Toyota para agentes de viajes en Boulder, CO | ${name}`;
       desc = `Una renta Toyota local para clientes que visitan Boulder y Colorado${from}, sin cargo por millaje. Precios diarios y semanales de ${name}.`;
@@ -83,6 +86,9 @@ module.exports = function seo(Rates) {
     } else if (slug === "hotels") {
       title = `Car Rentals for Hotel Guests in Boulder, CO | ${name}`;
       desc = `Visiting Boulder? Rent a Toyota${from}. No mileage fee${shuttle}.`;
+    } else if (slug === "ski-trips") {
+      title = `Ski Trip SUV & Truck Rentals in Boulder, CO | ${name}`;
+      desc = `Heading to the mountains? Rent a Toyota SUV or truck in Boulder${from}. No mileage fee to any ski resort, taxes and fees shown up front.`;
     } else if (slug === "travel-agents") {
       title = `Toyota Rentals for Travel Advisors in Boulder, CO | ${name}`;
       desc = `A local Toyota rental for clients visiting Boulder and Colorado${from}, with no mileage fee. Daily and weekly prices from ${name}.`;

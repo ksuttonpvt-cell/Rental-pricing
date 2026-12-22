@@ -878,5 +878,36 @@ body.staff #app-view:has([data-panel="kiosk"]:not([hidden])) { max-width: 1600px
 
 /* Until the prices are drawn, the part below the banner stays hidden so nothing jumps around
    (shown after 4 s anyway, in case a script fails). */
-html:not(.ready) main.wrap { visibility: hidden; animation: show-late 0s 4s forwards; }
+html:not(.ready) main.wrap, html:not(.ready) body > footer { visibility: hidden; animation: show-late 0s 4s forwards; }
 @keyframes show-late { to { visibility: visible; } }
+
+/* Main page, first visit: just the "where are you coming from" choice; prices after they pick. */
+html.gate main.wrap { display: none; }
+.starter-skip { display: none; }
+html.gate .starter-skip { display: inline-block; margin-top: 14px; color: inherit; opacity: .9; font-weight: 600; text-underline-offset: 3px; }
+html.gate .hero2 { min-height: calc(100svh - 140px); display: flex; align-items: center; }
+html.gate .starter-q { font-size: 22px; }
+
+@media (max-width: 760px) { .mbar.three { grid-template-columns: 1fr 1fr 1.4fr; } }
+
+.next-steps { margin-top: 12px; padding: 14px 16px; border-radius: 12px; background: var(--accent-soft); }
+.next-steps h4 { margin: 0 0 8px; font-size: 16px; }
+.next-steps ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.next-steps li b { display: block; }
+.next-steps p { margin: 10px 0 0; }
+
+.reviews { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.review { margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); display: grid; gap: 8px; align-content: start; }
+.review-stars { color: #e0a100; letter-spacing: 2px; font-size: 15px; }
+.review blockquote { margin: 0; font-size: 15px; line-height: 1.5; }
+.review figcaption { color: var(--muted); font-size: 14px; font-weight: 600; }
+.reviews-sec { margin-block: 28px; }
+
+.lost-form { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.lost-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.linkish { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
+.lost-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lost-bars li { display: grid; grid-template-columns: minmax(140px, 260px) 1fr 32px; gap: 10px; align-items: center; font-size: 14px; }
+.lost-bar { height: 10px; background: var(--line); border-radius: 6px; overflow: hidden; }
+.lost-bar i { display: block; height: 100%; background: var(--accent); border-radius: 6px; }
+.lost-bars b { text-align: right; }

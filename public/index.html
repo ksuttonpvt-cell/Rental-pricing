@@ -37,8 +37,9 @@
       <p class="lede" id="hero-lede">Cars, SUVs, and trucks for your next adventure, business trip, or while your vehicle is in the shop.</p>
       <div class="partner-banner" id="partner-banner" hidden></div>
       <div class="starter" id="starter" hidden>
-        <p class="starter-q" id="starter-q">What brings you in?</p>
+        <p class="starter-q" id="starter-q">Where are you coming from?</p>
         <div class="starter-opts" id="starter-opts" role="group" aria-labelledby="starter-q"></div>
+        <a class="starter-skip" id="starter-skip" href="#sections">Just show me all prices</a>
       </div>
       <ul class="chips" id="hero-chips"></ul>
     </div>
@@ -95,6 +96,7 @@
         <div class="est-acts">
           <a class="btn primary" id="start-link" hidden>Start your rental</a>
           <button class="btn" type="button" id="est-email">Email me this quote</button>
+          <a class="btn" id="est-text" hidden>Text us about this</a>
         </div>
         <div class="cb" id="cb-wrap" hidden>
           <button class="cb-open" type="button" id="cb-open" aria-expanded="false" aria-controls="cb-form">Prefer a call? <b>Call me back</b></button>
@@ -170,6 +172,7 @@
         <button class="btn primary" type="submit" id="r-send">Send request</button>
         <button class="btn ghost" type="button" id="r-cancel">Cancel</button>
         <span id="r-msg-out" role="status"></span>
+        <div class="next-steps" id="r-next" hidden tabindex="-1"></div>
       </div>
     </form>
   </section>
@@ -181,6 +184,11 @@
     </div>
     <div class="veh-list" id="veh-list" role="listbox" aria-labelledby="veh-dlg-h"></div>
   </dialog>
+
+  <section class="reviews-sec" id="reviews-sec" aria-labelledby="reviews-h" hidden>
+    <div class="section-head"><h2 id="reviews-h">What customers say</h2></div>
+    <div class="reviews" id="reviews"></div>
+  </section>
 
   <section class="needs-sec" id="needs-sec" aria-labelledby="needs-h" hidden>
     <div class="section-head"><h2 id="needs-h">What you need</h2><p>Bring these when you pick up.</p></div>
@@ -201,6 +209,7 @@
       <div class="visit-card"><h3>Call</h3>
         <p><a id="v-phone" hidden></a></p>
         <p id="v-direct-wrap" hidden>Direct line: <a id="v-direct"></a></p>
+        <p id="v-text-wrap" hidden>Text us: <a id="v-text"></a></p>
         <p id="v-roadside" class="muted" hidden></p>
         <p><a id="v-email" hidden></a></p>
         <p id="v-shuttle-wrap" hidden><a id="v-shuttle" target="_blank" rel="noopener">Need a ride? Request a free shuttle</a></p>
@@ -211,6 +220,7 @@
 
 <nav class="mbar" id="mbar" aria-label="Quick actions">
   <a class="btn" id="mbar-call" hidden>Call</a>
+  <a class="btn" id="mbar-text" hidden>Text</a>
   <a class="btn primary" href="#estimate">Get a price</a>
 </nav>
 
