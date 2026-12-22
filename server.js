@@ -473,6 +473,10 @@ function traffic() {
 }
 
 function isHttps(req) { return TRUST_PROXY ? (req.headers["x-forwarded-proto"] || "").includes("https") : !!req.socket.encrypted; }
+// Browsers that have logged into the staff side are left out of the visit counts (staff checking
+// the site aren't customers). The mark stays after logging out.
+function staffMarkCookie(req) { return `rt_staff=1; Path=/; SameSite=Lax; Max-Age=${400 * 86400}${isHttps(req) ? "; Secure" : ""}`; }
+const staffBrowser = req => getCookie(req, "rt_staff") === "1" || !!(getCookie(req, "sid") && currentUser(req));
 function sessionCookie(req, token, maxAge) {
   return `sid=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${isHttps(req) ? "; Secure" : ""}`;
 }
@@ -592,6 +596,8 @@ function cleanSite(input, version) {
     priceMatchNote: str(s.priceMatchNote, 300),
     // Google review link for asking happy customers (Business info); https only.
     reviewUrl: /^https:\/\//.test(str(s.reviewUrl, 500)) ? str(s.reviewUrl, 500) : "",
+    // Google Search Console: the code from its "HTML tag" option (the content="..." part, or the whole tag).
+    googleVerify: (/content="([A-Za-z0-9_-]{10,100})"/.exec(str(s.googleVerify, 300)) || [])[1] || (/^[A-Za-z0-9_-]{10,100}$/.test(str(s.googleVerify, 300)) ? str(s.googleVerify, 300) : ""),
     shuttleUrl: /^https:\/\//.test(str(s.shuttleUrl, 500)) ? str(s.shuttleUrl, 500) : "", shuttleMiles: num(s.shuttleMiles, 0, 500),
     dailyRentalFee: num(s.dailyRentalFee, 0, 1000), taxRate: rate(s.taxRate), servicesFeeRate: rate(s.servicesFeeRate), dealerFeeRate: rate(s.dealerFeeRate),
     rentalTerms: str(s.rentalTerms, 3000), needs: str(s.needs, 1500), heroPhoto: photoOf(s.heroPhoto),
@@ -770,7 +776,7 @@ async function handle(req, res) {
       const b = await readBody(req, 500);
       const page = str(b.page, 60), [kind, slug] = page.split(":");
       if (slug !== "main" && !Rates.partnerOf(site, slug)) return json(res, 200, { ok: false });
-      return json(res, 200, { ok: usage.tap(req, page, str(b.key, 20)) });
+      return json(res, 200, { ok: usage.tap(req, page, str(b.key, 20), { staff: staffBrowser(req) }) });
     }
     // Unlock this tablet as the dealership kiosk.
     if (p === "/api/kiosk/unlock" && m === "POST") {
@@ -827,7 +833,7 @@ async function handle(req, res) {
       const ok = u ? checkPassword(u, String(body.password || "")) : (checkPassword(DUMMY, "x"), false);
       if (!ok) return json(res, 401, { error: "bad_login" });
       const token = newSession(u.username);
-      return json(res, 200, { username: u.username, admin: isAdmin(u.username) }, { "Set-Cookie": sessionCookie(req, token, SESSION_HOURS * 3600) });
+      return json(res, 200, { username: u.username, admin: isAdmin(u.username) }, { "Set-Cookie": [sessionCookie(req, token, SESSION_HOURS * 3600), staffMarkCookie(req)] });
     }
     if (p === "/api/logout" && m === "POST") {
       const t = getCookie(req, "sid"); if (t) { sessions.delete(tokenHash(t)); saveSessions(); }
@@ -1109,6 +1115,7 @@ async function handle(req, res) {
         return json(res, r.ok ? 200 : 400, Object.assign(leadAlerts.status(), r.ok ? {} : { error: "alert_failed", message: r.error }));
       }
       if (what === "report-key" && m === "GET") return json(res, 200, { key: usage.key() });
+      if (what === "usage" && m === "GET") return json(res, 200, usage.summary(site, requests, url.searchParams.get("days")));
       if (what === "report-key" && m === "POST") { console.warn(`${user} made a new report key. The old one stops working.`); return json(res, 200, { key: usage.newKey() }); }
       if (what === "updates" && m === "GET") return json(res, 200, { state: updater.state, history: await updater.history(15) });
       if (what === "check-updates" && m === "POST") {
@@ -1159,7 +1166,7 @@ async function handle(req, res) {
   const dm = p.toLowerCase().match(/^\/(?:([a-z0-9-]+)\/)?(desk|brochure)\/?$/);
   if (dm) {
     const ok = !dm[1] || (!!Rates.partnerOf(site, dm[1]) && (dm[2] === "desk" || !dealerOnly(dm[1]) || !!currentUser(req)));
-    if (ok && m === "GET" && !url.searchParams.has("preview")) usage.view(req, dm[2] === "desk" ? "kiosk" : "brochure", dm[1] || "");
+    if (ok && m === "GET" && !url.searchParams.has("preview")) usage.view(req, dm[2] === "desk" ? "kiosk" : "brochure", dm[1] || "", { staff: staffBrowser(req) });
     return serveFile(res, path.join(PUBLIC_DIR, dm[2] + ".html"), ok ? 200 : 404);
   }
   if (p === "/robots.txt") return send(res, 200, seo.robots(), { "Content-Type": "text/plain; charset=utf-8" });
@@ -1179,7 +1186,7 @@ async function handle(req, res) {
   // "/" and partner links like "/body-shop" all open the visitor page
   const slug = rel.replace(/\/+$/, "").toLowerCase();
   if (!slug || (Rates.partnerOf(site, slug) && (!dealerOnly(slug) || currentUser(req)))) {
-    if (m === "GET" && !url.searchParams.has("preview")) usage.view(req, "page", slug);
+    if (m === "GET" && !url.searchParams.has("preview")) usage.view(req, "page", slug, { staff: staffBrowser(req), src: url.searchParams.get("src"), host: req.headers.host });
     return serveFile(res, path.join(PUBLIC_DIR, "index.html"), 200, html => withSeo(html, slug, true));
   }
   return serveFile(res, path.join(PUBLIC_DIR, "index.html"), 404, html => withSeo(html, "", false));

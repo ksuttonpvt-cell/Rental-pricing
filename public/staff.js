@@ -529,6 +529,8 @@
   }
   function downloadQr(url, name) {
     const a = document.createElement("a");
+    // QR codes carry ?src=qr so the visit counts show how many people came from a printed code.
+    try { const u = new URL(url, location.origin); u.searchParams.set("src", "qr"); url = u.href; } catch {}
     a.href = qrPng(url); a.download = `qr-${name || "rental-rates"}.png`;
     document.body.appendChild(a); a.click(); a.remove();
   }
@@ -1221,7 +1223,37 @@
     catch (err) { say($("rk-out"), err.message); }
   });
 
+  /* Website visitors: the same anonymous counts the Thursday review reads. */
+  let visDays = 7;
+  async function loadVisitors() {
+    let s; try { s = await api(`/api/server/usage?days=${visDays}`); } catch (err) { $("vis-body").textContent = err.message; return; }
+    const bars = (rows, label, value) => { const max = Math.max(1, ...rows.map(value)); return rows.length ? `<ul class="hbars">${rows.map(r =>
+      `<li><span class="hb-label">${R.esc(label(r))}</span><span class="hb-track"><span style="width:${Math.max(2, Math.round(value(r) / max * 100))}%"></span></span><b>${value(r)}</b></li>`).join("")}</ul>` : `<p class="muted">None yet.</p>`; };
+    const BTN = { call: "Call (phone number)", start: "Start your rental", email: "Email me this quote", callback: "Call me back", vehicles: "Vehicle window", compare: "Compare prices", directions: "Directions", brochure: "Brochure", price: "Kiosk: see price", question: "Kiosk: ask a question", "brochure-qr": "Kiosk: brochure QR", spanish: "Kiosk: Spanish", print: "Brochure: print", share: "Brochure: share", text: "Brochure: text", qr: "Brochure: QR", lookup: "Compare: look up" };
+    const web = s.requests.from.website, views = s.views.total;
+    $("vis-body").innerHTML = `
+      <div class="vis-stats">
+        <div><b>${views}</b><span>page views</span></div>
+        <div><b>${s.arrivals ? s.arrivals.total : 0}</b><span>visits arriving</span></div>
+        <div><b>${web}</b><span>website requests${views ? ` (1 per ${Math.round(views / Math.max(1, web))} views)` : ""}</span></div>
+        <div><b>${s.taps.calls}</b><span>phone number taps</span></div>
+      </div>
+      <h3 class="vis-h">Where visitors came from</h3>
+      ${s.arrivals && s.arrivals.total ? bars(s.arrivals.list, r => r.source, r => r.visits) : `<p class="muted">Counting started Dec 22, 2026. Check back in a few days.</p>`}
+      <h3 class="vis-h">Most-visited pages</h3>
+      ${bars(s.views.pages.slice(0, 8), r => r.page.replace(/^Website page: /, ""), r => r.views)}
+      <h3 class="vis-h">Buttons tapped</h3>
+      ${bars(s.taps.list.slice(0, 10), r => `${BTN[r.button] || r.button}${/Main visitor page|Dealership counter/.test(r.page) ? "" : " · " + r.page.replace(/^[^:]+: /, "")}`, r => r.taps)}
+      <p class="muted" style="font-size:12px;margin-top:10px">${R.esc(s.period.from)} to ${R.esc(s.period.to)} · ${s.views.devices.phone || 0} on phones, ${s.views.devices.computer || 0} on computers.</p>`;
+  }
+  document.querySelectorAll("[data-vis-days]").forEach(b => b.addEventListener("click", () => {
+    visDays = Number(b.dataset.visDays);
+    document.querySelectorAll("[data-vis-days]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    loadVisitors();
+  }));
+
   function openServerTab() {
+    loadVisitors();
     loadAlerts();
     fillSwitches(); loadServer(); loadUpdates(); loadBackups(); loadLog(true);
     clearInterval(srvTimer);

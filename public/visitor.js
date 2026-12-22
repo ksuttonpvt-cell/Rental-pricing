@@ -3,6 +3,9 @@
   const $ = id => document.getElementById(id);
   let site = null;
   const slug = location.pathname.replace(/^\/+|\/+$/g, "").toLowerCase();
+  // A link tag (?src=qr, ?src=gbp...) has done its job once the page is counted: take it out of the
+  // address bar so it isn't copied along when someone shares the page.
+  try { const u = new URL(location.href); if (u.searchParams.has("src")) { u.searchParams.delete("src"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); } } catch {}
 
   const PREVIEW_PAGE = new URLSearchParams(location.search).get("preview") === "1";
   /* Estimate: one vehicle and one rental length. The vehicle button opens a window comparing every

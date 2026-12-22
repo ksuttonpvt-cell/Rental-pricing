@@ -368,6 +368,7 @@
         <div class="field"><label for="b-shuttleUrl">Shuttle ride link <span class="hint">(blank hides it)</span></label><input id="b-shuttleUrl" data-s="shuttleUrl" type="url" maxlength="500" placeholder="https://"></div>
         <div class="field"><label for="b-shuttleMiles">Shuttle distance limit (miles)</label><input id="b-shuttleMiles" data-s="shuttleMiles" type="number" min="0" step="1"></div>
         <div class="field"><label for="b-startLabel">Button wording</label><input id="b-startLabel" data-s="startLabel" maxlength="40" placeholder="Start your rental"></div>
+        <div class="field"><label for="b-googleVerify">Google Search Console code <span class="hint">(from Search Console's "HTML tag" option; paste the whole tag or just the code)</span></label><input id="b-googleVerify" data-s="googleVerify" maxlength="300" placeholder='<meta name="google-site-verification" content="...">'></div>
         <div class="field"><label for="b-reviewUrl">Google review link <span class="hint">(from your Google Business Profile, "Ask for reviews"; used for the review request on completed rentals)</span></label><input id="b-reviewUrl" data-s="reviewUrl" type="url" maxlength="500" placeholder="https://g.page/r/..."></div>
         <div class="field"><label for="b-priceMatchNote">Price match message <span class="hint">(shown in the estimator with links to Enterprise, Hertz, Budget, Avis and National; blank turns price matching off)</span></label><textarea id="b-priceMatchNote" data-s="priceMatchNote" rows="2" maxlength="300"></textarea></div>
         <div class="field"><label for="b-email">Email</label><input id="b-email" data-s="email" type="email" maxlength="120"></div>
@@ -425,6 +426,24 @@
 
   <!-- Server -->
   <section data-panel="server" hidden>
+    <div class="panel">
+      <h2>Website visitors</h2>
+      <p class="intro">Anonymous counts: no names, addresses or cookies about customers. Bots and any browser that has logged in here (staff) aren't counted. Where visitors came from is counted from Dec 22, 2026.</p>
+      <div class="seg" style="margin-bottom:12px" role="group" aria-label="Period">
+        <button type="button" data-vis-days="7" aria-pressed="true">Last 7 days</button>
+        <button type="button" data-vis-days="30" aria-pressed="false">Last 30 days</button>
+      </div>
+      <div id="vis-body"><p class="muted">Loading…</p></div>
+      <details class="al-help"><summary>How to tag your own links</summary>
+        <p>Add <code>?src=</code> to links you post so they show up by name here. QR codes made on this site already do this.</p>
+        <ul>
+          <li>Google Business Profile website link: <code>https://rentalsaroundtown.com/?src=gbp</code></li>
+          <li>Facebook post: <code>?src=facebook</code> · Instagram bio: <code>?src=instagram</code></li>
+          <li>Links in your emails: <code>?src=email</code> · in texts: <code>?src=text</code> · on a flyer: <code>?src=flyer</code></li>
+        </ul>
+      </details>
+    </div>
+
     <div class="panel">
       <h2>Website switches</h2>
       <p class="intro">Turn the visitor side or quote requests off for a while without stopping the server. Staff pages keep working.</p>

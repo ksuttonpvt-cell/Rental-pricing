@@ -36,15 +36,45 @@ module.exports = function usage(dataDir, Rates) {
     try { process.once(sig, () => { save(); process.exit(0); }); } catch {}
   }
 
+  // Where a visit came from, from the link tag (?src=) or the address of the site that sent them.
+  // Only a label is kept (like "Google search"), never the full address. Moving between pages of
+  // this site isn't a new arrival, so it returns null.
+  const TAGS = { qr: "QR code (brochure or sign)", gbp: "Google Business Profile", email: "Email link", text: "Text message link", facebook: "Facebook", instagram: "Instagram", flyer: "Flyer" };
+  function sourceOf(req, src, ownHost) {
+    const tag = String(src || "").toLowerCase();
+    if (tag) return TAGS[tag] || "Other tagged link";
+    let host = "";
+    try { host = new URL(String(req.headers.referer || "")).hostname.toLowerCase().replace(/^www\./, ""); } catch {}
+    const ref = String(req.headers.referer || "").toLowerCase();
+    if (!host) return ref.startsWith("android-app://") ? (/googlequicksearchbox/.test(ref) ? "Google search" : /facebook|instagram/.test(ref) ? "Facebook or Instagram" : "An app") : "Direct (typed, bookmark or app)";
+    if (ownHost && host === String(ownHost).toLowerCase().replace(/^www\./, "").replace(/:\d+$/, "")) return null;
+    if (/(^|\.)google\.[a-z.]+$/.test(host)) return /^maps\.google\./.test(host) || /\/maps/.test(ref) ? "Google Maps" : "Google search";
+    if (/(^|\.)(bing\.com|duckduckgo\.com|yahoo\.com|search\.brave\.com|ecosia\.org)$/.test(host)) return "Other search engines";
+    if (/(^|\.)(facebook\.com|fb\.com|instagram\.com)$/.test(host)) return "Facebook or Instagram";
+    if (/(^|\.)(yelp\.com|tripadvisor\.com)$/.test(host)) return "Yelp or TripAdvisor";
+    if (/(^|\.)(chatgpt\.com|openai\.com|perplexity\.ai|claude\.ai|copilot\.microsoft\.com|gemini\.google\.com)$/.test(host)) return "AI assistants";
+    return "Other website: " + host.slice(0, 60);
+  }
+
   // kind: "page" (visitor page), "kiosk" or "brochure"; slug: partner link or "" for main.
-  function view(req, kind, slug) {
+  // opt.staff: a browser that has logged into the staff side (not counted, except on the kiosk).
+  function view(req, kind, slug, opt = {}) {
     const ua = String(req.headers["user-agent"] || "");
     if (!ua || BOT.test(ua)) return;
     if (req.headers.purpose === "prefetch" || req.headers["sec-purpose"]) return;
+    if (opt.staff && kind !== "kiosk") return;
     const day = dayOf(Date.now());
     const d = data.days[day] || (data.days[day] = { pages: {}, devices: {} });
     const page = `${kind}:${slug || "main"}`;
     d.pages[page] = (d.pages[page] || 0) + 1;
+    if (kind === "page") {
+      const src = sourceOf(req, opt.src, opt.host);
+      if (src) {
+        d.sources = d.sources || {};
+        // At most 40 different labels a day, so odd websites can't fill the file.
+        if (d.sources[src] || Object.keys(d.sources).length < 40) d.sources[src] = (d.sources[src] || 0) + 1;
+      }
+    }
     const device = /iPad|Tablet/i.test(ua) ? "tablet" : /Mobi|Android|iPhone/i.test(ua) ? "phone" : "computer";
     d.devices[device] = (d.devices[device] || 0) + 1;
     dirty = true;
@@ -52,9 +82,10 @@ module.exports = function usage(dataDir, Rates) {
 
   // Taps on buttons that matter (Call, Start your rental, compare...), per page. Same privacy rules.
   const TAP_KEYS = new Set(["call", "start", "email", "callback", "vehicles", "compare", "directions", "brochure", "price", "question", "brochure-qr", "spanish", "print", "share", "text", "qr", "lookup"]);
-  function tap(req, page, key) {
+  function tap(req, page, key, opt = {}) {
     const ua = String(req.headers["user-agent"] || "");
     if (!ua || BOT.test(ua) || !TAP_KEYS.has(key) || !/^(page|kiosk|brochure):[a-z0-9-]{1,40}$/.test(page)) return false;
+    if (opt.staff && !page.startsWith("kiosk:")) return true; // staff testing the site: not counted
     const day = dayOf(Date.now());
     const d = data.days[day] || (data.days[day] = { pages: {}, devices: {} });
     d.taps = d.taps || {};
@@ -90,9 +121,10 @@ module.exports = function usage(dataDir, Rates) {
     const nameOf = slug => slug === "main" ? "Main visitor page" : (Rates.sourceLabel(site, slug) || slug);
     const KIND = { page: "Website page", kiosk: "Kiosk", brochure: "Brochure" };
 
-    const byPage = {}, devices = {}, byDay = [];
+    const byPage = {}, devices = {}, byDay = [], sources = {};
     for (const day of list) {
       const d = data.days[day] || { pages: {}, devices: {} };
+      for (const [k, v] of Object.entries(d.sources || {})) sources[k] = (sources[k] || 0) + v;
       let n = 0;
       for (const [k, v] of Object.entries(d.pages)) { byPage[k] = (byPage[k] || 0) + v; n += v; }
       for (const [k, v] of Object.entries(d.devices)) devices[k] = (devices[k] || 0) + v;
@@ -124,7 +156,9 @@ module.exports = function usage(dataDir, Rates) {
       return { page: `${KIND[kind] || kind}: ${kind === "kiosk" && slug === "main" ? "Dealership counter" : nameOf(slug)}`, button: key, taps: n };
     }).sort((a, b) => b.taps - a.taps);
     return {
-      about: "Anonymous counts only. Page views skip bots and automated browsers. Requests carry no customer details.",
+      about: "Anonymous counts only. Page views skip bots, automated browsers and staff browsers (from Dec 22, 2026). Requests carry no customer details.",
+      arrivals: { note: "Where website visits came from (counted from Dec 22, 2026). Moving between pages of the site isn't counted again.", total: Object.values(sources).reduce((s, n) => s + n, 0),
+        list: Object.entries(sources).map(([source, visits]) => ({ source, visits })).sort((a, b) => b.visits - a.visits) },
       period: { from, to, days },
       views: { total: pages.reduce((s, p) => s + p.views, 0), devices, byDay, pages },
       taps: { total: taps.reduce((s, t) => s + t.taps, 0), calls: taps.filter(t => t.button === "call").reduce((s, t) => s + t.taps, 0), list: taps },

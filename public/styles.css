@@ -847,3 +847,16 @@ body.staff #app-view:has([data-panel="kiosk"]:not([hidden])) { max-width: 1600px
 /* Language button (visitor top bar) */
 .lang-btn { white-space: nowrap; margin-left: auto; margin-right: 8px; }
 
+
+/* Website visitors (staff → Server) */
+.vis-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 8px; }
+.vis-stats div { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; }
+.vis-stats b { font-size: 26px; font-family: var(--font-display); }
+.vis-stats span { color: var(--muted); font-size: 13px; }
+.vis-h { font-size: 16px; margin: 16px 0 6px; }
+.hbars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.hbars li { display: grid; grid-template-columns: minmax(0, 300px) 1fr auto; gap: 10px; align-items: center; font-size: 14px; }
+.hb-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-track { background: var(--line); border-radius: 4px; height: 10px; overflow: hidden; }
+.hb-track span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+@media (max-width: 560px) { .hbars li { grid-template-columns: minmax(0, 1fr) auto; } .hb-track { grid-column: 1 / -1; grid-row: 2; } }

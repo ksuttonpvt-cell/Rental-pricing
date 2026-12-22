@@ -87,7 +87,7 @@
     $("b-qr-sub").textContent = match ? "Scan to compare. We'll match it." : "and to request your rental";
 
     // The QR opens this partner's own page, so scans are credited to them.
-    const page = `${location.origin}/${slug}`, target = match ? `${page}#compare` : page;
+    const page = `${location.origin}/${slug}`, target = `${page}?src=qr${match ? "#compare" : ""}`;
     $("b-qr-img").innerHTML = qrSvg(target);
     $("b-url").textContent = page.replace(/^https?:\/\//, "");
     $("b-compare").hidden = !match; $("b-compare").href = `/${slug}#compare`;

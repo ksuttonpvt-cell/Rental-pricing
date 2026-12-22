@@ -74,6 +74,7 @@ module.exports = function seo(Rates) {
     const m = meta(site, slug), name = nameOf(site), s = st(site);
     const tags = [
       `<title>${esc(m.title)}</title>`,
+      ...(s.googleVerify ? [`<meta name="google-site-verification" content="${esc(s.googleVerify)}">`] : []),
       `<meta name="description" content="${esc(m.desc)}">`,
       m.index && found ? `<link rel="canonical" href="${esc(m.url)}">` : `<meta name="robots" content="noindex">`,
       `<meta property="og:type" content="website">`, `<meta property="og:site_name" content="${esc(name)}">`,
