@@ -1204,6 +1204,12 @@ async function handle(req, res) {
     const embed = !url.searchParams.has("preview") && !currentUser(req);
     return serveFile(res, path.join(PUBLIC_DIR, "index.html"), 200, html => {
       html = withSeo(html, slug, true, lang);
+      // Start downloading the page's big photos right away instead of after the scripts run.
+      try {
+        const content = Rates.pageContent(site, slug), design = Rates.designOf(site, slug);
+        const pics = [Rates.photoUrl(content ? content.photo : Rates.settingsOf(site).heroPhoto), Rates.photoUrl(design.bg)].filter(Boolean);
+        if (pics.length) html = html.replace("</head>", pics.map(u => `<link rel="preload" as="image" href="${Rates.esc(u)}" fetchpriority="high">`).join("\n") + "\n</head>");
+      } catch {}
       // The banner is in the page from the start, so it doesn't push the page down when it appears.
       const banner = Rates.bannerOf(Rates.settingsOf(site), lang);
       if (banner) html = html.replace('<div class="site-banner" id="site-banner" role="status" data-no-tr hidden></div>', `<div class="site-banner" id="site-banner" role="status" data-no-tr>${Rates.esc(banner)}</div>`);
