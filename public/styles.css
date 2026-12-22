@@ -878,7 +878,7 @@ body.staff #app-view:has([data-panel="kiosk"]:not([hidden])) { max-width: 1600px
 
 /* Until the prices are drawn, the part below the banner stays hidden so nothing jumps around
    (shown after 4 s anyway, in case a script fails). */
-html:not(.ready) main.wrap, html:not(.ready) body > footer { visibility: hidden; animation: show-late 0s 4s forwards; }
+html:not(.ready) body:not(.staff) > main.wrap, html:not(.ready) body:not(.staff) > footer { visibility: hidden; animation: show-late 0s 4s forwards; }
 @keyframes show-late { to { visibility: visible; } }
 
 /* Main page, first visit: just the "where are you coming from" choice; prices after they pick. */
