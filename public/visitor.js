@@ -124,7 +124,7 @@
       root.setProperty("--accent-soft", `color-mix(in srgb, ${d.accent} 14%, var(--bg))`);
     }
     $("hero").classList.toggle("side-left", d.photoSide === "left");
-    const bg = R.photoUrl(d.bg);
+    const bg = R.bgUrl(d);
     $("page-bg").hidden = !bg;
     if (bg) {
       $("page-bg").style.backgroundImage = `url("${bg}")`;
@@ -183,6 +183,7 @@
     if (!seen && !location.hash && new URLSearchParams(location.search).get("preview") !== "1") document.documentElement.classList.add("gate");
   }
   function openPrices(to) {
+    step("prices");
     try { sessionStorage.setItem("rt_prices", "1"); } catch {}
     if (!document.documentElement.classList.contains("gate")) return false;
     document.documentElement.classList.remove("gate");
@@ -226,22 +227,8 @@
     const needs = R.needCards(st);
     $("needs").innerHTML = needs.map(n => `<div class="need"><b>${R.esc(n.title)}</b>${n.text ? `<span>${R.esc(n.text)}</span>` : ""}</div>`).join("");
     $("needs-sec").hidden = !needs.length;
-    const qa = [];
-    if (R.hasFees(st)) {
-      // Only list the fees that are switched on (a fee set to 0 in Business info isn't mentioned).
-      const inc = [Number(st.dailyRentalFee) ? `the Colorado daily rental fee (${R.fmt(Number(st.dailyRentalFee))} a day)` : "", Number(st.dealerFeeRate) ? `a ${Number(st.dealerFeeRate)}% rental service fee` : "", Number(st.taxRate) ? `${Number(st.taxRate)}% tax` : "", Number(st.servicesFeeRate) ? `the ${Number(st.servicesFeeRate)}% connected services fee` : "", ...R.customFeesOf(st).filter(f => f.auto).map(f => `the ${f.name.toLowerCase()}`)].filter(Boolean);
-      const list = inc.length > 1 ? `${inc.slice(0, -1).join(", ")} and ${inc[inc.length - 1]}` : inc[0];
-      qa.push(["What's included in the price?", `Every estimate includes ${list}. Fuel, tolls, tickets and cleaning are extra only if they apply.`]);
-    }
-    const disc = Number(st.weeklyDiscount) || 0;
-    qa.push(["How do weekly and longer rentals work?", `A 7-day rental gets the weekly rate${disc ? ` (${disc}% off seven daily charges unless a special weekly price is listed)` : ""}. Longer rentals pay the weekly rate for each full week and the daily rate for extra days, never more than one more week. Rentals are shorter than 30 days.`]);
-    const fuel = Number(st.fuelPerGallon);
-    if (fuel) qa.push(["Is there a fuel charge?", `Only if the vehicle comes back with less fuel than it left with. We refill it at ${R.fmt(fuel)} per gallon.`]);
-    if (st.shuttleOn !== false && /^https:\/\//.test(st.shuttleUrl || "")) qa.push(["Can you pick me up?", `Yes. Our free shuttle can bring you to pick up your rental${Number(st.shuttleMiles) ? ` if you're within ${Number(st.shuttleMiles)} miles` : ""}.`, { href: st.shuttleUrl, label: "Request a free shuttle" }]);
-    if (st.roadsidePhone) qa.push(["What if I break down?", `Call Toyota 24-hour roadside assistance at ${st.roadsidePhone}. Towing is covered up to 25 miles.`]);
-    const rules = R.termLines(st);
-    if (rules.length) qa.push(["All rental rules", rules]);
-    $("faq").innerHTML = qa.map(([q, a, link]) => `<details><summary>${R.esc(q)}</summary>${Array.isArray(a) ? `<ul>${a.map(x => `<li>${R.esc(x)}</li>`).join("")}</ul>` : `<p>${R.esc(a)}</p>`}${link ? `<p><a href="${R.esc(link.href)}" target="_blank" rel="noopener">${R.esc(link.label)}</a></p>` : ""}</details>`).join("");
+    const qa = R.faqItems(st);
+    $("faq").innerHTML = qa.map(([q, a, link]) => `<details><summary>${R.esc(q)}</summary>${Array.isArray(a) ? `<ul>${a.map(x => typeof x === "object" ? `<li><b>${R.esc(x.b)}</b>${x.t ? ` <span>${R.esc(x.t)}</span>` : ""}</li>` : `<li>${R.esc(x)}</li>`).join("")}</ul>` : `<p>${R.esc(a)}</p>`}${link ? `<p><a href="${R.esc(link.href)}" target="_blank" rel="noopener">${R.esc(link.label)}</a></p>` : ""}</details>`).join("");
   }
 
   // A vehicle that's booked up: a label and a call button instead of "Price this".
@@ -448,7 +435,7 @@
     return need;
   }
   function openForm(ready, focusId) {
-    $("req-form").hidden = false; needDate();
+    $("req-form").hidden = false; needDate(); step("form");
     if (ready) $("r-ready").checked = true; else $("req-form").querySelector('input[value="quote"]').checked = true;
     setKind();
     $("req-form").scrollIntoView({ behavior: smooth(), block: "start" });
@@ -623,7 +610,7 @@
         })
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "failed");
-      out.className = "note-ok";
+      out.className = "note-ok"; step("sent");
       out.textContent = $("r-ready").checked ? "Got it, you're ready to rent. We'll reach out soon to confirm, and we can send you a link to finish your paperwork before you come in." : "Request sent. We'll be in touch soon.";
       if (match) out.textContent += " We'll check the lower price and confirm the match with you.";
       showNext();
@@ -643,6 +630,17 @@
   // Footer: this page's printable brochure (/brochure or /<partner>/brochure).
   { const sl = slug; const a = $("foot-brochure"); if (a) a.href = `/${sl ? sl + "/" : ""}brochure`; }
   // Which buttons people use (anonymous counts for the weekly review).
+  /* Where visitors drop off (anonymous, once per visit): landed → saw prices → priced a vehicle →
+     opened the request form → sent it; "contact" = tapped call or text instead. */
+  function step(name) { R.trackStep(`page:${slug || "main"}`, name); }
+  step("landed");
+  document.addEventListener("click", e => {
+    const el = e.target.closest && e.target.closest("a, button, select, input"); if (!el) return;
+    const href = el.getAttribute("href") || "";
+    if (/^(tel|sms):/.test(href)) step("contact");
+    if (el.closest("#estimate") || el.matches("[data-quote], [data-quote-from], [data-pick]")) step("priced");
+  }, true);
+  document.addEventListener("change", e => { if (e.target.closest && e.target.closest("#estimate")) step("priced"); }, true);
   R.trackTaps(`page:${slug || "main"}`, { "#starter-skip": "all-prices", "[data-start]": "starter", ".starter-opt[href]": "starter", "#start-link, #top-start": "start", "#est-email": "email", "#est-veh": "vehicles",
     "[data-co]": "compare", ".cmp2-table a": "lookup", "#v-map": "directions", "#foot-brochure": "brochure", "#cb-open": "callback" });
   const PREVIEW = new URLSearchParams(location.search).get("preview") === "1";
@@ -659,6 +657,6 @@
   // The prices usually come inside the page (see server.js); otherwise ask the server for them.
   const ready = () => document.documentElement.classList.add("ready");
   let embedded = null; try { const el = document.getElementById("site-data"); if (el) embedded = JSON.parse(el.textContent); } catch {}
-  (embedded ? Promise.resolve(embedded) : fetch("/api/site").then(r => r.json())).then(s => { site = s; render(); ready(); })
+  (embedded ? Promise.resolve(embedded) : fetch("/api/site").then(r => r.json())).then(s => { site = s; render(); ready(); if (!document.documentElement.classList.contains("gate")) step("prices"); })
     .catch(() => { $("sections").innerHTML = `<div class="empty">Prices couldn't load. Please refresh the page.</div>`; ready(); });
 })();

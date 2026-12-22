@@ -118,12 +118,35 @@ module.exports = function alerts(Rates, log = console) {
 
   // The morning summary: everyone still waiting for a first call or email, oldest first.
   // Returns null when nobody is waiting (no email that day), unless force is set (the staff "send now" button).
+  /* Today at the desk: reserved pick-ups and returns (from the dates staff enter when they mark a
+     request Reserved), returns that are overdue, and recent rentals not yet asked for a review. */
+  function todayLines(requests, site, now = Date.now()) {
+    const d = new Date(now), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const res = requests.filter(r => Rates.stageOf(r) === "reserved");
+    const who = r => `${r.name}${r.lang === "es" ? " (Spanish)" : ""}${r.phone ? " · " + r.phone : ""}`;
+    const veh = r => { const o = (r.options || [])[0]; return o ? ` · ${o.itemName}${o.model ? " (" + o.model + ")" : ""}` : ""; };
+    const pick = res.filter(r => r.pickUpDate === today), back = res.filter(r => r.returnDate === today);
+    const late = res.filter(r => r.returnDate && r.returnDate < today);
+    const noDate = res.filter(r => !r.pickUpDate);
+    const st = Rates.settingsOf(site);
+    const review = st.reviewUrl ? requests.filter(r => Rates.stageOf(r) === "completed" && !r.reviewAskedAt && (r.phone || r.email) && !r.anonymizedAt)
+      .filter(r => { const h = (r.history || []).filter(x => x.stage === "completed").slice(-1)[0]; const age = now - new Date(h ? h.at : r.createdAt).getTime(); return age < 7 * 86400e3; }) : [];
+    const L = [];
+    if (pick.length) L.push(`PICKING UP TODAY (${pick.length}):`, ...pick.map(r => `• ${who(r)}${veh(r)}${r.returnDate ? ` · back ${Rates.niceDate(r.returnDate)}` : ""}${r.shuttle ? " · wants the shuttle" : ""}`), "");
+    if (back.length) L.push(`RETURNING TODAY (${back.length}):`, ...back.map(r => `• ${who(r)}${veh(r)}`), "");
+    if (late.length) L.push(`PAST THEIR RETURN DATE (${late.length}). Mark them Completed if they're back, or give them a call:`, ...late.map(r => `• ${who(r)}${veh(r)} · was due ${Rates.niceDate(r.returnDate)}`), "");
+    if (review.length) L.push(`ASK FOR A GOOGLE REVIEW (${review.length}). They rented this week. Open them in Requests and tap Text or Email under Review:`, ...review.map(r => `• ${r.name}${r.phone ? " · " + r.phone : ""}`), "");
+    if (noDate.length) L.push(`${noDate.length} reserved request${noDate.length === 1 ? " has" : "s have"} no pick-up date yet. Add it in Requests so it shows up here on the day.`, "");
+    return { lines: L, pick: pick.length, back: back.length, late: late.length, review: review.length };
+  }
   function summaryText(requests, site, now = Date.now(), force = false) {
     const list = waiting(requests);
     const fresh = requests.filter(r => r.origin !== "staff" && now - new Date(r.createdAt).getTime() < 86400e3).length;
-    if (!list.length && !force) return null;
+    const t = todayLines(requests, site, now);
+    if (!list.length && !t.pick && !t.back && !t.late && !t.review && !force) return null;
     const age = r => { const h = Math.max(0, Math.floor((now - new Date(r.createdAt).getTime()) / 3600e3)); return h < 1 ? "under an hour" : h < 48 ? `${h} hour${h === 1 ? "" : "s"}` : `${Math.floor(h / 24)} days`; };
     const lines = [
+      ...t.lines,
       list.length ? `${list.length} request${list.length === 1 ? " is" : "s are"} waiting for a first call or email (oldest first):` : "Nobody is waiting. Every request has been contacted.",
       `New in the last 24 hours: ${fresh}.`, "",
       ...list.slice(0, 40).flatMap((r, i) => [
@@ -137,7 +160,8 @@ module.exports = function alerts(Rates, log = console) {
       "Once you've called or emailed someone, mark them \"Quote sent\" (or finished) in Requests so they drop off this list.",
       env("PUBLIC_URL") ? `Open: ${env("PUBLIC_URL").replace(/\/+$/, "")}/staff` : "",
     ].filter(x => x !== null);
-    return { subject: list.length ? `Rental leads: ${list.length} waiting for a call` : "Rental leads: nobody waiting", text: lines.join("\n").replace(/\n{3,}/g, "\n\n").trim(), count: list.length };
+    const today = [t.pick ? `${t.pick} pick-up${t.pick === 1 ? "" : "s"}` : "", t.back ? `${t.back} return${t.back === 1 ? "" : "s"}` : "", t.late ? `${t.late} overdue` : ""].filter(Boolean).join(", ");
+    return { subject: [today ? `Today: ${today}` : "", list.length ? `${list.length} waiting for a call` : !today ? "Rental leads: nobody waiting" : ""].filter(Boolean).join(" · "), text: lines.join("\n").replace(/\n{3,}/g, "\n\n").trim(), count: list.length };
   }
   async function dailySummary(requests, site, force = false) {
     if (!configured()) return { ok: false, error: "Alerts aren't set up (SMTP_HOST, SMTP_USER/SMTP_FROM and ALERT_TO in .env)." };

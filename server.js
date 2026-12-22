@@ -388,6 +388,8 @@ let users = readJson(FILES.users, []);
 let requests = readJson(FILES.requests, []);
 // Anonymous page-view counts and the weekly-review summary (see src/usage.js).
 const usage = require("./src/usage")(DATA_DIR, Rates);
+// The "back soon" page Cloudflare shows when this PC can't be reached (see src/offline.js).
+const offline = require("./src/offline")(Rates);
 // Lead alerts to staff by email or text (see src/alerts.js; settings in .env).
 const leadAlerts = require("./src/alerts")(Rates, console);
 // Weekly health check email (Mondays): backups, disk space, time the site was off, errors.
@@ -665,7 +667,7 @@ function cleanSite(input, version) {
     })).filter(it => it.name),
   }));
   const sections = cleanSections(input.sections);
-  const reserved = new Set(["staff", "api", "vendor", "logos", "healthz", "desk", "brochure", "es"]);
+  const reserved = new Set(["staff", "api", "vendor", "logos", "healthz", "desk", "brochure", "es", "offline"]);
   const slugs = new Set();
   const slugOf = v => str(v, 40).toLowerCase().replace(/[^a-z0-9-]/g, "").replace(/^-+|-+$/g, "");
   const free = sl => sl && !reserved.has(sl) && !slugs.has(sl) && !!slugs.add(sl);
@@ -818,6 +820,13 @@ async function handle(req, res) {
       return json(res, 200, Object.assign(publicSite(site, open), forDesk && !open ? { kioskLocked: true } : {}));
     }
     // Anonymous button-tap counts (Call, Start your rental...) for the weekly review.
+    if (p === "/api/usage/step" && m === "POST") {
+      if (limited("step:" + clientIp(req), 120, 3600e3)) return json(res, 200, { ok: false });
+      const b = await readBody(req, 500);
+      const page = str(b.page, 60), slug = page.split(":")[1];
+      if (slug !== "main" && !Rates.partnerOf(site, slug)) return json(res, 200, { ok: false });
+      return json(res, 200, { ok: usage.step(req, page, str(b.step, 20), { staff: staffBrowser(req) }) });
+    }
     if (p === "/api/usage/tap" && m === "POST") {
       if (limited("tap:" + clientIp(req), 200, 3600e3)) return json(res, 200, { ok: false });
       const b = await readBody(req, 500);
@@ -1021,7 +1030,19 @@ async function handle(req, res) {
           r.stage = b.stage;
           if (b.stage === "canceled" && Rates.LOST_REASONS[b.lostReason]) r.lostReason = b.lostReason; else if (b.stage !== "canceled") delete r.lostReason;
           if (b.stage === "completed" || b.stage === "canceled") r.status = "done";
+          // Reserved: start with the dates they asked for (if any), so the morning list knows the day.
+          if (b.stage === "reserved" && !r.pickUpDate) { const o = (r.options || []).find(x => x.start && x.end); if (o) { r.pickUpDate = o.start; r.returnDate = o.end; } }
         }
+        // Pick-up and return dates (Reserved requests): shown in the morning list on the day.
+        // (Checked first, so a wrong date changes nothing.)
+        const ISO = /^\d{4}-\d{2}-\d{2}$/, next = { pickUpDate: r.pickUpDate, returnDate: r.returnDate };
+        for (const k of ["pickUpDate", "returnDate"]) if (k in b) {
+          if (b[k] === "" || b[k] === null) next[k] = undefined;
+          else if (ISO.test(String(b[k])) && !isNaN(Date.parse(b[k]))) next[k] = String(b[k]);
+          else return json(res, 400, { error: "bad_date", message: "Use a real date." });
+        }
+        if (next.pickUpDate && next.returnDate && next.returnDate < next.pickUpDate) return json(res, 400, { error: "bad_dates", message: "The return date is before the pick-up date." });
+        for (const k of ["pickUpDate", "returnDate"]) if (next[k]) r[k] = next[k]; else delete r[k];
       }
       await writeJson(FILES.requests, requests);
       return json(res, 200, { ok: true });
@@ -1221,6 +1242,7 @@ async function handle(req, res) {
         return json(res, r.ok ? 200 : 400, Object.assign(leadAlerts.status(), r.ok ? {} : { error: "alert_failed", message: r.error }));
       }
       if (what === "report-key" && m === "GET") return json(res, 200, { key: usage.key() });
+      if (what === "offline-worker" && m === "GET") return json(res, 200, { code: offline.worker(site) });
       if (what === "usage" && m === "GET") return json(res, 200, usage.summary(site, requests, url.searchParams.get("days")));
       if (what === "report-key" && m === "POST") { console.warn(`${user} made a new report key. The old one stops working.`); return json(res, 200, { key: usage.newKey() }); }
       if (what === "updates" && m === "GET") return json(res, 200, { state: updater.state, history: await updater.history(15) });
@@ -1266,6 +1288,8 @@ async function handle(req, res) {
   }
 
   if (p === "/healthz") return send(res, 200, "ok", { "Content-Type": "text/plain", "Cache-Control": "no-store" });
+  // The "back soon" page Cloudflare keeps a copy of, for when this PC can't be reached.
+  if (p === "/offline" && m === "GET") return send(res, 200, offline.page(site), { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
   if (m !== "GET" && m !== "HEAD") return send(res, 405, "Method not allowed", { "Content-Type": "text/plain" });
   if (p === "/staff" || p === "/staff/") return serveFile(res, path.join(PUBLIC_DIR, "staff.html"));
   // Touch-friendly desk view: /desk at the dealership, /<partner>/desk at a hotel, shop or agency.
@@ -1304,7 +1328,8 @@ async function handle(req, res) {
       // Start downloading the page's big photos right away instead of after the scripts run.
       try {
         const content = Rates.pageContent(site, slug), design = Rates.designOf(site, slug);
-        const pics = [Rates.photoUrl(content ? content.photo : Rates.settingsOf(site).heroPhoto), Rates.photoUrl(design.bg)].filter(Boolean);
+        // (Only the main photo: the faded background isn't worth slowing it down.)
+        const pics = [Rates.photoUrl(content ? content.photo : Rates.settingsOf(site).heroPhoto)].filter(Boolean);
         if (pics.length) html = html.replace("</head>", pics.map(u => `<link rel="preload" as="image" href="${Rates.esc(u)}" fetchpriority="high">`).join("\n") + "\n</head>");
       } catch {}
       // The banner is in the page from the start, so it doesn't push the page down when it appears.

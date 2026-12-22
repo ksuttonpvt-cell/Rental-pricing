@@ -253,6 +253,14 @@
   <section data-panel="prices" class="panel" hidden>
     <h2>Prices</h2>
     <p class="intro">Changes show on the visitor site as soon as you save. Leave the 7-day price blank to use the weekly discount from Business info.</p>
+    <details class="app-tip photo-tips"><summary>Tips for vehicle photos (taking them on your phone works fine)</summary>
+      <ul>
+        <li>Hold the phone <b>sideways</b> and stand back so the whole vehicle fits, with a little space around it.</li>
+        <li>Shoot from the <b>front corner</b> (the classic "three-quarter" angle), at about waist height.</li>
+        <li>Outside, in daylight, but not into the sun. Cloudy days look great. Clean background: an empty part of the lot, trees or the Flatirons.</li>
+        <li>Clean the vehicle first, and make sure no license plates or customers are in the shot.</li>
+        <li>Then tap <b>Change photo</b> next to the vehicle and pick it. The site shrinks it automatically.</li>
+      </ul></details>
     <div class="booked-box">
       <h3>Booked up right now</h3>
       <p class="muted" style="margin:0 0 8px">Check a vehicle when none are available. On every page and the kiosk it shows "Booked up right now" with a call button, and customers can't request it. You can still quote it here. Uncheck it when one is back. Saves right away.</p>
@@ -530,6 +538,23 @@
     </div>
 
     <div class="panel">
+      <h2>Backup page for when this PC is off</h2>
+      <p class="intro">The website runs on this PC. If it's off, asleep or loses internet, visitors normally see a Cloudflare error and leave. With this set up, they see a simple page with your phone number, hours and address instead. It runs on Cloudflare, not this PC, and updates itself about once an hour while the site is up.</p>
+      <p><a href="/offline" target="_blank" rel="noopener">See what the backup page looks like ↗</a></p>
+      <details class="al-help" id="ow-help"><summary>How to set it up (about 5 minutes, once)</summary>
+        <ol class="ow-steps">
+          <li>Click <b>Copy the code</b> below.</li>
+          <li>Log in at <b>dash.cloudflare.com</b> and open <b>Workers &amp; Pages</b> → <b>Create</b> → <b>Create Worker</b>. Name it <code>rentals-backup-page</code> and click <b>Deploy</b>.</li>
+          <li>Click <b>Edit code</b>, delete everything in the editor, paste the copied code, then click <b>Deploy</b>.</li>
+          <li>Go back to the Worker, open <b>Settings</b> → <b>Domains &amp; Routes</b> → <b>Add</b> → <b>Route</b>. Choose your website's zone and type <code>rentalsaroundtown.com/*</code>, then save. If people also use <code>www.</code>, add <code>www.rentalsaroundtown.com/*</code> too.</li>
+          <li>Done. Visitors won't notice anything while the site is up. Cloudflare's free plan covers 100,000 visits a day, far more than you need.</li>
+        </ol>
+        <p class="muted" style="font-size:13px">Changed your phone number or hours? Nothing to do: the Worker picks them up within the hour. To turn it off, delete the route in step 4.</p>
+      </details>
+      <div class="actions"><button class="btn" type="button" id="ow-copy">Copy the code</button><span id="ow-out" role="status"></span></div>
+    </div>
+
+    <div class="panel">
       <h2>Backups</h2>
       <p class="intro">A copy of the prices, quote requests and staff logins is made every night at 12:30 AM (or as soon as the PC is back on, if it was off) and kept 14 days. Restoring saves the current data first.</p>
       <p id="bk-copy">Checking…</p>
@@ -548,7 +573,7 @@
       <p id="al-status">Checking…</p>
       <div class="actions"><button class="btn" type="button" id="al-test">Send test alert</button><span id="al-out" role="status"></span></div>
       <h3 style="margin:16px 0 4px">Morning summary</h3>
-      <p class="intro" style="margin:0 0 8px">Monday to Saturday, one email listing everyone still waiting for a first call or email, oldest first. No email on days when nobody is waiting. Once you've contacted someone, mark them "Quote sent" in Requests and they drop off.</p>
+      <p class="intro" style="margin:0 0 8px">Monday to Saturday, one email with today's pick-ups and returns (from the dates on Reserved requests), anyone past their return date, recent rentals to ask for a Google review, and everyone still waiting for a first call or email, oldest first. No email on days when nobody is waiting. Once you've contacted someone, mark them "Quote sent" in Requests and they drop off.</p>
       <p id="sum-status"></p>
       <div class="actions"><button class="btn" type="button" id="sum-send">Send the summary now</button><span id="sum-out" role="status"></span></div>
       <h3 style="margin-top:18px">Weekly health check</h3>

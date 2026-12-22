@@ -251,6 +251,10 @@
         <div class="lost-opts">${Object.entries(R.LOST_REASONS).map(([k, v]) => `<button type="button" class="btn small" data-lost-reason="${k}">${R.esc(v)}</button>`).join("")}</div>
         <button type="button" class="btn small ghost" data-act="lost-cancel">Cancel</button>
       </div>
+      ${st === "reserved" ? `<div class="track-row wrap res-dates"><span class="track-l">Dates</span>
+        <label>Pick-up <input type="date" data-resdate="pickUpDate" value="${R.esc(r.pickUpDate || "")}"></label>
+        <label>Return <input type="date" data-resdate="returnDate" value="${R.esc(r.returnDate || "")}" min="${R.esc(r.pickUpDate || "")}"></label>
+        <span class="muted" style="font-size:12px">${r.pickUpDate ? "They'll be in the morning email on the day." : "Add the pick-up date so they show up in the morning email."}</span></div>` : ""}
       ${st === "completed" ? `<p class="done-line">Completed: <b>${R.esc(R.lenName(r.rentalDays || 0))}</b> · <b>${R.fmt(r.revenue || 0)}</b> confirmed revenue</p>${reviewHtml(r)}` : ""}
       <div class="complete-form" data-complete hidden>
         <div class="field"><label>Rental days <span class="hint">(from the contract)</span></label><input type="number" min="1" max="365" step="1" data-k="days" value="${R.esc(r.rentalDays || (est && est.days) || "")}"></div>
@@ -272,6 +276,7 @@
     const msg = card.querySelector("[data-msg]");
     try {
       if (e.target.matches("[data-ref]")) await patchReq(card.dataset.id, { source: e.target.value });
+      else if (e.target.matches("[data-resdate]")) await patchReq(card.dataset.id, { [e.target.dataset.resdate]: e.target.value });
       else if (e.target.matches("[data-shuttle]")) await patchReq(card.dataset.id, { shuttle: e.target.checked });
       else return;
       say(msg, "Saved.", true); loadRequests();
@@ -319,14 +324,17 @@
   const replySms = r => `sms:${String(r.phone).replace(/[^\d+]/g, "")}${/iPhone|iPad|Mac/.test(navigator.userAgent) ? "&" : "?"}body=${encodeURIComponent(replyText(r))}`;
   function renderRequests() {
     const showDone = $("show-done").checked;
-    const list = requests.filter(r => showDone || r.status !== "done");
+    // Finished rentals stay on the list for a week until someone asks them for a Google review.
+    const wantsReview = r => !!R.settingsOf(site).reviewUrl && R.stageOf(r) === "completed" && !r.reviewAskedAt && !!(r.phone || r.email) && !r.anonymizedAt
+      && (() => { const h = (r.history || []).filter(x => x.stage === "completed").slice(-1)[0]; return Date.now() - new Date(h ? h.at : r.createdAt).getTime() < 7 * 86400e3; })();
+    const list = requests.filter(r => showDone || r.status !== "done" || wantsReview(r));
     const partners = site.partners || [];
     $("req-list").innerHTML = list.length ? list.map(r => {
       const ref = R.requestRef(site, r);
       const src = r.origin === "staff" ? `Logged by staff · ${ref.slug ? ref.name : "no partner"}`
         : r.origin === "desk" ? `Kiosk · ${ref.slug ? ref.name : "dealership"}` : ref.slug ? `Referred by ${ref.name}` : "Main visitor link";
       return `<article class="req ${r.status !== "done" ? "new" : ""}" data-id="${R.esc(r.id)}">
-        <div class="req-head"><h3>${R.esc(r.name)}${r.ready ? `<span class="rtag ready">Ready to rent</span>` : ""}${r.match ? `<span class="rtag match">Price match</span>` : ""}${r.info ? `<span class="rtag">Question</span>` : ""}${r.origin === "desk" ? `<span class="rtag desk">Kiosk</span>` : ""}${r.lang === "es" && r.origin !== "desk" ? `<span class="rtag">Spanish</span>` : ""}${returningTag(r)}${r.claim ? `<span class="rtag">Insurance</span>` : ""}${r.callback ? `<span class="rtag ready">Call me back${r.bestTime && r.bestTime !== "anytime" ? ` · ${R.esc(r.bestTime)}` : ""}</span>` : ""}</h3><span class="muted">${new Date(r.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} · ${R.esc(src)}</span></div>
+        <div class="req-head"><h3>${R.esc(r.name)}${r.ready ? `<span class="rtag ready">Ready to rent</span>` : ""}${r.match ? `<span class="rtag match">Price match</span>` : ""}${r.info ? `<span class="rtag">Question</span>` : ""}${r.origin === "desk" ? `<span class="rtag desk">Kiosk</span>` : ""}${r.lang === "es" && r.origin !== "desk" ? `<span class="rtag">Spanish</span>` : ""}${returningTag(r)}${wantsReview(r) ? `<span class="rtag">Ask for a review</span>` : ""}${R.stageOf(r) === "reserved" && r.pickUpDate ? `<span class="rtag ready">Pick-up ${R.esc(R.niceDate(r.pickUpDate))}</span>` : ""}${r.claim ? `<span class="rtag">Insurance</span>` : ""}${r.callback ? `<span class="rtag ready">Call me back${r.bestTime && r.bestTime !== "anytime" ? ` · ${R.esc(r.bestTime)}` : ""}</span>` : ""}</h3><span class="muted">${new Date(r.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} · ${R.esc(src)}</span></div>
         <p>${[r.phone, r.email].filter(Boolean).map(R.esc).join(" · ")}</p>
         ${r.phone ? `<div class="req-quick"><a class="btn small" data-act="call" href="tel:${R.esc(r.phone.replace(/[^\d+]/g, ""))}">Call</a>${r.phone.replace(/\D/g, "").length >= 10 ? `<a class="btn small" data-act="text" href="${R.esc(replySms(r))}">Text ${r.lang === "es" ? "them (Spanish)" : "them"}</a>` : ""}${r.email ? `<a class="btn small ghost" href="mailto:${R.esc(r.email)}">Email</a>` : ""}</div>` : ""}
         <ul class="money">${(r.options || []).map((o, i) => `<li>Option ${i + 1}: ${R.esc(o.model ? o.model + " · " : "")}${R.esc(o.itemName)}, ${R.esc(R.lenName(o.days))}${o.mode === "dates" && o.start ? ` (${R.esc(R.niceDate(o.start))} to ${R.esc(R.niceDate(o.end))})` : ""}: <b>${R.fmt(o.total)}</b></li>`).join("")}
@@ -402,21 +410,21 @@
   });
 
   /* Photos and logos straight from a phone: shrink them before uploading so any size works and the
-     site stays fast. Photos: at most 1600 px, JPEG. Logos: kept as they are when small, else at most
+     site stays fast. Photos: at most 1400 px, JPEG. Logos: kept as they are when small, else at most
      800 px as PNG (keeps a transparent background). */
   async function imageData(f, kind) {
     if (!f || !/^image\//.test(f.type)) throw new Error("Pick a photo (JPG, PNG, WebP or a phone photo).");
     const asUrl = blob => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(blob); });
     const logo = kind === "logo";
-    if (/^image\/(png|jpeg|webp)$/.test(f.type) && f.size <= (logo ? 1_400_000 : 450_000)) return asUrl(f);
+    if (/^image\/(png|jpeg|webp)$/.test(f.type) && f.size <= (logo ? 1_400_000 : 250_000)) return asUrl(f);
     let img;
     try { img = await createImageBitmap(f, { imageOrientation: "from-image" }); }
     catch { img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error("This browser can't open that photo. Try a JPG or PNG.")); i.src = URL.createObjectURL(f); }); }
-    const max = logo ? 800 : 1600, w = img.width, h = img.height, k = Math.min(1, max / Math.max(w, h));
+    const max = logo ? 800 : 1400, w = img.width, h = img.height, k = Math.min(1, max / Math.max(w, h));
     const cv = document.createElement("canvas"); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
     const g = cv.getContext("2d"); if (!logo) { g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); }
     g.drawImage(img, 0, 0, cv.width, cv.height);
-    let out = logo ? cv.toDataURL("image/png") : cv.toDataURL("image/jpeg", 0.82);
+    let out = logo ? cv.toDataURL("image/png") : cv.toDataURL("image/jpeg", 0.78);
     if (out.length > 1_900_000) out = cv.toDataURL("image/jpeg", 0.6); // very detailed image: smaller still
     return out;
   }
@@ -455,6 +463,7 @@
             <label class="btn small" style="cursor:pointer">Change photo<input type="file" accept="image/*" data-photo-for="${si}-${ii}" hidden></label>
             ${R.itemPhoto(it) ? `<button class="btn small ghost" type="button" data-photo-clear="${si}-${ii}">No photo</button>` : ""}
             ${it.photo !== undefined ? `<button class="btn small ghost" type="button" data-photo-default="${si}-${ii}">Use standard photo</button>` : ""}
+            ${it.photo === undefined && R.itemPhoto(it) ? `<span class="photo-stock" title="Photos of your own vehicles usually get more requests than stock pictures.">Stock photo · add your own</span>` : ""}
             <label class="check" style="margin:0"><input type="checkbox" data-sec="${si}" data-item="${ii}" data-k="noWeekly" ${it.noWeekly ? "checked" : ""}> Daily price only (no weekly discount)</label>
             ${sec.kind === "special" ? `<div class="field" style="margin:0;min-width:160px"><label for="${P}-it-${si}-${ii}">Badge</label><input id="${P}-it-${si}-${ii}" data-sec="${si}" data-item="${ii}" data-k="tag" value="${R.esc(it.tag || "")}" placeholder="Special"></div>` : ""}
           </div>
@@ -683,7 +692,7 @@
   }
 
   /* Partner pages: categories (e.g. Body shop) and their locations (e.g. ABC Collision) */
-  const RESERVED = ["staff", "api", "vendor", "logos", "healthz", "desk", "brochure", "es"];
+  const RESERVED = ["staff", "api", "vendor", "logos", "healthz", "desk", "brochure", "es", "offline"];
   const slugify = v => String(v || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
   const pageUrl = slug => `${location.origin}/${slug || ""}`;
   const allSlugs = () => (site.partners || []).flatMap(c => [c.slug, ...(c.locations || []).map(l => l.slug)]);
@@ -1453,13 +1462,32 @@
     catch (err) { say($("rk-out"), err.message); }
   });
 
+  /* Where visitors drop off: each visit counted once per step. Points out the biggest drop in plain words. */
+  function funnelHtml(f) {
+    if (!f || !f.steps || !f.steps.landed) return `<p class="muted">Counting started Dec 23, 2026. Check back in a few days.</p>`;
+    const s = f.steps, rows = [["landed", "Opened the site"], ["prices", "Saw the prices"], ["priced", "Priced a vehicle"], ["form", "Opened the request form"], ["sent", "Sent a request"]];
+    const pct = (n, of) => of ? Math.round(n / of * 100) : 0;
+    let worst = null;
+    for (let i = 1; i < rows.length; i++) { const a = s[rows[i - 1][0]], b = s[rows[i][0]], lost = a - b; if (a >= 5 && (!worst || lost / a > worst.rate)) worst = { rate: lost / a, from: rows[i - 1][1], to: rows[i][1], lost }; }
+    const HINT = { "Saw the prices": "Many leave at the first question. Its wording or the photo behind it may need work.", "Priced a vehicle": "People see prices but don't try one. The \u201cPrice this\u201d buttons may need to stand out more.", "Opened the request form": "People price a vehicle but don't ask for it. The price itself, or how to ask, may be the issue.", "Sent a request": "People open the form but don't send it. The form may feel long or ask too much." };
+    return `<ul class="hbars funnel">${rows.map(([k, label]) => `<li><span class="hb-label">${label}</span><span class="hb-track"><span style="width:${Math.max(2, pct(s[k], s.landed))}%"></span></span><b>${s[k]}</b></li>`).join("")}</ul>
+      <p style="font-size:14px;margin:6px 0 0">${s.contact ? `<b>${s.contact}</b> visit${s.contact === 1 ? "" : "s"} tapped Call or Text instead of the form. ` : ""}${worst && worst.lost > 0 ? `Biggest drop: <b>${pct(worst.lost, worst.lost + (s[rows.find(r => r[1] === worst.to)[0]]))}%</b> stop between \u201c${worst.from}\u201d and \u201c${worst.to}\u201d. ${HINT[worst.to] || ""}` : ""}</p>
+      <p class="muted" style="font-size:12px;margin:4px 0 0">Each visit counts once per step. No names, cookies or addresses.</p>`;
+  }
+  $("ow-copy").addEventListener("click", async () => {
+    try {
+      const { code } = await api("/api/server/offline-worker");
+      try { await navigator.clipboard.writeText(code); } catch { const t = document.createElement("textarea"); t.value = code; document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); }
+      say($("ow-out"), "Copied. Now follow the steps above to paste it into Cloudflare.", true); $("ow-help").open = true;
+    } catch (err) { say($("ow-out"), err.message); }
+  });
   /* Website visitors: the same anonymous counts the Thursday review reads. */
   let visDays = 7;
   async function loadVisitors() {
     let s; try { s = await api(`/api/server/usage?days=${visDays}`); } catch (err) { $("vis-body").textContent = err.message; return; }
     const bars = (rows, label, value) => { const max = Math.max(1, ...rows.map(value)); return rows.length ? `<ul class="hbars">${rows.map(r =>
       `<li><span class="hb-label">${R.esc(label(r))}</span><span class="hb-track"><span style="width:${Math.max(2, Math.round(value(r) / max * 100))}%"></span></span><b>${value(r)}</b></li>`).join("")}</ul>` : `<p class="muted">None yet.</p>`; };
-    const BTN = { call: "Call (phone number)", start: "Start your rental", email: "Email me this quote", callback: "Call me back", vehicles: "Vehicle window", compare: "Compare prices", directions: "Directions", brochure: "Brochure", price: "Kiosk: see price", question: "Kiosk: ask a question", "brochure-qr": "Kiosk: brochure QR", spanish: "Kiosk: Spanish", print: "Brochure: print", share: "Brochure: share", text: "Brochure: text", qr: "Brochure: QR", lookup: "Compare: look up" };
+    const BTN = { "all-prices": "Just show me all prices", starter: "Picked where they're coming from", "text-us": "Text us", call: "Call (phone number)", start: "Start your rental", email: "Email me this quote", callback: "Call me back", vehicles: "Vehicle window", compare: "Compare prices", directions: "Directions", brochure: "Brochure", price: "Kiosk: see price", question: "Kiosk: ask a question", "brochure-qr": "Kiosk: brochure QR", spanish: "Kiosk: Spanish", print: "Brochure: print", share: "Brochure: share", text: "Brochure: text", qr: "Brochure: QR", lookup: "Compare: look up" };
     const web = s.requests.from.website, views = s.views.total;
     $("vis-body").innerHTML = `
       <div class="vis-stats">
@@ -1468,6 +1496,8 @@
         <div><b>${web}</b><span>website requests${views ? ` (1 per ${Math.round(views / Math.max(1, web))} views)` : ""}</span></div>
         <div><b>${s.taps.calls}</b><span>phone number taps</span></div>
       </div>
+      <h3 class="vis-h">Where visitors drop off</h3>
+      ${funnelHtml(s.funnel)}
       <h3 class="vis-h">Where visitors came from</h3>
       ${s.arrivals && s.arrivals.total ? bars(s.arrivals.list, r => r.source, r => r.visits) : `<p class="muted">Counting started Dec 22, 2026. Check back in a few days.</p>`}
       <h3 class="vis-h">Most-visited pages</h3>

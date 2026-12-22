@@ -95,6 +95,21 @@ module.exports = function usage(dataDir, Rates) {
     return true;
   }
 
+  /* Visit steps ("where do people drop off?"): each visit counts each step once at most (the browser
+     remembers which steps it already sent for this visit). Counts only, same privacy rules. */
+  const STEPS = ["landed", "prices", "priced", "form", "sent", "contact"];
+  function step(req, page, name, opt = {}) {
+    const ua = String(req.headers["user-agent"] || "");
+    if (!ua || BOT.test(ua) || !STEPS.includes(name) || !/^page:[a-z0-9-]{1,40}$/.test(page)) return false;
+    if (opt.staff) return true;
+    const d = data.days[dayOf(Date.now())] || (data.days[dayOf(Date.now())] = { pages: {}, devices: {} });
+    d.steps = d.steps || {};
+    const k = `${page}|${name}`;
+    d.steps[k] = (d.steps[k] || 0) + 1;
+    dirty = true;
+    return true;
+  }
+
   /* ----- report key ----- */
   function key() {
     try { const k = fs.readFileSync(keyFile, "utf8").trim(); if (k.length >= 24) return k; } catch {}
@@ -155,7 +170,10 @@ module.exports = function usage(dataDir, Rates) {
       const [pg, key] = k.split("|"), [kind, slug] = pg.split(":");
       return { page: `${KIND[kind] || kind}: ${kind === "kiosk" && slug === "main" ? "Dealership counter" : nameOf(slug)}`, button: key, taps: n };
     }).sort((a, b) => b.taps - a.taps);
+    const stepCount = Object.fromEntries(STEPS.map(s => [s, 0])); let stepDays = 0;
+    for (const day of list) { const st = (data.days[day] || {}).steps; if (st) stepDays++; for (const [k, n] of Object.entries(st || {})) { const s = k.split("|")[1]; if (s in stepCount) stepCount[s] += n; } }
     return {
+      funnel: { note: "Each visit counts once per step (counted from Dec 23, 2026).", days: stepDays, steps: stepCount },
       about: "Anonymous counts only. Page views skip bots, automated browsers and staff browsers (from Dec 22, 2026). Requests carry no customer details.",
       arrivals: { note: "Where website visits came from (counted from Dec 22, 2026). Moving between pages of the site isn't counted again.", total: Object.values(sources).reduce((s, n) => s + n, 0),
         list: Object.entries(sources).map(([source, visits]) => ({ source, visits })).sort((a, b) => b.visits - a.visits) },
@@ -178,5 +196,5 @@ module.exports = function usage(dataDir, Rates) {
     };
   }
 
-  return { view, tap, summary, key, newKey, keyOk, save };
+  return { view, tap, step, summary, key, newKey, keyOk, save };
 };

@@ -213,6 +213,8 @@
   }
   // Photo setting -> address: "" none, "/img/..." built-in, otherwise an uploaded file.
   const photoUrl = v => !v ? "" : v.startsWith("/img/") ? v : `/logos/${v}`;
+  // The page background is mostly faded out, so a built-in photo uses its small soft copy (-soft.jpg).
+  const bgUrl = d => { const u = photoUrl(d && d.bg); return /^\/img\/[a-z0-9-]+\.jpg$/.test(u) && !/-soft\.jpg$/.test(u) && Number(d.bgFade) >= 50 ? u.replace(/\.jpg$/, "-soft.jpg") : u; };
   /* Built-in photos the design editor offers. Uploaded photos are added to these on the staff side. */
   const PHOTO_LIBRARY = [
     { id: "/img/hero-4runner.jpg", label: "Blue 4Runner" },
@@ -712,7 +714,42 @@
       for (const [sel, key] of Object.entries(map)) if (el.matches(sel)) return send(key);
     }, true);
   }
-  const api = { bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  /* The visitor page's Questions section, built from Business info (also given to Google as FAQ
+     data, see src/seo.js). Answers are a sentence, a list of sentences, or a list of {b, t}. */
+  function faqItems(st) {
+    const qa = [], rules = termLines(st), rule = re => rules.find(x => re.test(x));
+    const needs = needCards(st);
+    if (needs.length) qa.push(["What do I need to rent?", needs.map(n => ({ b: n.title, t: n.text }))]);
+    const age = rule(/\b\d{2} or older\b/i); if (age) qa.push(["How old do I have to be?", age]);
+    const dep = rule(/deposit/i); if (dep) qa.push(["Is there a deposit?", dep]);
+    const usa = rule(/United States/i); if (usa) qa.push(["Where can I drive it?", usa]);
+    const tel = st.phone || st.directPhone;
+    if (tel) qa.push(["How do I book?", `Price a vehicle on this page and send a request, or call us at ${tel}. We'll call you to confirm the vehicle and dates.`]);
+    if (hasFees(st)) {
+      // Only list the fees that are switched on (a fee set to 0 in Business info isn't mentioned).
+      const inc = [Number(st.dailyRentalFee) ? `the Colorado daily rental fee (${fmt(Number(st.dailyRentalFee))} a day)` : "", Number(st.dealerFeeRate) ? `a ${Number(st.dealerFeeRate)}% rental service fee` : "", Number(st.taxRate) ? `${Number(st.taxRate)}% tax` : "", Number(st.servicesFeeRate) ? `the ${Number(st.servicesFeeRate)}% connected services fee` : "", ...customFeesOf(st).filter(f => f.auto).map(f => `the ${f.name.toLowerCase()}`)].filter(Boolean);
+      const list = inc.length > 1 ? `${inc.slice(0, -1).join(", ")} and ${inc[inc.length - 1]}` : inc[0];
+      qa.push(["What's included in the price?", `Every estimate includes ${list}. Fuel, tolls, tickets and cleaning are extra only if they apply.`]);
+    }
+    const disc = Number(st.weeklyDiscount) || 0;
+    qa.push(["How do weekly and longer rentals work?", `A 7-day rental gets the weekly rate${disc ? ` (${disc}% off seven daily charges unless a special weekly price is listed)` : ""}. Longer rentals pay the weekly rate for each full week and the daily rate for extra days, never more than one more week. Rentals are shorter than 30 days.`]);
+    const fuel = Number(st.fuelPerGallon);
+    if (fuel) qa.push(["Is there a fuel charge?", `Only if the vehicle comes back with less fuel than it left with. We refill it at ${fmt(fuel)} per gallon.`]);
+    if (st.shuttleOn !== false && /^https:\/\//.test(st.shuttleUrl || "")) qa.push(["Can you pick me up?", `Yes. Our free shuttle can bring you to pick up your rental${Number(st.shuttleMiles) ? ` if you're within ${Number(st.shuttleMiles)} miles` : ""}.`, { href: st.shuttleUrl, label: "Request a free shuttle" }]);
+    if (st.roadsidePhone) qa.push(["What if I break down?", `Call Toyota 24-hour roadside assistance at ${st.roadsidePhone}. Towing is covered up to 25 miles.`]);
+    if (rules.length) qa.push(["All rental rules", rules]);
+    return qa;
+  }
+  /* Visit steps for the "where do people drop off?" report: each step is sent once per visit. */
+  function trackStep(page, name) {
+    if (typeof document === "undefined" || /[?&]preview=1/.test(location.search)) return;
+    try { const k = `rt_step_${page}_${name}`; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch { return; }
+    try {
+      const body = new Blob([JSON.stringify({ page, step: name })], { type: "application/json" });
+      if (!(navigator.sendBeacon && navigator.sendBeacon("/api/usage/step", body))) fetch("/api/usage/step", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
+    } catch {}
+  }
+  const api = { bgUrl, faqItems, trackStep, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

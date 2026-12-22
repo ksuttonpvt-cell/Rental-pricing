@@ -128,6 +128,10 @@ module.exports = function seo(Rates) {
       const all = lowPrice(site, ""); if (all) ld.priceRange = `${Rates.fmt(all.low)}–${Rates.fmt(all.high)} per day`;
       if (s.mapUrl) ld.hasMap = s.mapUrl;
       tags.push(`<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`);
+      // The Questions section, for Google (English main page only, so it isn't listed twice).
+      const faq = !slug && lang !== "es" ? Rates.faqItems(s) : [];
+      if (faq.length) tags.push(`<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "FAQPage",
+        mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: Array.isArray(a) ? a.map(x => typeof x === "object" ? `${x.b}: ${x.t}` : x).join(" ") : a } })) }).replace(/</g, "\\u003c")}</script>`);
     }
     return tags.join("\n");
   }
