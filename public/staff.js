@@ -244,18 +244,38 @@
   function drawCalendar() {
     const st = R.settingsOf(site), fleet = R.fleetOf(st), today = R.storeNow().iso;
     const start = R.addDaysIso(today, calFrom * 7), DAYS = 21, days = Array.from({ length: DAYS }, (_, i) => R.addDaysIso(start, i));
-    const use = R.fleetUse(requests, start, DAYS, today, st.fleetHolds);
+    const use = R.fleetUse(requests, start, DAYS, today, st.fleetHolds), marks = R.marksOf(st);
     const names = [...new Set([...R.allItems(R.pageView(site, "")).map(x => x.item.name), ...Object.keys(use).map(k => (requests.find(r => R.fleetKey(R.resItemOf(r)) === k) ? R.resItemOf(requests.find(r => R.fleetKey(R.resItemOf(r)) === k)) : k))])]
       .filter((n, i, a) => a.findIndex(x => R.fleetKey(x) === R.fleetKey(n)) === i);
     const head = d => { const x = R.parseDate(d); return `<th class="${d === today ? "today" : ""}${x.getUTCDay() === 0 ? " sun" : ""}"><small>${x.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })}</small>${x.getUTCDate()}</th>`; };
     $("cal-grid").innerHTML = `<table class="cal"><thead><tr><th class="cal-name">${R.esc(R.parseDate(start).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" }))}</th>${days.map(head).join("")}</tr></thead><tbody>${names.map(n => {
       const k = R.fleetKey(n), own = Number(fleet[k]) || 0;
       return `<tr><th class="cal-name">${R.esc(n)}${own ? ` <small>(${own})</small>` : ""}</th>${days.map(d => {
-        const list = (use[k] || {})[d] || [], c = list.length, closed = R.closedOn(st, d);
-        const cls = !own ? (c ? "used" : "") : c > own ? "over" : c === own ? "full" : c === own - 1 && c ? "last" : "free";
-        return `<td class="${cls}${closed ? " closed" : ""}" data-cal-day="${d}" data-cal-veh="${R.esc(n)}" title="${R.esc(list.map(r => r.name).join(", ") || (closed ? "Closed: " + closed : ""))}">${own || c ? `${c}${own ? "/" + own : ""}` : ""}</td>`;
+        const list = (use[k] || {})[d] || [], c = list.length, closed = R.closedOn(st, d), mark = (marks[k] || {})[d];
+        const web = R.webDay(own, c, mark);
+        const cls = own && c > own ? "over" : web === "open" ? "free" : web || (c ? "used" : "");
+        const tip = [mark ? `Set by hand: ${WORD[mark]}` : "", list.map(r => r.name).join(", "), closed ? "Closed: " + closed : ""].filter(Boolean).join(" · ");
+        return `<td class="${cls}${closed ? " closed" : ""}${mark ? " marked" : ""}" data-cal-day="${d}" data-cal-veh="${R.esc(n)}" title="${R.esc(tip)}">${own || c ? `${c}${own ? "/" + own : ""}` : mark ? SYMBOL[mark] : ""}</td>`;
       }).join("")}</tr>`;
     }).join("")}</tbody></table>`;
+    // Quick view: two weeks per vehicle, big days to tap
+    const qDays = days.slice(0, 14);
+    $("cal-quick").innerHTML = names.map(n => {
+      const k = R.fleetKey(n), own = Number(fleet[k]) || 0;
+      return `<div class="cq"><h4>${R.esc(n)}<small>${own ? `${own} owned` : "no count set"}</small></h4><div class="cq-days">${qDays.map(d => {
+        const x = R.parseDate(d), c = ((use[k] || {})[d] || []).length, mark = (marks[k] || {})[d], closed = R.closedOn(st, d), web = closed && !mark ? "" : R.webDay(own, c, mark);
+        const cls = own && c > own ? "over" : web || "";
+        return `<button type="button" class="cq-day ${cls}${mark ? " marked" : ""}${d === today ? " today" : ""}${closed ? " closed" : ""}" data-cal-day="${d}" data-cal-veh="${R.esc(n)}" title="${R.esc(`${R.niceDate(d)}: ${web ? WORD[web] : closed ? "Closed" : "not shown"}${mark ? " (set by hand)" : own ? ` (${c} of ${own} out)` : ""}${closed ? ", closed" : ""}`)}"><small>${R.esc(x.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }))}</small>${x.getUTCDate()}<i>${web ? SYMBOL[web] : closed ? "closed" : ""}</i></button>`;
+      }).join("")}</div></div>`;
+    }).join("");
+    const view = calView(), mode = tapMode();
+    $("cal-quick").hidden = view !== "quick"; $("cal-grid").hidden = view !== "grid";
+    $("cal-view").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.calview === view));
+    $("cal-tapmode").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.tapmode === mode));
+    $("cal-legend").innerHTML = (view === "grid" ? "Each box: reserved / how many you own. " : "") + `<span class="cal-key free">✓ available</span> <span class="cal-key last">1 left</span> <span class="cal-key full">✕ booked</span>${view === "grid" ? ` <span class="cal-key over">over</span>` : ""} · A dot means you set that day by hand. ` + (mode === "set" ? "Tap a day to switch it: Available → 1 left → Booked → Auto (from the counts)." : "Tap a day to block out that vehicle from that day.");
+    // Last upload
+    const imp = (st.fleetHolds || []).filter(h => h.imp);
+    $("imp-last").textContent = imp.length ? `Last upload: ${imp.length} reservation${imp.length === 1 ? "" : "s"} counted (${imp[0].note || "uploaded file"}).` : "";
     // Fleet counts
     $("fleet-form").innerHTML = names.map(n => `<label class="fleet-row"><span>${R.esc(n)}</span><input type="number" min="0" max="999" step="1" inputmode="numeric" data-fleet="${R.esc(R.fleetKey(n))}" value="${Number(fleet[R.fleetKey(n)]) || ""}" placeholder="—"></label>`).join("");
     $("fleet-auto").checked = st.autoFull !== false;
@@ -264,7 +284,7 @@
     $("hold-name").innerHTML = names.map(n => `<option>${R.esc(n)}</option>`).join("");
     if (keep) $("hold-name").value = keep;
     if (!$("hold-from").value) { $("hold-from").value = today; $("hold-to").value = R.addDaysIso(today, 1); }
-    const holds = (st.fleetHolds || []).slice().sort((a, b) => a.from.localeCompare(b.from));
+    const holds = (st.fleetHolds || []).filter(h => !h.imp).sort((a, b) => a.from.localeCompare(b.from));
     $("hold-list").innerHTML = holds.length ? `<ul class="cal-items" style="margin-top:10px">${holds.map(h => `<li><b>${R.esc(h.name)}</b> × ${h.n} · ${R.esc(R.niceDate(h.from))} to ${R.esc(R.niceDate(h.to))} (back)${h.note ? ` · <span class="muted">${R.esc(h.note)}</span>` : ""}${h.to <= today ? ` <span class="rtag">Ended</span>` : ""} <button type="button" class="linkish" data-hold-del="${R.esc(h.id)}">Remove</button></li>`).join("")}</ul>` : `<p class="muted" style="margin-top:8px">Nothing blocked out.</p>`;
     // Upcoming reservations: next 30 days, by pick-up date
     const soon = requests.filter(r => R.stageOf(r) === "reserved")
@@ -287,12 +307,137 @@
     saveHolds((R.settingsOf(site).fleetHolds || []).filter(h => h.id !== b.dataset.holdDel), "Removed.");
   });
   // Tap a day in the grid: block out that vehicle from that day.
+  const WORD = { open: "Available", last: "1 left", full: "Booked" }, SYMBOL = { open: "✓", last: "1", full: "✕" };
+  const calView = () => localStorage.getItem("calView") || (matchMedia("(max-width: 700px)").matches ? "quick" : "grid");
+  const tapMode = () => localStorage.getItem("calTap") || "set";
+  $("cal-view").addEventListener("click", e => { const b = e.target.closest("[data-calview]"); if (!b) return; localStorage.setItem("calView", b.dataset.calview); drawCalendar(); });
+  $("cal-tapmode").addEventListener("click", e => { const b = e.target.closest("[data-tapmode]"); if (!b) return; localStorage.setItem("calTap", b.dataset.tapmode); drawCalendar(); });
+  // Set-by-hand days: each tap moves Auto → Available → 1 left → Booked → Auto. Saved a moment
+  // after the last tap, so several quick taps are one save.
+  let markTimer = 0;
+  function cycleMark(name, d) {
+    const st = R.settingsOf(site), k = R.fleetKey(name);
+    const marks = JSON.parse(JSON.stringify(st.dayMarks || {}));
+    for (const key of Object.keys(marks)) if (R.fleetKey(key) !== key) { marks[R.fleetKey(key)] = Object.assign(marks[R.fleetKey(key)] || {}, marks[key]); delete marks[key]; }
+    const cur = (marks[k] || {})[d] || "", next = { "": "open", open: "last", last: "full", full: "" }[cur];
+    marks[k] = marks[k] || {};
+    if (next) marks[k][d] = next; else delete marks[k][d];
+    site.settings = Object.assign({}, site.settings, { dayMarks: marks });
+    drawCalendar();
+    say($("cal-out"), `${name}, ${R.niceDate(d)}: ${next ? WORD[next] : "Auto (from the counts)"}. Saving…`, true);
+    clearTimeout(markTimer);
+    markTimer = setTimeout(async () => {
+      try { await saveSite(Object.assign({}, site, { settings: Object.assign({}, site.settings) })); say($("cal-out"), "Saved. The website and kiosk show it now.", true); drawCalendar(); }
+      catch (err) { say($("cal-out"), err.message); }
+    }, 900);
+  }
+  $("cal-quick").addEventListener("click", e => {
+    const b = e.target.closest("[data-cal-day]"); if (!b) return;
+    if (tapMode() === "set") return cycleMark(b.dataset.calVeh, b.dataset.calDay);
+    $("hold-name").value = b.dataset.calVeh; $("hold-from").value = b.dataset.calDay; $("hold-to").value = R.addDaysIso(b.dataset.calDay, 1);
+    $("hold-form").scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => $("hold-n").focus(), 300);
+  });
   $("cal-grid").addEventListener("click", e => {
     const td = e.target.closest("[data-cal-day]"); if (!td) return;
+    if (tapMode() === "set") return cycleMark(td.dataset.calVeh, td.dataset.calDay);
     $("hold-name").value = td.dataset.calVeh; $("hold-from").value = td.dataset.calDay; $("hold-to").value = R.addDaysIso(td.dataset.calDay, 1);
     $("hold-form").scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => $("hold-n").focus(), 300);
   });
   $("hold-from").addEventListener("change", () => { if ($("hold-from").value && (!$("hold-to").value || $("hold-to").value <= $("hold-from").value)) $("hold-to").value = R.addDaysIso($("hold-from").value, 1); });
+  /* Upload reservations from the rental software (a CSV export). Nothing changes until "Use this file". */
+  let imp = null; // { head, rows }
+  function parseCsv(text) {
+    const sep = (text.split("\n")[0].match(/\t/g) || []).length > (text.split("\n")[0].match(/;/g) || []).length
+      ? "\t" : (text.split("\n")[0].match(/;/g) || []).length > (text.split("\n")[0].match(/,/g) || []).length ? ";" : ",";
+    const rows = []; let row = [], cell = "", q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
+      else if (c === '"') q = true;
+      else if (c === sep) { row.push(cell.trim()); cell = ""; }
+      else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell.trim()); if (row.some(Boolean)) rows.push(row); row = []; cell = ""; }
+      else cell += c;
+    }
+    row.push(cell.trim()); if (row.some(Boolean)) rows.push(row);
+    return rows;
+  }
+  // "12/24/2026", "12/24/26 10:00 AM", "2026-12-24", "Dec 24, 2026", "24-Dec-2026" → "2026-12-24"
+  function csvDate(v) {
+    v = String(v || "").trim(); let m;
+    if ((m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return iso(+m[1], +m[2], +m[3]);
+    if ((m = v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/))) return iso(+m[3] < 100 ? 2000 + +m[3] : +m[3], +m[1], +m[2]);
+    const t = Date.parse(v.replace(/(\d)(st|nd|rd|th)\b/, "$1"));
+    if (!isNaN(t)) { const x = new Date(t); return iso(x.getFullYear(), x.getMonth() + 1, x.getDate()); }
+    return "";
+    function iso(y, mo, d) { return y > 2000 && y < 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}` : ""; }
+  }
+  const groups = () => R.allItems(R.pageView(site, "")).map(x => x.item);
+  // Which of our vehicle groups a name from the file means: same name, or a model listed under it.
+  function guessGroup(v) {
+    const k = R.fleetKey(v), its = groups();
+    const same = its.find(it => R.fleetKey(it.name) === k); if (same) return same.name;
+    const words = String(v).toLowerCase().split(/[^a-z0-9-]+/).filter(w => w.length > 2);
+    const byModel = its.find(it => String(it.detail || "").toLowerCase().split(/[^a-z0-9-]+/).filter(w => w.length > 2).some(w => words.includes(w)));
+    return byModel ? byModel.name : "";
+  }
+  function pickCol(head, re) { const i = head.findIndex(h => re.test(h)); return i < 0 ? "" : String(i); }
+  function drawImport() {
+    const { head, rows } = imp;
+    const opts = sel => `<option value="">(none)</option>` + head.map((h, i) => `<option value="${i}" ${String(i) === sel ? "selected" : ""}>${R.esc(h || `Column ${i + 1}`)}</option>`).join("");
+    const cv = $("imp-veh").value, cf = $("imp-from").value, ct = $("imp-to").value;
+    if (!imp.drawn) {
+      // The vehicle column: whichever column's values match the most of our vehicles or their models.
+      const score = i => { const vals = [...new Set(rows.map(r => r[i]).filter(Boolean))].slice(0, 40); return vals.length ? vals.filter(v => guessGroup(v)).length / vals.length : 0; };
+      const best = head.map((_, i) => [i, score(i)]).sort((a, b) => b[1] - a[1])[0];
+      $("imp-veh").innerHTML = opts(best && best[1] > 0 ? String(best[0]) : pickCol(head, /class|group|category|vehicle|model|car type|make/i));
+      $("imp-from").innerHTML = opts(pickCol(head, /pick.?up|date out|out date|check.?out|start|from|depart/i));
+      $("imp-to").innerHTML = opts(pickCol(head, /return|date in|in date|check.?in|due|end|until|\bto\b/i));
+      imp.drawn = true;
+    } else { $("imp-veh").innerHTML = opts(cv); $("imp-from").innerHTML = opts(cf); $("imp-to").innerHTML = opts(ct); }
+    const vi = $("imp-veh").value, fi = $("imp-from").value, ti = $("imp-to").value;
+    const names = vi === "" ? [] : [...new Set(rows.map(r => r[+vi]).filter(Boolean))].slice(0, 60);
+    imp.map = imp.map || {};
+    for (const n of names) if (!(n in imp.map)) imp.map[n] = guessGroup(n);
+    const gOpts = cur => `<option value="">Skip (don't count)</option>` + groups().map(it => `<option ${it.name === cur ? "selected" : ""}>${R.esc(it.name)}</option>`).join("");
+    $("imp-map").innerHTML = names.length ? `<p class="muted" style="margin:6px 0 0">Which of your vehicles is each one in the file?</p>` + names.map(n => `<div class="imp-row"><span>${R.esc(n)}</span><select data-impmap="${R.esc(n)}" aria-label="${R.esc(n)}">${gOpts(imp.map[n])}</select></div>`).join("") : "";
+    const today = R.storeNow().iso;
+    imp.ready = vi !== "" && fi !== "" ? rows.map(r => {
+      const from = csvDate(r[+fi]); let to = ti === "" ? "" : csvDate(r[+ti]);
+      if (!from) return null; if (!to || to <= from) to = R.addDaysIso(from, 1);
+      const name = imp.map[r[+vi]]; return name ? { name, from, to } : null;
+    }).filter(h => h && h.to > today) : [];
+    const bad = vi !== "" && fi !== "" ? rows.filter(r => !csvDate(r[+fi])).length : 0;
+    $("imp-sum").textContent = vi === "" || fi === "" ? "Pick the vehicle and pick-up date columns."
+      : imp.ready.length ? `${imp.ready.length} current or upcoming reservation${imp.ready.length === 1 ? "" : "s"} will be counted${imp.ready.length ? `, ${R.niceDate(imp.ready.map(h => h.from).sort()[0])} to ${R.niceDate(imp.ready.map(h => h.to).sort().pop())}` : ""}.${bad ? ` ${bad} row${bad === 1 ? "" : "s"} without a readable pick-up date will be skipped.` : ""}`
+      : "Nothing to count yet: check the columns and pick a vehicle for each name.";
+    const fl = R.fleetOf(R.settingsOf(site)), noCount = [...new Set(imp.ready.map(h => h.name))].filter(n => !(Number(fl[R.fleetKey(n)]) > 0));
+    if (noCount.length) $("imp-sum").textContent += ` Set "How many you own" below for ${noCount.join(", ")}, or those can't show as booked.`;
+    $("imp-use").disabled = !imp.ready.length;
+  }
+  $("imp-file").addEventListener("change", async () => {
+    const f = $("imp-file").files[0]; if (!f) return;
+    $("imp-file").value = "";
+    if (f.size > 3e6) { say($("imp-out"), "That file is too big (over 3 MB). Export only upcoming reservations."); return; }
+    const rows = parseCsv(await f.text());
+    if (rows.length < 2) { say($("imp-out"), "That file has no rows. Export it as CSV (comma-separated) from your rental software."); return; }
+    imp = { head: rows[0], rows: rows.slice(1), file: f.name };
+    say($("imp-out"), `${f.name}: ${rows.length - 1} rows.`, true);
+    $("imp-step").hidden = false; drawImport();
+  });
+  ["imp-veh", "imp-from", "imp-to"].forEach(id => $(id).addEventListener("change", drawImport));
+  $("imp-map").addEventListener("change", e => { const s = e.target.closest("[data-impmap]"); if (s) { imp.map[s.dataset.impmap] = s.value; drawImport(); } });
+  $("imp-cancel").addEventListener("click", () => { imp = null; $("imp-step").hidden = true; say($("imp-out"), "", true); });
+  $("imp-use").addEventListener("click", async () => {
+    if (!imp || !imp.ready.length) return;
+    const note = `Uploaded ${R.niceDate(R.storeNow().iso)} from ${imp.file}`.slice(0, 100);
+    const kept = (R.settingsOf(site).fleetHolds || []).filter(h => !h.imp);
+    const added = imp.ready.slice(0, 800 - kept.length).map(h => ({ id: Math.random().toString(36).slice(2, 10), name: h.name, n: 1, from: h.from, to: h.to, note, imp: true }));
+    try {
+      await saveSite(Object.assign({}, site, { settings: Object.assign({}, site.settings, { fleetHolds: [...kept, ...added] }) }));
+      say($("imp-out"), `Done. ${added.length} reservation${added.length === 1 ? "" : "s"} from the file are now counted.`, true);
+      imp = null; $("imp-step").hidden = true; drawCalendar();
+    } catch (err) { say($("imp-out"), err.message); }
+  });
   $("cal-prev").addEventListener("click", () => { calFrom--; drawCalendar(); });
   $("cal-next").addEventListener("click", () => { calFrom++; drawCalendar(); });
   $("cal-today").addEventListener("click", () => { calFrom = 0; drawCalendar(); });

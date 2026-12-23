@@ -2,6 +2,12 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 1.4.0 (Dec 23, 2026)
+- Calendar: tap a day to set what customers see (Available, 1 left, Booked, or Auto from the counts).
+- Calendar: upload a reservations file (CSV) from your rental software; you match columns and
+  vehicles first, and each upload replaces the last.
+- Calendar: quick view with big tappable days, opens by itself on phones.
+
 ## 1.3.0 (Dec 23, 2026)
 - New "Rent A Toyota" look for the website and kiosk: Toyota red, black and white, clean type,
   pill buttons, flat cards, a RENT A TOYOTA label by the name. Always light, like toyota.com.

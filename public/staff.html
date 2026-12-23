@@ -189,12 +189,32 @@
 
   <section data-panel="calendar" class="panel" hidden>
     <h2>Fleet calendar</h2>
-    <p class="intro">Who has what, day by day, from the <b>Reserved</b> requests (their pick-up and return dates and vehicle). Enter how many of each you own, and the site warns you before you reserve more than you have.</p>
-    <div class="cal-nav actions"><button class="btn small" type="button" id="cal-prev">← Earlier</button><button class="btn small" type="button" id="cal-today">Today</button><button class="btn small" type="button" id="cal-next">Later →</button></div>
-    <div class="cal-wrap" id="cal-grid"></div>
-    <p class="muted" style="font-size:13px;margin:6px 0 0">Each box: reserved / how many you own. <span class="cal-key free">free</span> <span class="cal-key last">last one</span> <span class="cal-key full">full</span> <span class="cal-key over">over</span> · Tap a box to block out that vehicle from that day.</p>
+    <p class="intro">What customers see as available, day by day. Three ways to keep it right: <b>tap a day</b> to set it yourself, <b>upload</b> a reservations file from your rental software, or let the site <b>count</b> Reserved requests and blocked-out vehicles against how many you own.</p>
+    <div class="cal-top">
+      <div class="seg" role="group" aria-label="View" id="cal-view"><button type="button" data-calview="quick" aria-pressed="true">Quick view</button><button type="button" data-calview="grid" aria-pressed="false">Full calendar</button></div>
+      <div class="cal-nav actions"><button class="btn small" type="button" id="cal-prev">← Earlier</button><button class="btn small" type="button" id="cal-today">Today</button><button class="btn small" type="button" id="cal-next">Later →</button></div>
+    </div>
+    <div class="seg cal-tapmode" role="group" aria-label="Tapping a day" id="cal-tapmode"><span class="muted">Tapping a day:</span><button type="button" data-tapmode="set" aria-pressed="true">Sets what customers see</button><button type="button" data-tapmode="block" aria-pressed="false">Blocks out a vehicle</button></div>
+    <div id="cal-quick" class="cal-quick"></div>
+    <div class="cal-wrap" id="cal-grid" hidden></div>
+    <p class="muted cal-legend" id="cal-legend"></p>
+    <span id="cal-out" role="status"></span>
+    <h3 style="margin-top:22px">Upload reservations from your rental software</h3>
+    <p class="muted" style="margin:0 0 8px">Export your reservations as a spreadsheet file (CSV) from your rental software and choose it here. You check which columns and vehicles match before anything changes. Each upload replaces the last one.</p>
+    <div class="actions"><label class="btn" for="imp-file">Choose file…</label><input id="imp-file" type="file" accept=".csv,.txt,text/csv" hidden><span id="imp-out" role="status"></span></div>
+    <div id="imp-step" hidden>
+      <div class="imp-cols">
+        <label>Vehicle column <select id="imp-veh"></select></label>
+        <label>Pick-up date column <select id="imp-from"></select></label>
+        <label>Return date column <select id="imp-to"></select></label>
+      </div>
+      <div id="imp-map"></div>
+      <p id="imp-sum" class="imp-sum"></p>
+      <div class="actions"><button class="btn primary" type="button" id="imp-use">Use this file</button><button class="btn" type="button" id="imp-cancel">Cancel</button></div>
+    </div>
+    <p class="muted" id="imp-last" style="font-size:13px"></p>
     <h3 style="margin-top:22px">Block out vehicles</h3>
-    <p class="muted" style="margin:0 0 8px">For rentals booked somewhere else (phone, walk-in, your rental software), cars in the shop, or anything else that takes a vehicle off the lot. They count just like Reserved requests, here and on the website.</p>
+    <p class="muted" style="margin:0 0 8px">For rentals booked somewhere else (phone, walk-in), cars in the shop, or anything else that takes a vehicle off the lot. They count just like Reserved requests, here and on the website.</p>
     <form class="hold-form" id="hold-form">
       <label>Vehicle <select id="hold-name" required></select></label>
       <label>How many <input id="hold-n" type="number" min="1" max="999" value="1" required inputmode="numeric"></label>

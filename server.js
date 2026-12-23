@@ -695,10 +695,19 @@ function cleanSite(input, version) {
     look: s.look === "classic" ? "classic" : "toyota",
     // Vehicles blocked out by hand in the Calendar (booked elsewhere, in the shop). Notes are staff-only.
     // Entries that ended over 30 days ago are dropped.
-    fleetHolds: (Array.isArray(s.fleetHolds) ? s.fleetHolds : []).slice(0, 300).map(h => {
+    // Days set by hand in the Calendar (what the website shows), kept from a week ago to a year ahead.
+    dayMarks: (() => {
+      const out = {}, lo = Rates.addDaysIso(Rates.storeNow().iso, -7), hi = Rates.addDaysIso(Rates.storeNow().iso, 400); let n = 0;
+      for (const [k, byDay] of Object.entries(s.dayMarks && typeof s.dayMarks === "object" ? s.dayMarks : {}).slice(0, 60)) {
+        const key = Rates.fleetKey(str(k, 80)); if (!key || !byDay || typeof byDay !== "object") continue;
+        for (const [d, v] of Object.entries(byDay)) if (n < 3000 && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= lo && d <= hi && ["open", "last", "full"].includes(v)) { (out[key] = out[key] || {})[d] = v; n++; }
+      }
+      return out;
+    })(),
+    fleetHolds: (Array.isArray(s.fleetHolds) ? s.fleetHolds : []).slice(0, 800).map(h => {
       const from = /^\d{4}-\d{2}-\d{2}$/.test(String(h && h.from)) ? h.from : "", to0 = /^\d{4}-\d{2}-\d{2}$/.test(String(h && h.to)) ? h.to : "";
       return { id: /^[a-z0-9]{4,16}$/.test(String(h && h.id)) ? h.id : crypto.randomBytes(5).toString("hex"), name: str(h && h.name, 80), n: Math.max(1, Math.min(999, Math.round(Number(h && h.n) || 1))),
-        from, to: to0 && to0 > from ? to0 : (from ? Rates.addDaysIso(from, 1) : ""), note: str(h && h.note, 100) };
+        from, to: to0 && to0 > from ? to0 : (from ? Rates.addDaysIso(from, 1) : ""), note: str(h && h.note, 100), ...(h && h.imp === true ? { imp: true } : {}) };
     }).filter(h => h.name && h.from && h.to >= Rates.addDaysIso(Rates.storeNow().iso, -30)),
     mapUrl: /^https:\/\//.test(str(s.mapUrl, 500)) ? str(s.mapUrl, 500) : "",
     weeklyDiscount: num(s.weeklyDiscount, 0, 100), fuelPerGallon: num(s.fuelPerGallon, 0, 1000),
@@ -798,11 +807,11 @@ function fleetWarning(r) {
 // Days each counted vehicle is fully reserved (dates only, no customer details), for the visitor estimate.
 function availNow() {
   const st = Rates.settingsOf(site);
-  return st.autoFull === false ? { full: {}, last: {} } : Rates.availability(requests, st, Rates.storeNow().iso, 180);
+  return st.autoFull === false ? { full: {}, last: {}, tracked: [] } : Rates.availability(requests, st, Rates.storeNow().iso, 180);
 }
 function publicSite(s, forDesk) {
-  const a = availNow(), settings = Object.assign({}, s.settings, { fullDates: a.full, lastDates: a.last });
-  delete settings.fleetHolds; // staff notes stay off the website
+  const a = availNow(), settings = Object.assign({}, s.settings, { fullDates: a.full, lastDates: a.last, trackedFleet: a.tracked });
+  delete settings.fleetHolds; delete settings.dayMarks; // staff notes stay off the website; the result is in fullDates/lastDates
   return Object.assign({}, s, { settings, partners: (s.partners || []).filter(c => forDesk || !c.dealerOnly).map(c => Object.assign({}, c, {
     locations: (c.locations || []).map(l => Object.fromEntries(Object.entries(l).filter(([k]) => !PRIVATE_LOCATION.includes(k)))),
   })) });
