@@ -37,6 +37,8 @@
   const needCards = st => String(st.needs || "").split("\n").map(l => l.trim()).filter(Boolean)
     .map(l => { const i = l.indexOf("|"); return i < 0 ? { title: l, text: "" } : { title: l.slice(0, i).trim(), text: l.slice(i + 1).trim() }; });
 
+  // "Hotel guests" → "Hotel guests rental rates", but "Service Rental" → "Service Rental rates".
+  function ratesTitle(label) { return /\brentals?$/i.test(String(label).trim()) ? `${String(label).trim()} rates` : `${label} rental rates`; }
   function settingsOf(site) {
     return Object.assign({
       businessName: "", tagline: "", phone: "", email: "", address: "", hours: "", mapUrl: "",
@@ -208,7 +210,7 @@
   function categoryContent(cat) {
     const base = PAGE_CONTENT[cat.slug] || BLANK_CONTENT;
     const c = Object.assign({}, BLANK_CONTENT, base, cat.content || {});
-    if (!c.headline) c.headline = cat.headline || (cat.label ? `${cat.label} rental rates` : "");
+    if (!c.headline) c.headline = cat.headline || (cat.label ? ratesTitle(cat.label) : "");
     return c;
   }
   // Photo setting -> address: "" none, "/img/..." built-in, otherwise an uploaded file.
@@ -719,7 +721,12 @@
   /* ----- Fleet calendar: how many of each vehicle are reserved on each day -----
      settings.fleet = { "compacts & sedans": 3, ... } (how many the store owns, by vehicle name).
      A Reserved request holds one vehicle from its pick-up day up to (not including) its return day. */
-  const fleetKey = s => String(s || "").trim().toLowerCase();
+  // Vehicle names match loosely, so "Adventure Vehicles" on one page and "Adventure Vehicle" on another
+  // are the same group: case, extra spaces, "&" vs "and" and a plural "s" are ignored.
+  const fleetKey = s => String(s || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9-]+/g, " ").trim().split(" ").filter(Boolean)
+    .map(w => w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w).join(" ");
+  // Counts saved before the looser matching used the old keys; read them the new way.
+  const fleetOf = st => Object.fromEntries(Object.entries((st && st.fleet) || {}).map(([k, v]) => [fleetKey(k), v]));
   const resItemOf = r => String((r && r.resItem) || (((r && r.options) || [])[0] || {}).itemName || "");
   // (today: a reservation past its return date that isn't marked Completed is still out, so it
   // keeps its vehicle through today.)
@@ -753,7 +760,7 @@
   function fullDates(requests, st, from, days) { return availability(requests, st, from, days).full; }
   // For the website: { full: { name: [dates] }, last: { name: [dates with one left] } }. Dates only.
   function availability(requests, st, from, days) {
-    const fleet = (st && st.fleet) || {}, full = {}, last = {};
+    const fleet = fleetOf(st), full = {}, last = {};
     for (const [name, byDay] of Object.entries(fleetUse(requests, from, days, undefined, st && st.fleetHolds))) {
       const n = Number(fleet[name]) || 0; if (!n) continue;
       const f = Object.keys(byDay).filter(d => byDay[d].length >= n).sort();
@@ -766,7 +773,7 @@
   // The website's view of one vehicle on one day: "full", "last", "open", or "" when it isn't counted.
   function dayStatus(st, item, d) {
     const k = fleetKey(item && item.name);
-    if (!(Number(((st && st.fleet) || {})[k]) > 0)) return "";
+    if (!(Number(fleetOf(st)[k]) > 0)) return "";
     return (((st.fullDates || {})[k]) || []).includes(d) ? "full" : (((st.lastDates || {})[k]) || []).includes(d) ? "last" : "open";
   }
   // Is this vehicle fully reserved on any day from start up to end (visitor estimate, by date)?
@@ -876,7 +883,7 @@
       if (!(navigator.sendBeacon && navigator.sendBeacon("/api/usage/step", body))) fetch("/api/usage/step", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
     } catch {}
   }
-  const api = { availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -242,7 +242,7 @@
   /* Fleet calendar: reserved vehicles per day, against how many the store owns. */
   let calFrom = 0; // weeks from this week
   function drawCalendar() {
-    const st = R.settingsOf(site), fleet = st.fleet || {}, today = R.storeNow().iso;
+    const st = R.settingsOf(site), fleet = R.fleetOf(st), today = R.storeNow().iso;
     const start = R.addDaysIso(today, calFrom * 7), DAYS = 21, days = Array.from({ length: DAYS }, (_, i) => R.addDaysIso(start, i));
     const use = R.fleetUse(requests, start, DAYS, today, st.fleetHolds);
     const names = [...new Set([...R.allItems(R.pageView(site, "")).map(x => x.item.name), ...Object.keys(use).map(k => (requests.find(r => R.fleetKey(R.resItemOf(r)) === k) ? R.resItemOf(requests.find(r => R.fleetKey(R.resItemOf(r)) === k)) : k))])]
@@ -738,7 +738,7 @@
     const st = R.settingsOf(site);
     const view = R.pageView(site, p ? p.slug : "");
     const specials = view.sections.filter(s => s.kind === "special").flatMap(s => s.items).slice(0, 4);
-    const title = p ? (p.headline || `${p.label} rental rates`) : "Rental Rates";
+    const title = p ? (p.headline || R.ratesTitle(p.label)) : "Rental Rates";
     const logo = p && p.logo ? `<img class="logo" src="${location.origin}/logos/${R.esc(p.logo)}" alt="">` : "";
     const w = window.open("", "_blank");
     if (!w) { alertInline("Your browser blocked the print window. Allow pop-ups for this site and try again."); return; }

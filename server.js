@@ -786,7 +786,7 @@ const PRIVATE_LOCATION = ["contact", "phone", "email", "notes", "active", "added
 // After a reservation changes: more of that vehicle reserved on some day than the store owns?
 function fleetWarning(r) {
   if (!r || Rates.stageOf(r) !== "reserved" || !r.pickUpDate) return {};
-  const name = Rates.resItemOf(r), n = Number((Rates.settingsOf(site).fleet || {})[Rates.fleetKey(name)]) || 0;
+  const name = Rates.resItemOf(r), n = Number(Rates.fleetOf(Rates.settingsOf(site))[Rates.fleetKey(name)]) || 0;
   if (!n) return {};
   const days = Rates.resDays(r), byDay = Rates.fleetUse(requests, days[0], days.length, undefined, Rates.settingsOf(site).fleetHolds)[Rates.fleetKey(name)] || {};
   const over = days.filter(d => (byDay[d] || []).length > n);
