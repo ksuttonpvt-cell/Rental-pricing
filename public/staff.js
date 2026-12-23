@@ -1411,7 +1411,7 @@
     $("srv-facts").innerHTML = [
       fact("Visitor site", s.switches.visitorSiteOn ? "On" : "Off", `Quote requests ${s.switches.requestsOn ? "on" : "off"} · Shuttle ${s.switches.shuttleOn ? "on" : "off"}`, s.switches.visitorSiteOn ? "good" : "bad"),
       fact("Running for", ago(s.startedAt), `Since ${when(s.startedAt)}`),
-      fact("Version", R.esc(s.app ? "v" + s.app : "?") + (u.version ? ` <span class="muted" style="font-size:13px">${R.esc(u.version)}</span>` : ""), u.versionDate ? `Built ${when(u.versionDate)}` : ""),
+      fact("Version", R.esc(s.app ? "v" + s.app : "?") + (u.version ? ` · update <b>${R.esc(String(u.version).slice(0, 7))}</b>` : ""), u.versionDate ? `Installed update from ${when(u.versionDate)}` : ""),
       fact("Visits, last hour", s.lastHour.requests.toLocaleString(), `Average answer ${s.lastHour.avgMs} ms`),
       fact("Problems, last hour", `${errs} error${errs === 1 ? "" : "s"}`, `${s.logCounts.warn} warning${s.logCounts.warn === 1 ? "" : "s"}`, errs ? "bad" : "good"),
       fact("New quote requests", s.newRequests, `${s.sessions} staff logged in`),
