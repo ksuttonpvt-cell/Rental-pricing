@@ -254,7 +254,7 @@
       const x = R.parseDate(d), closed = R.closedOn(st, d), s = closed ? "closed" : R.dayStatus(st, it, d);
       const label = x.toLocaleDateString(es ? "es-US" : "en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
       return `<span class="avd ${s}" title="${R.esc(label)}: ${word[s]}"><small>${R.esc(x.toLocaleDateString(es ? "es-US" : "en-US", { weekday: "narrow", timeZone: "UTC" }))}</small>${x.getUTCDate()}</span>`;
-    }).join("")}</div><span class="avail-key"><i class="open"></i>${word.open} <i class="last"></i>${word.last} <i class="full"></i>${word.full} <i class="closed"></i>${word.closed}</span></div>`;
+    }).join("")}</div><span class="avail-key">${["open", "last", "full", "closed"].map(k => `<span><i class="${k}"></i>${word[k]}</span>`).join("")}</span></div>`;
   }
   function bookedHtml(st, cls, it) {
     const tel = st.directPhone || st.phone, until = R.bookedUntil(st, it), day = `<span class="nowrap" data-no-tr>${R.esc(shortDate(until))}</span>`;

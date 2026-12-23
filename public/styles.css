@@ -992,16 +992,16 @@ html.gate .starter-q { font-size: 22px; }
 /* Availability strip on vehicle cards */
 .avail { margin-top: 10px; }
 .avail-h { display: block; font-size: 12px; font-weight: 600; color: var(--muted, #556); margin-bottom: 4px; }
-.avail-days { display: grid; grid-template-columns: repeat(14, 1fr); gap: 2px; }
-.avd { display: grid; place-items: center; font-size: 11px; line-height: 1.05; padding: 3px 0; border-radius: 4px; font-weight: 600; }
+.avail-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.avd { display: grid; place-items: center; font-size: 12px; line-height: 1.1; padding: 3px 0; border-radius: 5px; font-weight: 600; min-width: 0; }
 .avd small { font-size: 9px; font-weight: 500; opacity: .8; }
 .avd.open { background: #e3f4e8; color: #1d6b35; }
 .avd.last { background: #fff0c2; color: #7a5200; }
 .avd.full { background: #f9d6d6; color: #a01818; text-decoration: line-through; }
 .avd.closed { background: #eef0f3; color: #8a8f98; }
-.avail-key { display: block; font-size: 11px; color: var(--muted, #556); margin-top: 4px; }
-.avail-key i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin: 0 3px 0 8px; vertical-align: -1px; }
-.avail-key i:first-child { margin-left: 0; }
+.avail-key { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11px; color: var(--muted, #556); margin-top: 5px; }
+.avail-key > span { white-space: nowrap; }
+.avail-key i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 .avail-key i.open { background: #9bd3ad; } .avail-key i.last { background: #f2c94c; } .avail-key i.full { background: #e58e8e; } .avail-key i.closed { background: #d5d9df; }
 .est-season.est-ok { color: #1d6b35; font-weight: 600; }
 
@@ -1009,3 +1009,11 @@ html.gate .starter-q { font-size: 22px; }
 .k-rotate select { margin-left: 4px; }
 #k-photo .pick[data-order] { position: relative; }
 #k-photo .pick[data-order]::after { content: attr(data-order); position: absolute; top: 4px; left: 4px; background: #13294b; color: #fff; font: 700 12px/20px Inter, system-ui, sans-serif; width: 20px; height: 20px; border-radius: 50%; text-align: center; }
+@media (prefers-color-scheme: dark) {
+  .avd.open { background: rgba(74, 222, 128, .16); color: #86efac; }
+  .avd.last { background: rgba(250, 204, 21, .2); color: #fde68a; }
+  .avd.full { background: rgba(248, 113, 113, .22); color: #fca5a5; }
+  .avd.closed { background: rgba(255, 255, 255, .06); color: #8b95a5; }
+  .avail-key i.open { background: #4ade80; } .avail-key i.last { background: #facc15; } .avail-key i.full { background: #f87171; } .avail-key i.closed { background: #4b5563; }
+  .est-season.est-ok { color: #4ade80; }
+}
