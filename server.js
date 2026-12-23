@@ -330,6 +330,27 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time (asked for by the owner, Dec 23): no Prius in the Compacts & Sedans models line, on every
+// page that lists it. Only a "Prius" word in that line is removed; the rest of the wording is kept.
+{
+  const marker = path.join(DATA_DIR, ".no-prius-1");
+  if (site && !fs.existsSync(marker)) {
+    let n = 0;
+    const fix = secs => (secs || []).forEach(sec => (sec.items || []).forEach(it => {
+      if (/compact/i.test(it.name || "") && /\bprius\b/i.test(it.detail || "")) {
+        it.detail = it.detail.replace(/\s*\bprius\b\s*,?/i, " ").replace(/,\s*,/g, ",").replace(/\s+,/g, ",").replace(/^[\s,]+|[\s,]+$/g, "").replace(/\s{2,}/g, " ");
+        n++;
+      }
+    }));
+    fix(site.sections); (site.partners || []).forEach(c => fix(c.sections));
+    if (n) {
+      site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+      console.log(`Removed Prius from the Compacts & Sedans models (${n} place${n === 1 ? "" : "s"}).`);
+    }
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time: vehicles may now be driven anywhere in the United States, not only Colorado (asked for
 // by the owner). Only those exact lines are replaced, so other wording staff changed is kept.
 {

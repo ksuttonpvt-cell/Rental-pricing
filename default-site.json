@@ -44,7 +44,7 @@
         {
           "id": "compact",
           "name": "Compacts & Sedans",
-          "detail": "Corolla, Prius, Camry",
+          "detail": "Corolla, Camry",
           "daily": 54.99,
           "weekly": 269.45,
           "noWeekly": false,

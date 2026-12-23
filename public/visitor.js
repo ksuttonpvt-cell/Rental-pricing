@@ -250,11 +250,16 @@
     const today = R.storeNow().iso; if (!R.dayStatus(st, it, today)) return "";
     const es = window.SiteLang === "es", word = { open: es ? "Disponible" : "Available", last: es ? "Queda 1" : "1 left", full: es ? "Reservado" : "Booked", closed: es ? "Cerrado" : "Closed" };
     const days = Array.from({ length: 14 }, (_, i) => R.addDaysIso(today, i));
-    return `<div class="avail" data-no-tr><span class="avail-h">${es ? "Disponibilidad, próximas 2 semanas" : "Availability, next 2 weeks"}</span><div class="avail-days">${days.map(d => {
+    return `<div class="avail" data-no-tr><span class="avail-h">${es ? "Próximas 2 semanas" : "Next 2 weeks"}</span><div class="avail-days">${days.map(d => {
       const x = R.parseDate(d), closed = R.closedOn(st, d), s = closed ? "closed" : R.dayStatus(st, it, d);
       const label = x.toLocaleDateString(es ? "es-US" : "en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
       return `<span class="avd ${s}" title="${R.esc(label)}: ${word[s]}"><small>${R.esc(x.toLocaleDateString(es ? "es-US" : "en-US", { weekday: "narrow", timeZone: "UTC" }))}</small>${x.getUTCDate()}</span>`;
-    }).join("")}</div><span class="avail-key">${["open", "last", "full", "closed"].map(k => `<span><i class="${k}"></i>${word[k]}</span>`).join("")}</span></div>`;
+    }).join("")}</div></div>`;
+  }
+  // One color key under all the vehicle cards (instead of one per card, so the cards line up).
+  function availKey() {
+    const es = window.SiteLang === "es", word = { open: es ? "Disponible" : "Available", last: es ? "Queda 1" : "1 left", full: es ? "Reservado" : "Booked", closed: es ? "Cerrado" : "Closed" };
+    return `<p class="avail-key" data-no-tr>${["open", "last", "full", "closed"].map(k => `<span><i class="${k}"></i>${word[k]}</span>`).join("")}</p>`;
   }
   function bookedHtml(st, cls, it) {
     const tel = st.directPhone || st.phone, until = R.bookedUntil(st, it), day = `<span class="nowrap" data-no-tr>${R.esc(shortDate(until))}</span>`;
@@ -366,7 +371,7 @@
               </div>
               ${booked ? `<div class="vcard-booked">${bookedHtml(st, "btn", it)}</div>` : `<button class="btn" data-quote="${R.esc(it.id)}">Price this</button>`}
             </article>`;
-          }).join("")}</div>`;
+          }).join("")}</div>${items.some(it => !R.isBookedUp(st, it) && R.dayStatus(st, it, R.storeNow().iso)) ? availKey() : ""}`;
       }
       const heading = content && content.pricingTitle && sec === sections.find(x => (x.items || []).length) ? content.pricingTitle : sec.title;
       el.innerHTML = `<div class="section-head"><h2>${R.esc(heading)}</h2>${sec.note ? `<p>${R.esc(String(sec.note).split("{discount}").join(String(Number(st.weeklyDiscount) || 0)))}</p>` : ""}</div>${body}`;
