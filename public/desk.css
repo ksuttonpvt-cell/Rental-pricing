@@ -153,3 +153,9 @@ button, input, textarea { font: inherit; color: inherit; }
 .d-banner { background: var(--d-total, #c8102e); color: #fff; text-align: center; font-weight: 700; font-size: 18px; padding: 10px 16px; }
 .d-car.booked { opacity: .6; cursor: default; filter: grayscale(.7); }
 .d-car.booked em { background: #9b1c1c; color: #fff; }
+
+/* Rotating welcome photos */
+.d-hero > .d-slide { width: auto; padding: 0; position: absolute; inset: 0; background: center/cover no-repeat; opacity: 0; transition: opacity 1.2s ease; }
+.d-hero > .d-slide.on { opacity: 1; }
+.d-hero > div:not(.d-slide) { position: relative; z-index: 1; }
+@media (prefers-reduced-motion: reduce) { .d-hero > .d-slide { transition: none; } }

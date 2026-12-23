@@ -646,6 +646,8 @@ function cleanKiosk(k) {
   const D = Rates.DEFAULT_KIOSK, pick = (v, list) => list.includes(v) ? v : list[0];
   const out = {
     layout: pick(k.layout, ["top", "side", "none"]), photo: photoOf(k.photo),
+    photos: [...new Set((Array.isArray(k.photos) ? k.photos : []).map(p => p === "page" ? "page" : photoOf(p)).filter(Boolean))].slice(0, 12),
+    rotateSecs: Math.round(num(k.rotateSecs, 3, 60)) || D.rotateSecs,
     accent: /^#[0-9a-f]{6}$/i.test(String(k.accent || "")) ? String(k.accent).toLowerCase() : "",
     theme: pick(k.theme, ["light", "dark"]), size: pick(k.size, ["normal", "large"]),
     servicePage: str(k.servicePage, 40).toLowerCase().replace(/[^a-z0-9-]/g, ""),

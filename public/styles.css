@@ -1004,3 +1004,8 @@ html.gate .starter-q { font-size: 22px; }
 .avail-key i:first-child { margin-left: 0; }
 .avail-key i.open { background: #9bd3ad; } .avail-key i.last { background: #f2c94c; } .avail-key i.full { background: #e58e8e; } .avail-key i.closed { background: #d5d9df; }
 .est-season.est-ok { color: #1d6b35; font-weight: 600; }
+
+.k-rotate { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 4px 0 8px; }
+.k-rotate select { margin-left: 4px; }
+#k-photo .pick[data-order] { position: relative; }
+#k-photo .pick[data-order]::after { content: attr(data-order); position: absolute; top: 4px; left: 4px; background: #13294b; color: #fff; font: 700 12px/20px Inter, system-ui, sans-serif; width: 20px; height: 20px; border-radius: 50%; text-align: center; }

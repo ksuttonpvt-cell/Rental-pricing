@@ -1780,15 +1780,19 @@
   const K_ACCENTS = [{ id: "", label: "Same as page design", color: "conic-gradient(#c8102e 0 25%, #0e6b74 0 50%, #13294b 0 75%, #b5651d 0)" },
     ...R.ACCENTS.map(a => ({ ...a, id: a.id || a.color }))];
   const kDeskUrl = () => `/${kWhere ? kWhere + "/" : ""}desk`;
-  function kPhotoHtml(selected) {
+  const kRotating = k => Array.isArray(k.photos) && k.photos.length > 0;
+  function kPhotoHtml(k) {
     const items = [{ id: "", label: "Page photo" }, ...R.PHOTO_LIBRARY, ...dUploads.map(f => ({ id: f, label: "Uploaded photo" }))];
-    return items.map(p => `<button type="button" class="pick" data-kphoto="${R.esc(p.id)}" aria-pressed="${p.id === (selected || "")}" title="${R.esc(p.label)}">${p.id ? `<img src="${R.esc(R.photoUrl(p.id))}" alt="" loading="lazy">` : `<span>Page photo</span>`}<span class="pick-label">${R.esc(p.label)}</span></button>`).join("");
+    const rot = kRotating(k), order = id => k.photos.indexOf(id || "page") + 1;
+    return items.map(p => `<button type="button" class="pick" data-kphoto="${R.esc(p.id)}" aria-pressed="${rot ? order(p.id) > 0 : p.id === (k.photo || "")}"${rot && order(p.id) ? ` data-order="${order(p.id)}"` : ""} title="${R.esc(p.label)}">${p.id ? `<img src="${R.esc(R.photoUrl(p.id))}" alt="" loading="lazy">` : `<span>Page photo</span>`}<span class="pick-label">${R.esc(p.label)}</span></button>`).join("");
   }
   function drawKiosk() {
     const k = kDraft;
     const press = (box, attr, val) => $(box).querySelectorAll(`[data-${attr}]`).forEach(b => b.setAttribute("aria-pressed", b.dataset[attr] === val));
     press("k-layout", "layout", k.layout); press("k-theme", "theme", k.theme); press("k-size", "size", k.size);
-    $("k-photo").innerHTML = kPhotoHtml(k.photo);
+    $("k-photo").innerHTML = kPhotoHtml(k);
+    $("k-rotate").checked = kRotating(k); $("k-rotate-secs-wrap").hidden = $("k-rotate-note").hidden = !kRotating(k);
+    $("k-rotate-secs").value = String([5, 8, 12, 20].includes(k.rotateSecs) ? k.rotateSecs : 8);
     $("k-photo").classList.toggle("off", k.layout === "none");
     $("k-accent").innerHTML = K_ACCENTS.map(a => `<button type="button" class="swatch" data-kaccent="${a.id}" aria-pressed="${(k.accent || "") === a.id}" style="--sw:${a.color}"><span></span>${R.esc(a.label)}</button>`).join("")
       + `<label class="swatch custom" title="Pick any color"><input type="color" id="k-accent-custom" value="${R.esc(k.accent || "#c8102e")}"> Custom</label>`;
@@ -1872,13 +1876,19 @@
     drawKiosk(); kPush(true);
   }
   const kp = document.querySelector('[data-panel="kiosk"]');
+  $("k-rotate").addEventListener("change", () => { const k = kDraft; k.photos = $("k-rotate").checked ? [k.photo || "page"] : []; kEdited(); drawKiosk(); });
+  $("k-rotate-secs").addEventListener("change", () => { kDraft.rotateSecs = Number($("k-rotate-secs").value) || 8; kEdited(); });
   kp.addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
     const k = kDraft;
     if (b.dataset.layout) { k.layout = b.dataset.layout; kEdited(); drawKiosk(); }
     else if (b.dataset.theme) { k.theme = b.dataset.theme; kEdited(); drawKiosk(); }
     else if (b.dataset.size) { k.size = b.dataset.size; kEdited(); drawKiosk(); }
-    else if (b.dataset.kphoto !== undefined) { k.photo = b.dataset.kphoto; kEdited(); drawKiosk(); }
+    else if (b.dataset.kphoto !== undefined) {
+      if (kRotating(k)) { const id = b.dataset.kphoto || "page", i = k.photos.indexOf(id); if (i >= 0) { if (k.photos.length > 1) k.photos.splice(i, 1); } else if (k.photos.length < 12) k.photos.push(id); }
+      else k.photo = b.dataset.kphoto;
+      kEdited(); drawKiosk();
+    }
     else if (b.dataset.kaccent !== undefined) { k.accent = b.dataset.kaccent; kEdited(); drawKiosk(); }
     else if (b.dataset.plang) { $("k-lang").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); kGoScreen(); }
     else if (b.dataset.psize) {

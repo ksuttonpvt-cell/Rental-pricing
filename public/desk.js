@@ -338,6 +338,25 @@
   }
 
   /* ---------- look (Website → Kiosk) ---------- */
+  /* Rotating welcome photos (Website → Kiosk → Rotate through several photos): two layers that
+     cross-fade. Each next photo is downloaded before it's shown, so it never flashes in half-loaded. */
+  let slideTimer = 0, slideKey = "";
+  function slideshow(urls, secs) {
+    const hero = $("d-hero"), key = urls.join("|") + "@" + secs;
+    if (key === slideKey) return; slideKey = key;
+    clearInterval(slideTimer); hero.querySelectorAll(".d-slide").forEach(x => x.remove());
+    if (!urls.length) return;
+    const a = document.createElement("div"), b = document.createElement("div");
+    a.className = b.className = "d-slide"; a.setAttribute("aria-hidden", "true"); b.setAttribute("aria-hidden", "true");
+    hero.prepend(b); hero.prepend(a);
+    let i = 0, front = a, back = b;
+    front.style.backgroundImage = `url("${urls[0]}")`; front.classList.add("on");
+    slideTimer = setInterval(() => {
+      const next = urls[(i + 1) % urls.length], img = new Image();
+      img.onload = () => { i = (i + 1) % urls.length; back.style.backgroundImage = `url("${next}")`; back.classList.add("on"); front.classList.remove("on"); [front, back] = [back, front]; };
+      img.src = next;
+    }, Math.max(3, secs) * 1000);
+  }
   function applyLook() {
     const design = R.designOf(site, slug);
     const accent = K.accent || design.accent;
@@ -346,8 +365,11 @@
     desk.dataset.layout = K.layout; desk.dataset.theme = K.theme; desk.dataset.size = K.size;
     document.documentElement.dataset.theme = K.theme;
     const content = R.pageContent(site, slug);
-    const photo = K.photo || (content && content.photo) || st.heroPhoto;
-    $("d-hero").style.backgroundImage = photo && K.layout !== "none" ? `url("${R.photoUrl(photo)}")` : "";
+    const own = (content && content.photo) || st.heroPhoto;
+    const photo = K.photo || own;
+    const list = (K.photos || []).map(p => p === "page" ? own : p).filter(Boolean);
+    $("d-hero").style.backgroundImage = photo && K.layout !== "none" && list.length < 2 ? `url("${R.photoUrl(photo)}")` : "";
+    slideshow(K.layout !== "none" && list.length >= 2 ? list.map(R.photoUrl) : [], K.rotateSecs || 8);
     document.title = `${t("welcomeTitle")} – ${$("d-name").textContent}`;
   }
 

@@ -341,6 +341,8 @@
   const DEFAULT_KIOSK = {
     layout: "top",        // top: photo above the buttons · side: photo beside them · none: no photo
     photo: "",            // "" = the page's own photo
+    photos: [],           // 2 or more = the welcome photo rotates through these ("page" = the page's own photo)
+    rotateSecs: 8,        // seconds each rotating photo shows
     accent: "",           // "" = the page's design color
     theme: "light",       // light or dark
     size: "normal",       // normal or large text and buttons
