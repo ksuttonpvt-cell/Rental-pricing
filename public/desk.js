@@ -358,6 +358,7 @@
     }, Math.max(3, secs) * 1000);
   }
   function applyLook() {
+    document.documentElement.classList.toggle("look-toyota", R.settingsOf(site).look !== "classic");
     const design = R.designOf(site, slug);
     const accent = K.accent || design.accent;
     document.documentElement.style.setProperty("--d-brand", accent || "#c8102e");

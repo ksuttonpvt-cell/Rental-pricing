@@ -159,3 +159,20 @@ button, input, textarea { font: inherit; color: inherit; }
 .d-hero > .d-slide.on { opacity: 1; }
 .d-hero > div:not(.d-slide) { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .d-hero > .d-slide { transition: none; } }
+
+/* ============ "Rent A Toyota" look (same switch as the website) ============ */
+:root.look-toyota { --d-brand: #eb0a1e !important; --d-total: #111; }
+:root.look-toyota:not([data-theme="dark"]) { --d-ink: #111; --d-muted: #58595b; --d-line: #e3e3e3; --d-bg: #fff; --d-card: #fff; }
+html.look-toyota .d-head { border-bottom: 3px solid #eb0a1e; }
+html.look-toyota .d-mark { border-radius: 4px; font-size: 0; width: auto; height: auto; padding: 8px 10px 7px; background: #eb0a1e; }
+html.look-toyota .d-mark::before { content: "RENT A TOYOTA"; font-size: 13px; font-weight: 800; letter-spacing: .12em; line-height: 1; white-space: nowrap; }
+html.look-toyota .d-screen h2, html.look-toyota .d-hero h1 { font-family: Inter, system-ui, sans-serif; font-weight: 700; letter-spacing: -.025em; }
+html.look-toyota .d-hero { border-radius: 8px; }
+html.look-toyota .d-hero > div { background: linear-gradient(transparent, rgba(0, 0, 0, .78)); }
+html.look-toyota .d-big { border-radius: 999px; }
+html.look-toyota .d-big:not(.primary) { border-color: #111; }
+html.look-toyota .d-choice, html.look-toyota .d-car { border-radius: 8px; }
+html.look-toyota .d-choice:hover, html.look-toyota .d-car:hover { border-color: #111; }
+html.look-toyota .d-perks li { border-radius: 4px; }
+html.look-toyota .d-perks li::before { color: #eb0a1e; }
+html.look-toyota .d-progress i.on { background: #eb0a1e; }

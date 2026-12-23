@@ -2,6 +2,11 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 1.3.0 (Dec 23, 2026)
+- New "Rent A Toyota" look for the website and kiosk: Toyota red, black and white, clean type,
+  pill buttons, flat cards, a RENT A TOYOTA label by the name. Always light, like toyota.com.
+  The earlier look stays available (setting: look = classic).
+
 ## 1.2.1 (Dec 23, 2026)
 - Version numbers now follow a rule: big updates, small updates, bug fixes. This list started.
 

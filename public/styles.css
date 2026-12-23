@@ -19,7 +19,7 @@
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not(.look-toyota){
     --bg: #0f161c; --surface: #17212a; --ink: #e8eef3; --muted: #9aa9b6; --line: #2a3742;
     --accent: #3fb3bd; --accent-ink: #06191b; --accent-soft: #15333a;
     --deal: #f2b707; --deal-ink: #1d1600; --deal-soft: #2b2510; --danger: #f97066; --ok: #4ade80;
@@ -453,7 +453,7 @@ body.staff {
   --side-w: 248px;
 }
 @media (prefers-color-scheme: dark) {
-  body.staff { --bg: #0e1116; --surface: #171b21; --ink: #e6e9ee; --muted: #9aa5b1; --line: #2a3038;
+  :root:not(.look-toyota) body.staff{ --bg: #0e1116; --surface: #171b21; --ink: #e6e9ee; --muted: #9aa5b1; --line: #2a3038;
     --accent: #7fa3c4; --accent-ink: #0e1116; --accent-soft: #1f2a36; --hover: #20252d; }
 }
 body.staff { background: var(--bg); }
@@ -661,7 +661,7 @@ body.staff #app-view:has([data-panel="kiosk"]:not([hidden])) { max-width: 1600px
 .cmp-result.match { background: var(--accent-soft); border: 1px solid var(--accent); }
 .cmp-incl { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; font-weight: 600; }
 .cmp-incl li::before { content: "✓ "; color: #0f8a3c; }
-@media (prefers-color-scheme: dark) { .cmp-result.good b { color: #4ade80; } .cmp-incl li::before { color: #4ade80; } }
+@media (prefers-color-scheme: dark) { :root:not(.look-toyota) .cmp-result.good b{ color: #4ade80; } :root:not(.look-toyota) .cmp-incl li::before{ color: #4ade80; } }
 @media (max-width: 420px) { .cmp-row { grid-template-columns: 1fr; } }
 
 /* Estimate (one vehicle, one length) */
@@ -741,7 +741,7 @@ body.staff #app-view:has([data-panel="kiosk"]:not([hidden])) { max-width: 1600px
 .cmp2-result.good b { color: #0f8a3c; }
 .cmp2-result.match b { color: var(--accent); }
 .cmp2-result .linkish { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--ink); text-decoration: underline; cursor: pointer; }
-@media (prefers-color-scheme: dark) { .cmp2-result.good b { color: #4ade80; } }
+@media (prefers-color-scheme: dark) { :root:not(.look-toyota) .cmp2-result.good b{ color: #4ade80; } }
 
 /* Request form (opens from Start your rental / Email me this quote / price match) */
 .est-form { border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 12px; scroll-margin-top: 16px; }
@@ -801,7 +801,7 @@ body.staff #app-view:has([data-panel="kiosk"]:not([hidden])) { max-width: 1600px
 .cr-h { margin: 20px 0 6px; font-size: 17px; }
 .cr-steps { margin: 0; padding-left: 20px; color: var(--muted); display: grid; gap: 4px; }
 .cr-fine { font-size: 13px; margin: 12px 0 0; }
-@media (prefers-color-scheme: dark) { .cr-result > b { color: #4ade80; } .cr-warn { color: #ffbd80; } }
+@media (prefers-color-scheme: dark) { :root:not(.look-toyota) .cr-result > b{ color: #4ade80; } :root:not(.look-toyota) .cr-warn{ color: #ffbd80; } }
 @media (max-width: 760px) { .cr-out { grid-template-columns: 1fr; } }
 
 /* Custom fees (Business info) and per-quote fees (quote builder) */
@@ -1010,10 +1010,52 @@ html.gate .starter-q { font-size: 22px; }
 #k-photo .pick[data-order] { position: relative; }
 #k-photo .pick[data-order]::after { content: attr(data-order); position: absolute; top: 4px; left: 4px; background: #13294b; color: #fff; font: 700 12px/20px Inter, system-ui, sans-serif; width: 20px; height: 20px; border-radius: 50%; text-align: center; }
 @media (prefers-color-scheme: dark) {
-  .avd.open { background: rgba(74, 222, 128, .16); color: #86efac; }
-  .avd.last { background: rgba(250, 204, 21, .2); color: #fde68a; }
-  .avd.full { background: rgba(248, 113, 113, .22); color: #fca5a5; }
-  .avd.closed { background: rgba(255, 255, 255, .06); color: #8b95a5; }
-  .avail-key i.open { background: #4ade80; } .avail-key i.last { background: #facc15; } .avail-key i.full { background: #f87171; } .avail-key i.closed { background: #4b5563; }
-  .est-season.est-ok { color: #4ade80; }
+  :root:not(.look-toyota) .avd.open{ background: rgba(74, 222, 128, .16); color: #86efac; }
+  :root:not(.look-toyota) .avd.last{ background: rgba(250, 204, 21, .2); color: #fde68a; }
+  :root:not(.look-toyota) .avd.full{ background: rgba(248, 113, 113, .22); color: #fca5a5; }
+  :root:not(.look-toyota) .avd.closed{ background: rgba(255, 255, 255, .06); color: #8b95a5; }
+  :root:not(.look-toyota) .avail-key i.open{ background: #4ade80; } :root:not(.look-toyota) .avail-key i.last{ background: #facc15; } :root:not(.look-toyota) .avail-key i.full{ background: #f87171; } :root:not(.look-toyota) .avail-key i.closed{ background: #4b5563; }
+  :root:not(.look-toyota) .est-season.est-ok{ color: #4ade80; }
 }
+
+/* ============ "Rent A Toyota" look (Design → Site look; on by default) ============
+   Toyota's own style: white and black with Toyota red, clean medium-weight type, pill buttons,
+   flat cards. Always light, like toyota.com. Uses no Toyota logos: upload the official
+   Rent A Toyota / dealer logo in Business info if you have it. */
+:root.look-toyota {
+  --bg: #ffffff; --surface: #ffffff; --ink: #111111; --muted: #58595b; --line: #e3e3e3;
+  --accent: #eb0a1e !important; --accent-ink: #ffffff !important; --accent-soft: #fdecee !important;
+  --deal: #eb0a1e; --deal-ink: #ffffff; --deal-soft: #fdecee; --danger: #c00010; --ok: #1a7f37;
+  --font-display: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+html.look-toyota body { background: #fff; color: #111; }
+html.look-toyota h1, html.look-toyota h2, html.look-toyota h3 { font-weight: 700; letter-spacing: -.02em; font-stretch: 100%; }
+html.look-toyota .section-head h2, html.look-toyota h2 { font-weight: 700; }
+/* top bar */
+html.look-toyota .site-banner { background: #111 !important; color: #fff; }
+html.look-toyota .topbar { background: #fff; border-bottom: 1px solid #e3e3e3; }
+html.look-toyota .brand { font-family: var(--font-body); font-weight: 700; font-stretch: 100%; letter-spacing: -.01em; display: inline-flex; align-items: center; gap: 10px; color: #111; }
+html.look-toyota .brand::before { content: "RENT A TOYOTA"; font-size: 11px; font-weight: 800; letter-spacing: .12em; color: #fff; background: #eb0a1e; padding: 5px 8px 4px; border-radius: 3px; line-height: 1; white-space: nowrap; }
+/* buttons: pills, red primary, black outline secondary */
+html.look-toyota .btn { border-radius: 999px; border: 1.5px solid #111; color: #111; background: #fff; font-weight: 600; }
+html.look-toyota .btn:hover { background: #111; color: #fff; border-color: #111; }
+html.look-toyota .btn.primary { background: #eb0a1e; border-color: #eb0a1e; color: #fff; }
+html.look-toyota .btn.primary:hover { background: #c00010; border-color: #c00010; }
+/* hero */
+html.look-toyota .hero2-bg { background: linear-gradient(135deg, #111, #333); background-size: cover; background-position: center 55%; }
+html.look-toyota .hero2-bg::after { background: linear-gradient(90deg, rgba(0,0,0,.78) 0%, rgba(0,0,0,.5) 50%, rgba(0,0,0,.08) 100%); }
+html.look-toyota .hero2 .eyebrow { color: #fff; background: #eb0a1e; display: inline-block; padding: 4px 9px 3px; border-radius: 3px; letter-spacing: .1em; }
+html.look-toyota .hero2 h1 { font-weight: 700; letter-spacing: -.025em; }
+/* vehicle cards: flat, thin border, red only for the 7-day price */
+html.look-toyota .vcard, html.look-toyota .special { border-radius: 8px; border: 1px solid #e3e3e3; box-shadow: none; }
+html.look-toyota .vcard.no-photo { border-top: 1px solid #e3e3e3; }
+html.look-toyota .vcard h3 { font-weight: 700; font-stretch: 100%; }
+html.look-toyota .vcard-day, html.look-toyota .special .big { font-family: var(--font-body); font-weight: 700; letter-spacing: -.02em; color: #111; }
+html.look-toyota .vcard-week b { color: #eb0a1e; font-family: var(--font-body); }
+html.look-toyota .vcard:hover { border-color: #111; }
+html.look-toyota .avail { background: #f7f7f7; border-color: #ececec; }
+/* the panels (estimate, questions...) */
+html.look-toyota .panel { border-radius: 10px; box-shadow: none; }
+html.look-toyota footer { background: #111; color: #ddd; }
+html.look-toyota footer a { color: #fff; }

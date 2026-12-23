@@ -692,6 +692,7 @@ function cleanSite(input, version) {
     // Fleet calendar: how many of each vehicle the store owns (by name), and whether the website says when one is fully reserved.
     fleet: Object.fromEntries(Object.entries(s.fleet && typeof s.fleet === "object" ? s.fleet : {}).slice(0, 60).map(([k, v]) => [Rates.fleetKey(str(k, 80)), Math.round(Number(v))]).filter(([k, v]) => k && v > 0 && v < 1000)),
     autoFull: s.autoFull !== false && s.autoFull !== "false",
+    look: s.look === "classic" ? "classic" : "toyota",
     // Vehicles blocked out by hand in the Calendar (booked elsewhere, in the shop). Notes are staff-only.
     // Entries that ended over 30 days ago are dropped.
     fleetHolds: (Array.isArray(s.fleetHolds) ? s.fleetHolds : []).slice(0, 300).map(h => {

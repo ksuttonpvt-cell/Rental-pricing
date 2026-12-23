@@ -46,6 +46,7 @@
       directPhone: "", roadsidePhone: "(800) 444-4195", textPhone: "", replyPromise: "", reviews: "", followUpHours: 2, quoteFollowUpDays: 2, closedDates: "",
       // Link to the rental software's own booking form. Blank: "Start your rental" opens our "I'm ready to rent" form.
       startUrl: "", startLabel: "Start your rental",
+      look: "toyota", // "toyota": Rent A Toyota look (red, black, white) · "classic": the earlier look
       // Shown in the estimator with links to other rental companies. Blank turns price matching off.
       priceMatchNote: "Found a lower price at another rental company? Send it to us and we'll match it.",
       // Shuttle ride to come pick up the rental.

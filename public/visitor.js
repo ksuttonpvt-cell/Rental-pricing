@@ -272,6 +272,7 @@
 
   function render() {
     const st = R.settingsOf(site);
+    document.documentElement.classList.toggle("look-toyota", st.look !== "classic");
     const view = R.pageView(site, slug);
     const partner = R.partnerOf(site, slug);
     const banner = R.bannerOf(st, window.SiteLang);
