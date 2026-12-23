@@ -1,0 +1,16 @@
+# Versions
+
+Newest first. First number: big updates · second: small updates · last: bug fixes.
+
+## 1.2.1 (Dec 23, 2026)
+- Version numbers now follow a rule: big updates, small updates, bug fixes. This list started.
+
+## 1.2.0 (Dec 23, 2026)
+Everything added since 1.1.0 (Nov 19), including:
+- Fleet calendar with overbooking warnings, and blocking out vehicles by hand.
+- Availability on the website: a 2-week calendar on each vehicle and "available for your dates".
+- Closed days (Sundays, holidays) and the "we're closed right now" message.
+- Monday business report email; new-device login alerts; site-down alert instructions.
+- "Make photos lighter" button; rotating kiosk photos.
+- Two-step login, staff phone app, quote follow-up reminders, pick-up dates, FAQ, backup page.
+- Fixes: service page vehicle names, "Service Rental rental rates" heading, calendar layout.
