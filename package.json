@@ -1,6 +1,6 @@
 {
   "name": "rental-rates-site",
-  "version": "1.11.0",
+  "version": "2.0.0",
   "private": true,
   "description": "Rental pricing website with a visitor side and a staff side.",
   "main": "server.js",

@@ -2,6 +2,16 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 2.0.0 (Dec 24, 2026)
+- New Staff tab: Specials. Timed deals that switch themselves on and off (one hour, a weekend, a
+  holiday, or no end): packages (a set rate for exactly N days), % off, $ off per day or a set day
+  rate, for chosen vehicles, weekdays, one page, or only while N of a vehicle are free.
+- Group discounts (military, students, first responders...): % off the rate; staff check ID.
+- Website: specials strip near the top, a label on vehicle cards, and a "Specials and discounts
+  (pick one)" choice in the estimate. Discounts change only the rate; taxes and fees follow.
+  Requests are priced by the server and say which special or discount was picked.
+- Starts empty: no specials or group discounts until they're added in Staff.
+
 ## 1.11.0 (Dec 24, 2026)
 - The announcement banner can hold a link, with its own words, Spanish words and last day
   (Business info → Announcement banner). Added once: "In town for Sundance, Jan 21–31? See festival
