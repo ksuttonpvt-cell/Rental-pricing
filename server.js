@@ -448,6 +448,8 @@ const health = require("./src/health")({ dataDir: DATA_DIR, backups, alerts: lea
 const weekly = require("./src/weekly")({ Rates, alerts: leadAlerts, usage, log: console });
 // Passcode for the dealership kiosk (see src/kioskpass.js).
 const kioskPass = require("./src/kioskpass")(DATA_DIR);
+// Dealerware webhooks (see src/dealerware.js): learns the message format; keeps no customer details.
+const dealerware = require("./src/dealerware").createDealerware({ dataDir: DATA_DIR });
 // Search engine tags, sitemap and robots.txt (see src/seo.js).
 const seo = require("./src/seo")(Rates);
 // Staff price checks: competitor quotes typed in by staff, compared with our own total.
@@ -930,6 +932,13 @@ async function handle(req, res) {
   const p = url.pathname;
   const m = req.method;
 
+  // Dealerware's servers send contract messages here (checked by the password in its header).
+  if (p === "/api/dealerware") {
+    if (limited("dw:" + clientIp(req), 600, 3600e3)) return json(res, 429, { ok: false, error: "too_many" });
+    if (m !== "GET" && m !== "POST" && m !== "PUT") return json(res, 405, { ok: false });
+    const [status, body] = await dealerware.handle(req, url);
+    return json(res, status, body);
+  }
   if (p.startsWith("/api/")) {
     // Writes must come from our own pages (blocks cross-site form posts).
     if (m !== "GET") {
@@ -1358,6 +1367,12 @@ async function handle(req, res) {
         return json(res, 200, { lines: logbook.recent({ after: Number(q.get("after")) || 0, level: q.get("level") || "", q: q.get("q") || "", limit: q.get("limit") || 500 }) });
       }
       if (what === "alerts" && m === "GET") return json(res, 200, leadAlerts.status());
+      if (what === "dealerware" && m === "GET") return json(res, 200, { ...dealerware.status(), key: dealerware.key() });
+      if (what === "dealerware/key" && m === "POST") {
+        if (dealerware.status().fromEnv) return json(res, 400, { error: "from_env", message: "The password is set by DEALERWARE_KEY in .env. Change it there." });
+        dealerware.makeKey(); return json(res, 200, { ...dealerware.status(), key: dealerware.key() });
+      }
+      if (what === "dealerware/clear" && m === "POST") { dealerware.clear(); return json(res, 200, { ...dealerware.status(), key: dealerware.key() }); }
       if (what === "test-summary" && m === "POST") {
         const r = await leadAlerts.dailySummary(requests, site, true);
         return json(res, r.ok ? 200 : 400, Object.assign(leadAlerts.status(), r.ok ? {} : { error: "alert_failed", message: r.error }));

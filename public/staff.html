@@ -583,6 +583,27 @@
       </div>
     </div>
 
+    <div class="panel" id="dw-panel">
+      <div class="section-head" style="margin:0"><h2>Dealerware connection</h2><span class="muted" id="dw-state"></span></div>
+      <p class="intro">Dealerware can tell the website when a contract is booked, started, finished, updated or canceled. For now the site only learns what those messages look like: it keeps field names, dates and vehicle models, never customer names, phones, emails or addresses. Once a few real messages have arrived, they'll be connected to the fleet calendar.</p>
+      <div class="actions" id="dw-make-row" hidden><button class="btn primary" type="button" id="dw-make">Make the password</button></div>
+      <div id="dw-setup" hidden>
+        <p style="margin:12px 0 6px"><b>In Dealerware, add one webhook for each State</b> (Resource: <b>Contract</b>). Fill each one in like this:</p>
+        <table class="dw-table"><tbody>
+          <tr><th>URL</th><td><span class="muted">Different for each State; copy the matching one:</span><div id="dw-urls"></div></td></tr>
+          <tr><th>Header Name</th><td><code id="dw-header"></code> <button class="btn small" type="button" data-dw-copy="header">Copy</button></td></tr>
+          <tr><th>Header Value</th><td><code id="dw-key">••••••••••••</code> <button class="btn small" type="button" id="dw-show">Show</button> <button class="btn small" type="button" data-dw-copy="key">Copy</button></td></tr>
+          <tr><th>Handshake</th><td>Leave unticked. If Dealerware won't save the webhook without it, tick it and try again.</td></tr>
+          <tr><th>Enabled</th><td>Tick it.</td></tr>
+        </tbody></table>
+        <p class="muted" style="font-size:12px;margin:6px 0 0">The Header Value is a password: keep it in Dealerware and here only. <button class="btn small" type="button" id="dw-new">Make a new password</button> (Dealerware then needs the new one).</p>
+      </div>
+      <h3 class="srv-h">Messages received</h3>
+      <p id="dw-count" class="muted"></p>
+      <div id="dw-samples"></div>
+      <div class="actions" style="margin-top:10px"><button class="btn" type="button" id="dw-copylog">Copy message formats</button><button class="btn" type="button" id="dw-clear">Clear the list</button><span id="dw-out" role="status"></span></div>
+    </div>
+
     <div class="panel">
       <h2>Updates</h2>
       <p class="intro" id="upd-state"></p>

@@ -1104,3 +1104,14 @@ html.look-toyota footer a { color: #fff; }
 :root.look-toyota .vcard.can-price:hover { border-color: #eb0a1e; }
 :root.look-toyota .btn.primary.price-btn:hover { background: #c00010; border-color: #c00010; color: #fff; }
 @media (prefers-reduced-motion: reduce) { .vcard.can-price, .price-btn::after { transition: none; } .vcard.can-price:hover { transform: none; } }
+
+/* Staff → Server → Dealerware connection */
+.dw-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.dw-table th { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; width: 120px; white-space: nowrap; }
+.dw-table td { padding: 8px 0; border-top: 1px solid var(--line, #e5e5e5); }
+.dw-table tr:first-child td { border-top: 0; }
+.dw-table code { word-break: break-all; }
+.dw-url { margin: 4px 0; }
+.dw-sample { margin: 6px 0; }
+.dw-sample pre { max-height: 320px; overflow: auto; font-size: 12px; background: var(--soft, #f5f5f5); padding: 10px; border-radius: 8px; white-space: pre-wrap; word-break: break-all; }
+@media (max-width: 600px) { .dw-table th { display: block; padding-bottom: 0; } .dw-table td { display: block; border-top: 0; } }

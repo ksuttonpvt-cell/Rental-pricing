@@ -1838,7 +1838,46 @@
     loadVisitors();
   }));
 
+  /* Dealerware connection (Server tab): setup values to paste into Dealerware, and the shapes of
+     messages received so far (no customer details are stored). */
+  let dw = null, dwShow = false;
+  const DW_STATES = { booked: "Booked", started: "Started", finished: "Finished", updated: "Updated", canceled: "Canceled" };
+  function drawDealerware() {
+    if (!dw) return;
+    const base = location.origin + "/api/dealerware?state=";
+    $("dw-state").textContent = dw.ready ? (dw.received ? `Last message ${ago(dw.lastAt)} ago` : "Ready, waiting for Dealerware") : "Not set up";
+    $("dw-make-row").hidden = dw.ready; $("dw-setup").hidden = !dw.ready;
+    $("dw-new").hidden = dw.fromEnv;
+    $("dw-urls").innerHTML = Object.entries(DW_STATES).map(([k, l]) => `<div class="dw-url"><b>${l}:</b> <code>${R.esc(base + k)}</code> <button class="btn small" type="button" data-dw-copy="url" data-url="${R.esc(base + k)}">Copy</button></div>`).join("");
+    $("dw-header").textContent = dw.header;
+    $("dw-key").textContent = dwShow ? dw.key : "••••••••••••"; $("dw-show").textContent = dwShow ? "Hide" : "Show";
+    const states = Object.entries(dw.byState || {}).map(([k, n]) => `${DW_STATES[k] || k} ${n}`).join(" · ");
+    $("dw-count").textContent = (dw.received ? `${dw.received} message${dw.received === 1 ? "" : "s"}${states ? ` (${states})` : ""}.` : "None yet.")
+      + (dw.rejected ? ` ${dw.rejected} turned away for a wrong or missing password, last ${ago(dw.lastRejectedAt)} ago.` : "");
+    $("dw-samples").innerHTML = (dw.samples || []).slice(0, 10).map(s => `<details class="dw-sample"><summary>${R.esc(DW_STATES[s.state] || s.state)} · ${R.esc(when(s.at))}</summary><pre>${R.esc(Object.entries(s.shape).map(([k, v]) => `${k}: ${v}`).join("\n"))}</pre></details>`).join("");
+    $("dw-copylog").disabled = $("dw-clear").disabled = !(dw.samples || []).length;
+  }
+  async function loadDealerware() { try { dw = await api("/api/server/dealerware"); drawDealerware(); } catch { /* not an admin */ } }
+  async function dwPost(path, msg) {
+    try { dw = await api(path, { method: "POST", body: {} }); dwShow = false; drawDealerware(); if (msg) say($("dw-out"), msg, true); }
+    catch (e) { say($("dw-out"), e.message, false); }
+  }
+  $("dw-make").addEventListener("click", () => dwPost("/api/server/dealerware/key", ""));
+  $("dw-new").addEventListener("click", () => { if (confirm("Make a new password? Each webhook in Dealerware will need the new one, or its messages will be turned away.")) dwPost("/api/server/dealerware/key", "New password made. Paste it into each webhook in Dealerware."); });
+  $("dw-clear").addEventListener("click", () => { if (confirm("Clear the list of messages received?")) dwPost("/api/server/dealerware/clear", "Cleared."); });
+  $("dw-show").addEventListener("click", () => { dwShow = !dwShow; drawDealerware(); });
+  $("dw-panel").addEventListener("click", async e => {
+    const b = e.target.closest("[data-dw-copy]"); if (!b || !dw) return;
+    const v = b.dataset.dwCopy === "url" ? b.dataset.url : b.dataset.dwCopy === "key" ? dw.key : dw.header;
+    try { await navigator.clipboard.writeText(v); const t = b.textContent; b.textContent = "Copied"; setTimeout(() => { b.textContent = t; }, 1500); } catch { prompt("Copy this:", v); }
+  });
+  $("dw-copylog").addEventListener("click", async () => {
+    const text = (dw.samples || []).map(s => `${s.state} · ${s.at}\n` + Object.entries(s.shape).map(([k, v]) => `  ${k}: ${v}`).join("\n")).join("\n\n");
+    try { await navigator.clipboard.writeText(text); say($("dw-out"), "Copied. Paste it to Claude (it holds no customer details).", true); } catch { prompt("Copy this:", text); }
+  });
+
   function openServerTab() {
+    loadDealerware();
     loadVisitors();
     loadAlerts();
     fillSwitches(); loadServer(); loadUpdates(); loadBackups(); loadLog(true);

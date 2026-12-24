@@ -2,6 +2,11 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 1.9.0 (Dec 24, 2026)
+- Dealerware connection (Staff → Server): a receiving address for Dealerware webhooks, with a
+  password the site makes and copy buttons for each box in Dealerware's form. For now it only
+  records what the messages look like (field names, dates, vehicle), never customer details.
+
 ## 1.8.0 (Dec 24, 2026)
 - "Price this" buttons are solid Toyota red with an arrow, and tapping anywhere on a vehicle card
   prices it. The card lifts with a red outline under the mouse.
