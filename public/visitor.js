@@ -20,7 +20,14 @@
   const estDays = () => est.mode === "dates" ? R.daysBetween(est.start, est.end) : R.cleanDays(est.days);
   // With dates picked, date pricing (holidays) applies from the pick-up day.
   const estStart = () => est.mode === "dates" ? est.start : "";
-  const priceOf = (item, days) => R.priceFor(item, days, R.settingsOf(est.view), undefined, estStart());
+  const priceOf = (item, days) => R.priceFor(item, days, R.settingsOf(est.view), undefined, estStart(), promoOf(item));
+  /* Specials (Staff → Specials): on for a while, then gone by themselves. Anyone who sends a request
+     while one is showing gets its price. */
+  const promoOf = item => site && !PREVIEW_PAGE ? R.promoFor(site, slug, item) : null;
+  const isEs = () => window.SiteLang === "es";
+  const promoName = p => isEs() && p.nameEs ? p.nameEs : p.name;
+  const promoText = p => isEs() && p.textEs ? p.textEs : p.text;
+  const promoEnds = p => R.promoEnds(p, isEs() ? "es" : "en") || (isEs() ? "Por tiempo limitado" : "Limited time");
   function estRows() {
     if (!est.view) return [];
     const f = R.findItem(est.view, est.itemId); if (!f) return [];
@@ -38,6 +45,9 @@
     { const f = est.view && est.mode === "dates" ? R.findItem(est.view, est.itemId) : null, day = f ? R.fullFor(R.settingsOf(site), f.item, est.start, est.end) : "";
       const st2 = R.settingsOf(site), counted = f && R.dayStatus(st2, f.item, est.start);
       let lastDay = ""; if (counted && !day) for (let d = est.start; d < (est.end > est.start ? est.end : R.addDaysIso(est.start, 1)); d = R.addDaysIso(d, 1)) if (R.dayStatus(st2, f.item, d) === "last") { lastDay = d; break; }
+      { const p = r.p.promo && R.promoFor(site, slug, r.item);
+        $("est-promo").hidden = !p;
+        if (p) $("est-promo").innerHTML = `<b>${R.esc(promoName(p))}</b>: ${isEs() ? "ahorra" : "you save"} ${R.fmt(r.p.saved)} · <span data-ends="${R.esc(p.id)}">${R.esc(promoEnds(p))}</span>. ${isEs() ? "Envíe su solicitud antes de que termine para mantener este precio." : "Send your request before it ends to keep this price."}`; }
       $("est-full").hidden = !counted;
       $("est-full").classList.toggle("est-ok", !!counted && !day && !lastDay);
       if (day) $("est-full").textContent = `All our ${f.item.name} are reserved on ${shortDate(day)}. You can still send a request and we'll check, or try other dates.`;
@@ -280,6 +290,38 @@
   const shortDate = iso => R.parseDate(iso).toLocaleDateString(window.SiteLang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   function telHref(p) { return "tel:" + String(p).replace(/[^\d+]/g, ""); }
 
+  // The specials strip near the top: each special on now, with its countdown and a button to price it.
+  function drawPromoBar(view, st) {
+    const bar = $("promo-bar"); if (!bar) return;
+    const items = R.allItems(view).map(x => x.item).filter(it => !R.isBookedUp(st, it));
+    const cards = R.promosOn(site, slug).map(p => ({ p, fit: items.filter(it => { const b = promoOf(it); return b && b.id === p.id; }) })).filter(x => x.fit.length);
+    promoSig = cards.map(x => x.p.id + ":" + x.fit.map(i => i.id).join(",")).join("|");
+    bar.hidden = !cards.length || PREVIEW_PAGE;
+    bar.innerHTML = cards.length ? `<div class="wrap promo-wrap">${cards.map(({ p, fit }) => {
+      const one = fit.length === 1 ? fit[0] : null, was = one ? R.rates(one, st).daily : 0;
+      return `<article class="promo-card">
+        <div class="promo-top"><span class="promo-tag">${isEs() ? "Especial" : "Special"}</span><span class="promo-ends" data-ends="${R.esc(p.id)}">${R.esc(promoEnds(p))}</span></div>
+        <h3>${R.esc(promoName(p))}</h3>
+        ${promoText(p) ? `<p>${R.esc(promoText(p))}</p>` : ""}
+        <p class="promo-deal">${one ? `${R.esc(one.name)}: <s>${R.fmt(was)}</s> <b>${R.fmt(R.promoDaily(p, was))}</b>${isEs() ? "/día" : "/day"}` : `<b>${R.esc(R.promoDeal(p, isEs() ? "es" : "en"))}</b> · ${R.esc(fit.map(i => i.name).join(", "))}`}</p>
+        <button class="btn primary price-btn" type="button" data-promo-quote="${R.esc(fit[0].id)}">${isEs() ? "Ver este precio" : "Get this price"}</button>
+      </article>`; }).join("")}</div>` : "";
+    bar.querySelectorAll("[data-promo-quote]").forEach(b => b.addEventListener("click", () => {
+      builder.quote(b.dataset.promoQuote);
+      $("estimate").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }));
+  }
+  // Every 20 seconds: update countdowns; redraw when a special starts or ends.
+  let promoSig = "";
+  setInterval(() => {
+    if (!site || PREVIEW_PAGE || document.hidden) return;
+    const view = R.pageView(site, slug), st = R.settingsOf(view);
+    const items = R.allItems(view).map(x => x.item).filter(it => !R.isBookedUp(st, it));
+    const sig = R.promosOn(site, slug).map(p => ({ p, fit: items.filter(it => { const b = promoOf(it); return b && b.id === p.id; }) })).filter(x => x.fit.length).map(x => x.p.id + ":" + x.fit.map(i => i.id).join(",")).join("|");
+    if (sig !== promoSig) { render(); return; }
+    const all = R.promosOf(site.settings);
+    document.querySelectorAll("[data-ends]").forEach(el => { const p = all.find(x => x.id === el.dataset.ends); if (p) el.textContent = promoEnds(p); });
+  }, 20000);
   function render() {
     const st = R.settingsOf(site);
     document.documentElement.classList.toggle("look-toyota", st.look !== "classic");
@@ -366,16 +408,19 @@
         // Vehicle cards: name, models, daily and 7-day price, and a 3-day total with fees.
         body = `<div class="fleet">${items.map(it => {
             const r = R.rates(it, st);
-            const three = R.priceFor(it, 3, st).total;
             const photo = photoFor(it), booked = R.isBookedUp(st, it);
-            return `<article class="vcard${photo ? "" : " no-photo"}${booked ? " booked" : " can-price"}"${booked ? "" : ` data-card-quote="${R.esc(it.id)}"`}>
+            const promo = booked ? null : promoOf(it);
+            const three = R.priceFor(it, 3, st, undefined, "", promo).total;
+            const pDay = promo ? R.promoDaily(promo, r.daily) : r.daily, pWeek = promo && r.week !== null ? R.priceFor(it, 7, st, undefined, "", promo).rental : r.week;
+            return `<article class="vcard${photo ? "" : " no-photo"}${booked ? " booked" : " can-price"}${promo ? " has-promo" : ""}"${booked ? "" : ` data-card-quote="${R.esc(it.id)}"`}>
+              ${promo ? `<span class="vcard-promo" data-no-tr>${R.esc(promoName(promo))} · <span data-ends="${R.esc(promo.id)}">${R.esc(promoEnds(promo))}</span></span>` : ""}
               ${photo ? `<img class="vcard-photo" src="${R.esc(photo)}" alt="${R.esc(it.name)}" loading="lazy">` : ""}
               <div class="vcard-body">
                 <h3>${R.esc(it.name)}</h3>
                 ${it.detail ? `<p class="vcard-models">${R.esc(it.detail)}</p>` : ""}
                 <div class="vcard-prices">
-                  <div><span class="vcard-day money">${R.fmt(r.daily)}</span><span class="unit">/day</span></div>
-                  <div class="vcard-week">${r.week === null ? `<span class="unit">Daily rate only</span>` : `<span class="unit">7 days:</span><b class="money">${R.fmt(r.week)}</b>`}</div>
+                  <div>${promo ? `<s class="vcard-was money">${R.fmt(r.daily)}</s> ` : ""}<span class="vcard-day money">${R.fmt(pDay)}</span><span class="unit">/day</span></div>
+                  <div class="vcard-week">${r.week === null ? `<span class="unit">Daily rate only</span>` : `<span class="unit">7 days:</span><b class="money">${R.fmt(pWeek)}</b>`}</div>
                 </div>
                 <p class="vcard-est money">3 days: <b>${R.fmt(three)}</b> ${R.hasFees(st) ? "with taxes and fees" : ""}</p>
                 ${booked ? "" : availStrip(st, it, R.eventOf(content))}
@@ -388,6 +433,7 @@
       el.innerHTML = `<div class="section-head"><h2>${R.esc(heading)}</h2>${sec.note ? `<p>${R.esc(String(sec.note).split("{discount}").join(String(Number(st.weeklyDiscount) || 0)))}</p>` : ""}</div>${body}`;
       mount.appendChild(el);
     });
+    drawPromoBar(view, st);
     mount.querySelectorAll("[data-quote-from]").forEach(b => b.addEventListener("click", () => {
       builder.quoteDates(b.dataset.quoteFrom, b.dataset.from, R.addDaysIso(b.dataset.from, 3));
       $("estimate").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });

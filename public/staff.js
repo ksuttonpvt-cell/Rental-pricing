@@ -99,6 +99,7 @@
     if (t.dataset.tab === "server") openServerTab();
     if (t.dataset.tab === "design") openDesign();
     if (t.dataset.tab === "kiosk") openKiosk();
+    if (t.dataset.tab === "specials") drawSpecials();
   }));
 
   /* Quotes */
@@ -623,7 +624,7 @@
         <div class="req-head"><h3>${R.esc(r.name)}${r.ready ? `<span class="rtag ready">Ready to rent</span>` : ""}${r.match ? `<span class="rtag match">Price match</span>` : ""}${r.info ? `<span class="rtag">Question</span>` : ""}${r.origin === "desk" ? `<span class="rtag desk">Kiosk</span>` : ""}${r.lang === "es" && r.origin !== "desk" ? `<span class="rtag">Spanish</span>` : ""}${returningTag(r)}${wantsReview(r) ? `<span class="rtag">Ask for a review</span>` : ""}${R.stageOf(r) === "reserved" && r.pickUpDate ? `<span class="rtag ready">Pick-up ${R.esc(R.niceDate(r.pickUpDate))}</span>` : ""}${r.claim ? `<span class="rtag">Insurance</span>` : ""}${r.callback ? `<span class="rtag ready">Call me back${r.bestTime && r.bestTime !== "anytime" ? ` · ${R.esc(r.bestTime)}` : ""}</span>` : ""}</h3><span class="muted">${new Date(r.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} · ${R.esc(src)}</span></div>
         <p>${[r.phone, r.email].filter(Boolean).map(R.esc).join(" · ")}</p>
         ${r.phone ? `<div class="req-quick"><a class="btn small" data-act="call" href="tel:${R.esc(r.phone.replace(/[^\d+]/g, ""))}">Call</a>${r.phone.replace(/\D/g, "").length >= 10 ? `<a class="btn small" data-act="text" href="${R.esc(replySms(r))}">Text ${r.lang === "es" ? "them (Spanish)" : "them"}</a>` : ""}${r.email ? `<a class="btn small ghost" href="mailto:${R.esc(r.email)}">Email</a>` : ""}</div>` : ""}
-        <ul class="money">${(r.options || []).map((o, i) => `<li>Option ${i + 1}: ${R.esc(o.model ? o.model + " · " : "")}${R.esc(o.itemName)}, ${R.esc(R.lenName(o.days))}${o.mode === "dates" && o.start ? ` (${R.esc(R.niceDate(o.start))} to ${R.esc(R.niceDate(o.end))})` : ""}: <b>${R.fmt(o.total)}</b></li>`).join("")}
+        <ul class="money">${(r.options || []).map((o, i) => `<li>Option ${i + 1}: ${R.esc(o.model ? o.model + " · " : "")}${R.esc(o.itemName)}, ${R.esc(R.lenName(o.days))}${o.mode === "dates" && o.start ? ` (${R.esc(R.niceDate(o.start))} to ${R.esc(R.niceDate(o.end))})` : ""}: <b>${R.fmt(o.total)}</b>${o.promo ? ` <span class="req-promo">Special: ${R.esc(o.promo.name)} (${R.esc(o.promo.deal)}, saves ${R.fmt(o.promo.saved)})</span>` : ""}</li>`).join("")}
           ${r.combined ? `<li>Renting all together: <b>${R.fmt((r.options || []).reduce((s, o) => s + o.total, 0))}</b></li>` : ""}</ul>
         ${r.origin === "desk" ? deskHtml(r) : ""}
         ${r.match ? matchHtml(r) : ""}
@@ -1840,6 +1841,121 @@
     document.querySelectorAll("[data-vis-days]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
     loadVisitors();
   }));
+
+  /* Specials (Specials tab): timed deals on vehicles, saved in settings.promos. */
+  let spEdit = null; // the special being edited (a copy), or null
+  const SP_STATE = { on: ["Showing now", "good"], soon: ["Starts later", ""], ended: ["Ended", "muted"], paused: ["Paused", "muted"], offday: ["Not today (weekday rule)", ""] };
+  const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const mainVehicles = () => R.allItems({ sections: site.sections || [] }).map(x => x.item);
+  const pad2 = n => String(n).padStart(2, "0");
+  const stampAdd = (stamp, mins) => { const t = new Date(Date.UTC(+stamp.slice(0, 4), +stamp.slice(5, 7) - 1, +stamp.slice(8, 10), +stamp.slice(11, 13), +stamp.slice(14, 16)) + mins * 60000); return `${t.getUTCFullYear()}-${pad2(t.getUTCMonth() + 1)}-${pad2(t.getUTCDate())}T${pad2(t.getUTCHours())}:${pad2(t.getUTCMinutes())}`; };
+  const niceStamp = s => { if (!s) return ""; const d = new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10), +s.slice(11, 13), +s.slice(14, 16))); return d.toLocaleString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
+  function spPages() {
+    const out = [["", "Main website and leisure pages (hotels, ski trips, Sundance…)"]];
+    for (const c of site.partners || []) { out.push([c.slug, `Only ${c.label}`]); for (const l of c.locations || []) out.push([l.slug, `Only ${l.name} (${c.label})`]); }
+    return out;
+  }
+  function spSummary(p) {
+    const names = p.items.length ? p.items.map(id => (mainVehicles().find(i => i.id === id) || { name: "(removed vehicle)" }).name).join(", ") : "Every vehicle";
+    const when = `${p.start ? niceStamp(p.start) : "Now"} → ${p.end ? niceStamp(p.end) : "no end"}`;
+    const rules = [p.weekdays.length ? "Only " + p.weekdays.map(d => WEEKDAYS[d]).join(", ") : "", p.minFree ? `only while ${p.minFree}+ are free` : "", p.page ? `only on /${p.page}` : ""].filter(Boolean).join(" · ");
+    return { names, when, rules };
+  }
+  function drawSpecials() {
+    const list = (site.settings.promos || []);
+    const on = list.filter(p => R.promoState(p) === "on").length;
+    $("sp-badge").hidden = !on; $("sp-badge").textContent = on;
+    $("sp-list").innerHTML = list.length ? list.map(p => {
+      const s = spSummary(p), [label, cls] = SP_STATE[R.promoState(p)];
+      return `<div class="sp-item" data-sp="${R.esc(p.id)}">
+        <div class="sp-main"><b>${R.esc(p.name)}</b> <span class="sp-state ${cls}">${R.esc(label)}${R.promoState(p) === "on" && p.end ? " · " + R.esc(R.promoEnds(p, "en")) : ""}</span>
+          <div class="muted">${R.esc(R.promoDeal(p))} · ${R.esc(s.names)}</div>
+          <div class="muted">${R.esc(s.when)}${s.rules ? " · " + R.esc(s.rules) : ""}</div></div>
+        <div class="sp-acts"><button class="btn small" type="button" data-sp-act="edit">Edit</button><button class="btn small" type="button" data-sp-act="copy">Copy</button><button class="btn small" type="button" data-sp-act="pause">${p.paused ? "Turn on" : "Pause"}</button><button class="btn small ghost danger" type="button" data-sp-act="delete">Delete</button></div>
+      </div>`;
+    }).join("") : `<p class="muted">No specials yet. Click <b>Add a special</b> to make one.</p>`;
+  }
+  function spForm() {
+    const p = spEdit, el = $("sp-editor"); el.hidden = !p; if (!p) { el.innerHTML = ""; return; }
+    const veh = mainVehicles();
+    el.innerHTML = `<h3 style="margin-top:0">${p._new ? "New special" : "Edit special"}</h3>
+      <div class="ed-settings">
+        <div class="field"><label for="sp-name">Name customers see</label><input id="sp-name" maxlength="80" value="${R.esc(p.name)}" placeholder="Flash sale: Corolla"></div>
+        <div class="field"><label for="sp-nameEs">In Spanish <span class="hint">(optional)</span></label><input id="sp-nameEs" maxlength="100" value="${R.esc(p.nameEs)}" placeholder="Oferta relámpago: Corolla"></div>
+        <div class="field"><label for="sp-text">Short line <span class="hint">(optional)</span></label><input id="sp-text" maxlength="200" value="${R.esc(p.text)}" placeholder="One hour only. Send your request to lock in the price."></div>
+        <div class="field"><label for="sp-textEs">Short line in Spanish <span class="hint">(optional)</span></label><input id="sp-textEs" maxlength="240" value="${R.esc(p.textEs)}"></div>
+      </div>
+      <fieldset class="sp-set"><legend>The deal</legend>
+        <div class="sp-row"><select id="sp-kind" aria-label="Kind of deal">${[["pct", "% off"], ["off", "$ off per day"], ["price", "Special price per day ($)"]].map(([k, l]) => `<option value="${k}" ${p.kind === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+        <input id="sp-amount" type="number" min="0" step="0.01" value="${R.esc(String(p.amount || ""))}" aria-label="Amount" style="max-width:120px"> <span class="muted" id="sp-preview"></span></div>
+      </fieldset>
+      <fieldset class="sp-set"><legend>Vehicles <span class="hint">(none ticked = every vehicle)</span></legend>
+        <div class="sp-checks">${veh.map(i => `<label class="check"><input type="checkbox" data-sp-veh="${R.esc(i.id)}" ${p.items.includes(i.id) ? "checked" : ""}> ${R.esc(i.name)}</label>`).join("")}</div>
+      </fieldset>
+      <fieldset class="sp-set"><legend>When it shows <span class="hint">(store time)</span></legend>
+        <div class="sp-row"><label>Starts <input id="sp-start" type="datetime-local" value="${R.esc(p.start)}"></label><label>Ends <input id="sp-end" type="datetime-local" value="${R.esc(p.end)}"></label></div>
+        <div class="sp-row sp-quick">Quick: <button class="btn small" type="button" data-sp-quick="hour">Next hour</button><button class="btn small" type="button" data-sp-quick="today">Rest of today</button><button class="btn small" type="button" data-sp-quick="weekend">This weekend</button><button class="btn small" type="button" data-sp-quick="week">Next 7 days</button><button class="btn small" type="button" data-sp-quick="forever">Starting now, no end</button></div>
+        <p class="muted" style="font-size:12px;margin:4px 0 0">Leave Starts blank to start now, and Ends blank for no end.</p>
+        <div class="sp-checks" style="margin-top:8px"><span class="muted">Only on these days <span class="hint">(none ticked = every day)</span>:</span> ${WEEKDAYS.map((d, i) => `<label class="check"><input type="checkbox" data-sp-day="${i}" ${p.weekdays.includes(i) ? "checked" : ""}> ${d}</label>`).join("")}</div>
+      </fieldset>
+      <fieldset class="sp-set"><legend>Extra rules <span class="hint">(optional)</span></legend>
+        <div class="sp-row"><label>Only while at least <input id="sp-minFree" type="number" min="0" max="999" value="${R.esc(String(p.minFree || ""))}" style="max-width:80px"> of that vehicle are free today</label></div>
+        <p class="muted" style="font-size:12px;margin:2px 0 8px">Uses the counts in Calendar. Good for vehicles that sit: the special hides itself once they start renting.</p>
+        <div class="sp-row"><label>Shows on <select id="sp-page">${spPages().map(([v, l]) => `<option value="${R.esc(v)}" ${p.page === v ? "selected" : ""}>${R.esc(l)}</option>`).join("")}</select></label></div>
+      </fieldset>
+      <div class="actions"><button class="btn primary" type="button" id="sp-save">Save special</button><button class="btn" type="button" id="sp-cancel">Cancel</button><span id="sp-form-out" role="status"></span></div>`;
+    spPreview();
+  }
+  function spRead() {
+    const p = spEdit, v = id => $(id).value.trim();
+    Object.assign(p, { name: v("sp-name"), nameEs: v("sp-nameEs"), text: v("sp-text"), textEs: v("sp-textEs"), kind: $("sp-kind").value, amount: Number($("sp-amount").value) || 0,
+      start: v("sp-start").slice(0, 16), end: v("sp-end").slice(0, 16), minFree: Math.max(0, Math.round(Number($("sp-minFree").value) || 0)), page: $("sp-page").value,
+      items: [...document.querySelectorAll("[data-sp-veh]:checked")].map(x => x.dataset.spVeh),
+      weekdays: [...document.querySelectorAll("[data-sp-day]:checked")].map(x => Number(x.dataset.spDay)) });
+    return p;
+  }
+  function spPreview() {
+    const p = spRead(), veh = mainVehicles().filter(i => !p.items.length || p.items.includes(i.id)).slice(0, 3);
+    $("sp-preview").textContent = p.amount > 0 && veh.length ? "e.g. " + veh.map(i => `${i.name}: ${R.fmt(R.rates(i, site.settings).daily)} → ${R.fmt(R.promoDaily(p, R.rates(i, site.settings).daily))}/day`).join(" · ") : "";
+  }
+  async function spSave(list, msg) {
+    try { await saveSite(Object.assign({}, site, { settings: Object.assign({}, site.settings, { promos: list }) })); spEdit = null; spForm(); drawSpecials(); if (msg) say($("sp-out"), msg, true); }
+    catch (e) { say($("sp-out"), e.message, false); }
+  }
+  $("sp-add").addEventListener("click", () => { spEdit = { id: uid(), _new: true, name: "", nameEs: "", text: "", textEs: "", items: [], kind: "pct", amount: 10, start: "", end: "", weekdays: [], minFree: 0, page: "", paused: false }; spForm(); $("sp-name").focus(); });
+  $("sp-editor").addEventListener("input", () => spPreview());
+  $("sp-editor").addEventListener("click", e => {
+    const q = e.target.closest("[data-sp-quick]");
+    if (q) {
+      const now = R.stampOf(), day = now.slice(0, 10), dow = R.parseDate(day).getUTCDay();
+      let start = now, end = "";
+      if (q.dataset.spQuick === "hour") end = stampAdd(now, 60);
+      if (q.dataset.spQuick === "today") end = day + "T23:59";
+      if (q.dataset.spQuick === "week") end = stampAdd(now, 7 * 24 * 60);
+      if (q.dataset.spQuick === "weekend") { const fri = R.addDaysIso(day, dow === 6 ? -1 : dow === 0 ? -2 : 5 - dow); start = dow >= 5 || dow === 0 ? now : fri + "T00:00"; end = R.addDaysIso(fri, 2) + "T23:59"; }
+      $("sp-start").value = start; $("sp-end").value = end; spPreview(); return;
+    }
+    if (e.target.id === "sp-cancel") { spEdit = null; spForm(); return; }
+    if (e.target.id === "sp-save") {
+      const p = spRead();
+      if (!p.name) return say($("sp-form-out"), "Give it a name customers will see.", false);
+      if (!(p.amount > 0)) return say($("sp-form-out"), "Type the deal amount.", false);
+      if (p.kind === "pct" && p.amount > 90) return say($("sp-form-out"), "Up to 90% off.", false);
+      if (p.start && p.end && p.end <= p.start) return say($("sp-form-out"), "The end has to be after the start.", false);
+      if (!p.start) p.start = R.stampOf();
+      const { _new, ...clean } = p, list = (site.settings.promos || []).slice(), i = list.findIndex(x => x.id === p.id);
+      if (i >= 0) list[i] = clean; else list.unshift(clean);
+      spSave(list, `Saved. ${R.promoState(clean) === "on" ? "It's showing on the website now." : "It'll show by itself when it starts."}`);
+    }
+  });
+  $("sp-list").addEventListener("click", e => {
+    const b = e.target.closest("[data-sp-act]"); if (!b) return;
+    const id = b.closest("[data-sp]").dataset.sp, list = (site.settings.promos || []).slice(), i = list.findIndex(x => x.id === id), p = list[i]; if (!p) return;
+    if (b.dataset.spAct === "edit") { spEdit = JSON.parse(JSON.stringify(p)); spForm(); $("sp-editor").scrollIntoView({ behavior: "smooth" }); }
+    if (b.dataset.spAct === "copy") { spEdit = Object.assign(JSON.parse(JSON.stringify(p)), { id: uid(), _new: true, name: p.name + " (copy)", start: "", end: "", paused: false }); spForm(); $("sp-editor").scrollIntoView({ behavior: "smooth" }); }
+    if (b.dataset.spAct === "pause") { list[i] = Object.assign({}, p, { paused: !p.paused }); spSave(list, p.paused ? "Turned back on." : "Paused. It's off the website."); }
+    if (b.dataset.spAct === "delete" && confirm(`Delete the special "${p.name}"?`)) { list.splice(i, 1); spSave(list, "Deleted."); }
+  });
 
   /* Dealerware connection (Server tab): setup values to paste into Dealerware, and the shapes of
      messages received so far (no customer details are stored). */

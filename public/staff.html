@@ -31,6 +31,7 @@
     <button type="button" role="tab" data-tab="report" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg><span>Partner report</span></button>
     <div class="side-label">Website</div>
     <button type="button" role="tab" data-tab="prices" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg><span>Prices</span></button>
+    <button type="button" role="tab" data-tab="specials" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><path d="M7.5 7.5h.01"/></svg><span>Specials</span><span class="badge" id="sp-badge" hidden></span></button>
     <button type="button" role="tab" data-tab="links" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6"/></svg><span>Partner pages</span></button>
     <button type="button" role="tab" data-tab="design" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21a3 3 0 0 1 0-6h2"/></svg><span>Design</span></button>
     <button type="button" role="tab" data-tab="kiosk" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/></svg><span>Kiosk</span></button>
@@ -298,6 +299,14 @@
   </section>
 
   <!-- Prices -->
+  <section data-panel="specials" class="panel" hidden>
+    <div class="section-head" style="margin:0"><h2>Specials</h2><button class="btn primary" type="button" id="sp-add">Add a special</button></div>
+    <p class="intro">Deals that show on the website and kiosk for as long as you set: one hour, a weekend, a holiday, or with no end (for the vehicles that sit). Each one shows near the top of the website and on the vehicle's card, with a countdown, and turns itself on and off. <b>Anyone who sends a request while a special is showing gets its price</b>, for any rental dates; the request says which special they saw.</p>
+    <div id="sp-editor" class="sp-editor" hidden></div>
+    <div id="sp-list"></div>
+    <span id="sp-out" role="status"></span>
+  </section>
+
   <section data-panel="prices" class="panel" hidden>
     <h2>Prices</h2>
     <p class="intro">Changes show on the visitor site as soon as you save. Leave the 7-day price blank to use the weekly discount from Business info.</p>

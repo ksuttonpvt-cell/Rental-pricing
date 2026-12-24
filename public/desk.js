@@ -113,7 +113,8 @@
     const f = R.findItem(view(), s.item); if (!f) return null;
     const asked = Math.round((R.parseDate(s.end) - R.parseDate(s.start)) / DAY);
     const days = R.daysBetween(s.start, s.end);
-    return { f, days, asked, p: R.priceFor(f.item, days, settings()) };
+    // A special on right now (Staff → Specials) applies here too.
+    return { f, days, asked, p: R.priceFor(f.item, days, settings(), undefined, "", R.promoFor(site, slug, f.item)) };
   }
   function drawDates() {
     defaultDates();
@@ -121,7 +122,9 @@
     const q = priced(); if (!q) return;
     $("d-total-what").textContent = `${q.f.item.name} · ${DAYS[lang](q.days)}`;
     $("d-total").textContent = R.fmt(q.p.total);
-    $("d-total-more").textContent = q.asked > R.MAX_DAYS || s.clamped ? t("maxDays", { max: R.MAX_DAYS }) : "";
+    const promo = q.p.promo && R.promoFor(site, slug, q.f.item);
+    $("d-total-more").textContent = q.asked > R.MAX_DAYS || s.clamped ? t("maxDays", { max: R.MAX_DAYS })
+      : promo ? (lang === "es" ? `Incluye el especial ${promo.nameEs || promo.name}: ahorra ${R.fmt(q.p.saved)}` : `Includes the ${promo.name} special: you save ${R.fmt(q.p.saved)}`) : "";
   }
   ["d-start", "d-end"].forEach(id => $(id).addEventListener("change", () => {
     if ($("d-start").value === s.start && $("d-end").value === s.end) return; // nothing changed (keeps the note)

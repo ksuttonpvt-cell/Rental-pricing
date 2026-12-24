@@ -678,6 +678,23 @@ function bannerLinkOf(v) {
   const path = "/" + v.toLowerCase().replace(/^https?:\/\/(www\.)?rentalsaroundtown\.com/, "").replace(/^\/+|\/+$/g, "");
   return /^\/[a-z0-9-]*$/.test(path) ? path : "";
 }
+// One special (Staff → Specials).
+function cleanPromo(p) {
+  if (!p || typeof p !== "object") return null;
+  const name = str(p.name, 80), amount = num(p.amount, 0, 100000), kind = ["pct", "off", "price"].includes(p.kind) ? p.kind : "pct";
+  if (!name || !(amount > 0)) return null;
+  const stamp = v => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(str(v, 16)) ? str(v, 16) : "";
+  const start = stamp(p.start), end = stamp(p.end);
+  return {
+    id: str(p.id, 24).replace(/[^A-Za-z0-9_-]/g, "") || crypto.randomBytes(5).toString("hex"),
+    name, nameEs: str(p.nameEs, 100), text: str(p.text, 200), textEs: str(p.textEs, 240),
+    items: (Array.isArray(p.items) ? p.items : []).slice(0, 100).map(x => str(x, 40)).filter(Boolean),
+    kind, amount: kind === "pct" ? Math.min(amount, 90) : amount, start, end: end && start && end <= start ? "" : end,
+    weekdays: [...new Set((Array.isArray(p.weekdays) ? p.weekdays : []).map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6))].sort(),
+    minFree: Math.max(0, Math.min(999, Math.round(Number(p.minFree) || 0))),
+    page: str(p.page, 40).toLowerCase().replace(/[^a-z0-9-]/g, ""), paused: p.paused === true,
+  };
+}
 /* Keep only known fields so the stored file stays clean. */
 // A photo setting: a built-in /img/ photo, an uploaded file, or "" for none.
 const photoOf = v => { v = String(v || ""); return /^\/img\/[a-z0-9-]+\.jpg$/.test(v) || LOGO_NAME.test(v) ? v : ""; };
@@ -792,6 +809,8 @@ function cleanSite(input, version) {
     bannerUntil: /^\d{4}-\d{2}-\d{2}$/.test(str(s.bannerUntil, 10)) ? str(s.bannerUntil, 10) : "",
     // A link in the banner (a page of this site like /sundance, or an https:// address), with its own last day.
     bannerLinkText: str(s.bannerLinkText, 120), bannerLinkTextEs: str(s.bannerLinkTextEs, 150),
+    // Specials (Staff → Specials): timed deals on vehicles. See promosOf in public/shared.js.
+    promos: (Array.isArray(s.promos) ? s.promos : []).slice(0, 200).map(cleanPromo).filter(Boolean),
     bannerLink: bannerLinkOf(s.bannerLink),
     bannerLinkUntil: /^\d{4}-\d{2}-\d{2}$/.test(str(s.bannerLinkUntil, 10)) ? str(s.bannerLinkUntil, 10) : "",
     // Vehicles booked up right now, by name (matches that name on every page and the kiosk).
@@ -868,8 +887,11 @@ function availNow() {
   const st = Rates.settingsOf(site);
   return st.autoFull === false ? { full: {}, last: {}, tracked: [] } : Rates.availability(requests, st, Rates.storeNow().iso, 180);
 }
+// Free cars today per counted vehicle, for specials that show "only while at least N are free".
+const freeNow = () => Rates.freeToday(requests, Rates.settingsOf(site));
 function publicSite(s, forDesk) {
-  const a = availNow(), settings = Object.assign({}, s.settings, { fullDates: a.full, lastDates: a.last, trackedFleet: a.tracked });
+  const a = availNow(), settings = Object.assign({}, s.settings, { fullDates: a.full, lastDates: a.last, trackedFleet: a.tracked, freeNow: freeNow() });
+  settings.promos = Rates.promosOf(settings).filter(p => !["paused", "ended"].includes(Rates.promoState(p)));
   delete settings.fleetHolds; delete settings.dayMarks; // staff notes stay off the website; the result is in fullDates/lastDates
   return Object.assign({}, s, { settings, partners: (s.partners || []).filter(c => forDesk || !c.dealerOnly).map(c => Object.assign({}, c, {
     locations: (c.locations || []).map(l => Object.fromEntries(Object.entries(l).filter(([k]) => !PRIVATE_LOCATION.includes(k)))),
@@ -909,10 +931,14 @@ function cleanOptions(list, source, staff = false) {
     // Return before pick-up: swap them, so staff see the dates the right way round.
     if (dates && o.end < o.start) o = Object.assign({}, o, { start: o.end, end: o.start });
     const days = dates ? Rates.daysBetween(o.start, o.end) : Rates.cleanDays(o.days);
+    // A special showing right now gets its price (owner's rule: sent while it's on = its price, any dates).
+    const promo = staff ? null : Rates.promoFor(Object.assign({}, site, { settings: Object.assign({}, site.settings, { freeNow: freeNow() }) }), source, f.item);
+    const priced = Rates.priceFor(f.item, days, st, fees || undefined, dates ? o.start : "", promo);
     return {
       itemId: f.item.id, itemName: f.item.name, section: f.section.title, model: str(o.model, 60),
       mode: dates ? "dates" : "days", start: dates ? o.start : "", end: dates ? o.end : "", days,
-      total: Rates.priceFor(f.item, days, st, fees || undefined, dates ? o.start : "").total,
+      total: priced.total,
+      ...(priced.promo ? { promo: { id: promo.id, name: promo.name, deal: Rates.promoDeal(promo), saved: priced.saved } } : {}),
       ...(custom ? { custom: { name: custom.name, daily: custom.daily, weekly: custom.weekly, noWeekly: custom.noWeekly } } : {}),
       ...(fees && (fees.off.length || fees.extra.length) ? { fees } : {}),
     };
