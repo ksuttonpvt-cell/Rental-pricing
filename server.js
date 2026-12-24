@@ -330,6 +330,20 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time (asked for by the owner): a banner link to the Sundance page, shown until the festival ends.
+{
+  const marker = path.join(DATA_DIR, ".sundance-banner-1");
+  if (site && site.settings && !fs.existsSync(marker)) {
+    if (!site.settings.bannerLink) {
+      Object.assign(site.settings, { bannerLink: "/sundance", bannerLinkText: "In town for Sundance, Jan 21–31? See festival rentals",
+        bannerLinkTextEs: "¿Viene a Sundance, del 21 al 31 de enero? Vea las rentas para el festival", bannerLinkUntil: "2027-01-31" });
+      site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+      console.log("Added a Sundance link to the banner.");
+    }
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time (asked for by the owner): the Sundance Film Festival 2027 page, /sundance. Its wording and
 // festival dates are the defaults in PAGE_CONTENT (public/shared.js); staff can edit them in Links.
 {
@@ -656,6 +670,14 @@ const num = (v, min, max) => { const n = Number(v); return Number.isFinite(n) ? 
 const rate = v => { const n = Number(v); return Number.isFinite(n) ? Math.min(50, Math.max(0, Math.round(n * 10000) / 10000)) : 0; };
 const id = v => String(v ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) || crypto.randomBytes(5).toString("hex");
 
+// Banner link: "/sundance", "sundance" or "https://rentalsaroundtown.com/sundance" -> "/sundance";
+// another site must be a full https:// address. Anything else -> "" (no link).
+function bannerLinkOf(v) {
+  v = str(v, 300); if (!v) return "";
+  if (/^https:\/\//i.test(v) && !/^https:\/\/(www\.)?rentalsaroundtown\.com(\/|$)/i.test(v)) return /^https:\/\/[^\s"<>]+$/.test(v) ? v : "";
+  const path = "/" + v.toLowerCase().replace(/^https?:\/\/(www\.)?rentalsaroundtown\.com/, "").replace(/^\/+|\/+$/g, "");
+  return /^\/[a-z0-9-]*$/.test(path) ? path : "";
+}
 /* Keep only known fields so the stored file stays clean. */
 // A photo setting: a built-in /img/ photo, an uploaded file, or "" for none.
 const photoOf = v => { v = String(v || ""); return /^\/img\/[a-z0-9-]+\.jpg$/.test(v) || LOGO_NAME.test(v) ? v : ""; };
@@ -768,6 +790,10 @@ function cleanSite(input, version) {
     // Announcement banner across the top of the website and kiosk; hides itself after the last day.
     bannerText: str(s.bannerText, 160), bannerTextEs: str(s.bannerTextEs, 200),
     bannerUntil: /^\d{4}-\d{2}-\d{2}$/.test(str(s.bannerUntil, 10)) ? str(s.bannerUntil, 10) : "",
+    // A link in the banner (a page of this site like /sundance, or an https:// address), with its own last day.
+    bannerLinkText: str(s.bannerLinkText, 120), bannerLinkTextEs: str(s.bannerLinkTextEs, 150),
+    bannerLink: bannerLinkOf(s.bannerLink),
+    bannerLinkUntil: /^\d{4}-\d{2}-\d{2}$/.test(str(s.bannerLinkUntil, 10)) ? str(s.bannerLinkUntil, 10) : "",
     // Vehicles booked up right now, by name (matches that name on every page and the kiosk).
     // Booked-up vehicle name -> "available again" date (YYYY-MM-DD).
     bookedUntil: Object.fromEntries(Object.entries(s.bookedUntil && typeof s.bookedUntil === "object" ? s.bookedUntil : {}).slice(0, 100)
@@ -1515,8 +1541,8 @@ async function handle(req, res) {
         if (pics.length) html = html.replace("</head>", pics.map(u => `<link rel="preload" as="image" href="${Rates.esc(u)}" fetchpriority="high">`).join("\n") + "\n</head>");
       } catch {}
       // The banner is in the page from the start, so it doesn't push the page down when it appears.
-      const banner = Rates.bannerOf(Rates.settingsOf(site), lang);
-      if (banner) html = html.replace('<div class="site-banner" id="site-banner" role="status" data-no-tr hidden></div>', `<div class="site-banner" id="site-banner" role="status" data-no-tr>${Rates.esc(banner)}</div>`);
+      const banner = Rates.bannerHtml(Rates.settingsOf(site), lang, slug);
+      if (banner) html = html.replace('<div class="site-banner" id="site-banner" role="status" data-no-tr hidden></div>', `<div class="site-banner" id="site-banner" role="status" data-no-tr>${banner}</div>`);
       return embed ? html.replace('<script src="/shared.js', `<script type="application/json" id="site-data">${JSON.stringify(publicSite(site, false)).replace(/</g, "\\u003c")}</script>\n<script src="/shared.js`) : html;
     });
   }

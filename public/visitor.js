@@ -285,8 +285,8 @@
     document.documentElement.classList.toggle("look-toyota", st.look !== "classic");
     const view = R.pageView(site, slug);
     const partner = R.partnerOf(site, slug);
-    const banner = R.bannerOf(st, window.SiteLang);
-    $("site-banner").textContent = banner; $("site-banner").hidden = !banner;
+    const banner = R.bannerHtml(st, window.SiteLang, slug);
+    $("site-banner").innerHTML = banner; $("site-banner").hidden = !banner;
     const name = st.businessName || "Rentals";
     const content = R.pageContent(site, slug);
     const design = R.designOf(site, slug);

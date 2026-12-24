@@ -2,6 +2,11 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 1.11.0 (Dec 24, 2026)
+- The announcement banner can hold a link, with its own words, Spanish words and last day
+  (Business info → Announcement banner). Added once: "In town for Sundance, Jan 21–31? See festival
+  rentals" → /sundance, until Jan 31, 2027.
+
 ## 1.10.0 (Dec 24, 2026)
 - New page for the Sundance Film Festival 2027 in Boulder (Jan 21–31): rentalsaroundtown.com/sundance,
   in English and Spanish. Opens priced for the festival dates; requests are tagged Sundance.
