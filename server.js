@@ -330,6 +330,20 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time (asked for by the owner): the Sundance Film Festival 2027 page, /sundance. Its wording and
+// festival dates are the defaults in PAGE_CONTENT (public/shared.js); staff can edit them in Links.
+{
+  const marker = path.join(DATA_DIR, ".sundance-page-1");
+  if (site && Array.isArray(site.partners) && !fs.existsSync(marker)) {
+    if (!site.partners.some(p => p.slug === "sundance")) {
+      site.partners.push({ label: "Sundance Film Festival 2027", slug: "sundance", group: "leisure", headline: "", message: "", alsoMainSpecials: false, alsoRegular: false, sections: [], locations: [] });
+      site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+      console.log("Added the Sundance Film Festival 2027 page (/sundance).");
+    }
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time: Christmas Eve 2026 is a short day (7 am to 2 pm), as the owner's banner announces. Added to
 // Closed dates so the closed-now note and reminders follow it, unless Dec 24 is already listed there.
 {
@@ -664,6 +678,8 @@ function cleanContent(c) {
   return {
     badge: str(c.badge, 60), headline: str(c.headline, 120), sub: str(c.sub, 200),
     photo: /^\/img\/[a-z0-9-]+\.jpg$/.test(photo) || LOGO_NAME.test(photo) ? photo : "",
+    // Event dates (optional): the page opens priced for them and shows their availability.
+    ...(/^\d{4}-\d{2}-\d{2}$/.test(String(c.from || "")) && /^\d{4}-\d{2}-\d{2}$/.test(String(c.to || "")) && c.to > c.from ? { from: c.from, to: c.to } : { from: "", to: "" }),
     benefits: list(c.benefits), stepsTitle: str(c.stepsTitle, 80), steps: list(c.steps),
     whyTitle: str(c.whyTitle, 80), why: list(c.why), pricingTitle: str(c.pricingTitle, 80),
   };

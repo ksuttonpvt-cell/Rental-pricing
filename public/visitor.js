@@ -69,6 +69,12 @@
     if ($("veh-dlg").open) renderVehList();
   }
   const builder = {
+    // Event pages open priced for the event dates (once; visitors can change them).
+    setEvent(ev) {
+      if (!ev || est.eventSet) return; est.eventSet = true;
+      const first = ev.from > todayIso() ? ev.from : todayIso();
+      if (ev.to > first) { est.mode = "dates"; est.start = first; est.end = ev.to; }
+    },
     setSite(v) {
       est.view = v;
       if (!est.start) { est.start = addIso(todayIso(), 1); est.end = addIso(est.start, 3); }
@@ -246,11 +252,15 @@
   // A vehicle that's booked up: a label and a call button instead of "Price this".
   /* Availability for the next 2 weeks on a vehicle card (only vehicles counted in the staff Calendar):
      open, one left, booked, or closed. Built from dates only. */
-  function availStrip(st, it) {
+  function availStrip(st, it, event) {
     const today = R.storeNow().iso; if (!R.dayStatus(st, it, today)) return "";
     const es = window.SiteLang === "es", word = { open: es ? "Disponible" : "Available", last: es ? "Queda 1" : "1 left", full: es ? "Reservado" : "Booked", closed: es ? "Cerrado" : "Closed" };
-    const days = Array.from({ length: 14 }, (_, i) => R.addDaysIso(today, i));
-    return `<div class="avail" data-no-tr><span class="avail-h">${es ? "Próximas 2 semanas" : "Next 2 weeks"}</span><div class="avail-days">${days.map(d => {
+    // An event page shows the 2 weeks starting on the event's first day (or today, once it has started).
+    const first = event && event.from > today ? event.from : today;
+    const days = Array.from({ length: 14 }, (_, i) => R.addDaysIso(first, i));
+    const md = iso => R.parseDate(iso).toLocaleDateString(es ? "es-US" : "en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+    const head = first === today ? (es ? "Próximas 2 semanas" : "Next 2 weeks") : `${md(days[0])} – ${md(days[13])}`;
+    return `<div class="avail" data-no-tr><span class="avail-h">${R.esc(head)}</span><div class="avail-days">${days.map(d => {
       const x = R.parseDate(d), closed = R.closedOn(st, d), s = closed ? "closed" : R.dayStatus(st, it, d);
       const label = x.toLocaleDateString(es ? "es-US" : "en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
       return `<span class="avd ${s}" title="${R.esc(label)}: ${word[s]}"><small>${R.esc(x.toLocaleDateString(es ? "es-US" : "en-US", { weekday: "narrow", timeZone: "UTC" }))}</small>${x.getUTCDate()}</span>`;
@@ -368,7 +378,7 @@
                   <div class="vcard-week">${r.week === null ? `<span class="unit">Daily rate only</span>` : `<span class="unit">7 days:</span><b class="money">${R.fmt(r.week)}</b>`}</div>
                 </div>
                 <p class="vcard-est money">3 days: <b>${R.fmt(three)}</b> ${R.hasFees(st) ? "with taxes and fees" : ""}</p>
-                ${booked ? "" : availStrip(st, it)}
+                ${booked ? "" : availStrip(st, it, R.eventOf(content))}
               </div>
               ${booked ? `<div class="vcard-booked">${bookedHtml(st, "btn", it)}</div>` : `<button class="btn primary price-btn" data-quote="${R.esc(it.id)}">Price this</button>`}
             </article>`;
@@ -448,6 +458,7 @@
       $("est-email").hidden = true; $("req-form").hidden = false;
       $("req-form").innerHTML = `<h3 style="font-size:20px;margin-bottom:4px">Ready to book?</h3><p class="muted" style="margin:0;font-size:14px">${(st.directPhone || st.phone) ? `Call us at <a href="${R.esc(telHref(st.directPhone || st.phone))}">${R.esc(st.directPhone || st.phone)}</a> and mention these options.` : "Contact us and mention these options."}</p>`;
     }
+    builder.setEvent(R.eventOf(content));
     builder.setSite(view);
     if (!partner) renderWho(st);
   }

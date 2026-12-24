@@ -1038,6 +1038,8 @@
         <div class="field"><label for="ce-whyTitle">Extra list title <span class="hint">(optional)</span></label><input id="ce-whyTitle" value="${R.esc(c.content.whyTitle)}" maxlength="80" placeholder="Why refer us?"></div>
         <div class="field"><label for="ce-why">Extra list <span class="hint">(one per line)</span></label><textarea id="ce-why" rows="4">${R.esc(c.content.why.join("\n"))}</textarea></div>
         <div class="field"><label for="ce-pricingTitle">Pricing heading</label><input id="ce-pricingTitle" value="${R.esc(c.content.pricingTitle)}" maxlength="80" placeholder="e.g. Leisure Rental Pricing"></div>
+        <div class="field" style="grid-column:1/-1"><label>Event dates <span class="hint">(optional, for an event page like a festival: the page opens priced for these dates and shows availability for them)</span></label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="ce-from" type="date" value="${R.esc(c.content.from || "")}" aria-label="Event starts"> to <input id="ce-to" type="date" value="${R.esc(c.content.to || "")}" aria-label="Event ends"></div></div>
       </div>
       <h4 class="ed-h">Category prices</h4>
       <p class="muted ed-note">Shown on the category page, and on every location in this category that doesn't have its own prices. If there are none, visitors see your regular pricing.</p>
@@ -1179,6 +1181,7 @@
         badge: v("ce-badge"), headline: v("ce-headline"), sub: v("ce-sub"),
         benefits: lines("ce-benefits"), stepsTitle: v("ce-stepsTitle"), steps: lines("ce-steps"),
         whyTitle: v("ce-whyTitle"), why: lines("ce-why"), pricingTitle: v("ce-pricingTitle"),
+        from: v("ce-from") || "", to: v("ce-to") || "",
       });
     } else {
       Object.assign(draft, { name: v("le-name"), slug: slugify(v("le-slug")), headline: v("le-headline"), message: v("le-message"),

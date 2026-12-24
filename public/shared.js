@@ -204,9 +204,27 @@
       stepsTitle: "Plan your trip",
       steps: ["Pick a vehicle and your dates below", "Send your request. We call or text you to confirm", "Pick up in Boulder and head for the mountains"],
       whyTitle: "", why: [], pricingTitle: "Mountain trip rental prices"
+    },
+    // Event page: opens priced for the event dates (from/to) and shows availability for them.
+    "sundance": {
+      badge: "Sundance Film Festival · Boulder · Jan 21–31, 2027",
+      headline: "Your Ride for Sundance in Boulder",
+      sub: "The festival comes to Boulder January 21–31, 2027. Rent a Toyota from Corwin Toyota Boulder, priced below for the festival dates. Reserve early: rentals will go fast.",
+      photo: "/img/flatirons.jpg", from: "2027-01-21", to: "2027-01-31",
+      benefits: ["No mileage fee: get between screenings, your hotel, Denver and the mountains", "All-wheel drive SUVs and 4x4 trucks for January snow", "Free shuttle within 15 miles (call us to arrange)", "Taxes and fees shown up front", "Reliable late-model Toyota vehicles"],
+      stepsTitle: "How to reserve for the festival",
+      steps: ["Pick a vehicle below. It's already priced for January 21–31", "Coming for part of the festival? Change the dates", "Send your request. We call or text you to confirm"],
+      whyTitle: "Good to know",
+      why: ["The festival runs January 21–31, 2027, at theaters across Boulder, including CU Boulder, the Boulder Theater and Chautauqua", "Snow is possible in January, so we suggest an all-wheel drive SUV or a 4x4", "Not affiliated with Sundance Institute or the Sundance Film Festival"],
+      pricingTitle: "Festival rentals"
     }
   };
-  const BLANK_CONTENT = { badge: "", headline: "", sub: "", photo: "", benefits: [], stepsTitle: "", steps: [], whyTitle: "", why: [], pricingTitle: "" };
+  const BLANK_CONTENT = { badge: "", headline: "", sub: "", photo: "", from: "", to: "", benefits: [], stepsTitle: "", steps: [], whyTitle: "", why: [], pricingTitle: "" };
+  // A page's event dates if they haven't passed: { from, to } (YYYY-MM-DD), else null.
+  function eventOf(content) {
+    const c = content || {}, ok = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ""));
+    return ok(c.from) && ok(c.to) && c.to > c.from && c.to >= storeNow().iso ? { from: c.from, to: c.to } : null;
+  }
   // The category's page content: what staff saved, or the flyer wording for the four starting categories.
   function categoryContent(cat) {
     const base = PAGE_CONTENT[cat.slug] || BLANK_CONTENT;
@@ -915,7 +933,7 @@
       if (!(navigator.sendBeacon && navigator.sendBeacon("/api/usage/step", body))) fetch("/api/usage/step", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
     } catch {}
   }
-  const api = { dateHours, marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { eventOf, dateHours, marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

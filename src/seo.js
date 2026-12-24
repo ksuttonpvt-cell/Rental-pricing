@@ -56,6 +56,10 @@ module.exports = function seo(Rates) {
     } else {
       title = `${p.label}: renta de autos en Boulder, CO | ${name}`;
       desc = `${p.label}: renta de Toyota${from}, sin cargo por millaje, de ${name} en Boulder, CO.`;
+      if (slug === "sundance") {
+        title = `Renta de autos para el Festival de Cine de Sundance 2027 en Boulder, CO | ${name}`;
+        desc = `¿Viene a Boulder para Sundance, del 21 al 31 de enero de 2027? Renta un Toyota${from}, sin cargo por millaje, de ${name}. Reserve con tiempo.`;
+      }
     }
     return { title, desc, url: urlOf(slug, "es"), index: findable(site, slug), pr };
   }
@@ -83,6 +87,10 @@ module.exports = function seo(Rates) {
       const head = (Rates.pageContent(site, slug) || {}).headline || `${p.label} rentals`;
       title = findable(site, slug) ? `${p.label} Car Rentals in Boulder, CO | ${name}` : `${head} – ${name}`;
       desc = `${p.label}: Toyota rentals${from} with no mileage fee from ${name} in Boulder, CO.`;
+      if (slug === "sundance") {
+        title = `Sundance Film Festival 2027 Car Rentals in Boulder, CO | ${name}`;
+        desc = `In Boulder for Sundance, January 21–31, 2027? Rent a Toyota car, SUV or truck${from}, no mileage fee, from ${name}. Reserve early.`;
+      }
     }
     return { title, desc, url: `${ORIGIN}/${slug || ""}`, index: findable(site, slug), pr };
   }
