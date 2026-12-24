@@ -833,13 +833,25 @@
     return null;
   }
   // Closed dates from Business info: one per line, "2026-12-24 Christmas Eve" or "12-25 Christmas" (every year).
+  // A line with hours is a short day instead of a closed one: "12-24 7 am to 2 pm Christmas Eve".
+  const t24 = (h, m, ap) => { h = Number(h) % 12 + (/p/i.test(ap) ? 12 : 0); return `${String(h).padStart(2, "0")}:${m ? m.slice(1) : "00"}`; };
   const closedDatesOf = st => String(st.closedDates || "").split("\n").map(l => l.trim()).filter(Boolean)
-    .map(l => { const m = /^(\d{4}-)?(\d{2}-\d{2})\b\s*(.*)$/.exec(l); return m ? { date: (m[1] || "") + m[2], yearly: !m[1], name: m[3].trim() } : null; }).filter(Boolean);
+    .map(l => {
+      const m = /^(\d{4}-)?(\d{2}-\d{2})\b\s*(.*)$/.exec(l); if (!m) return null;
+      const tm = /^(\d{1,2})(:\d\d)?\s*(am|pm)\s*(?:to|-|–)\s*(\d{1,2})(:\d\d)?\s*(am|pm)\s*[,:–-]?\s*/i.exec(m[3]);
+      return { date: (m[1] || "") + m[2], yearly: !m[1], name: (tm ? m[3].slice(tm[0].length) : m[3]).trim(), hours: tm ? { open: t24(tm[1], tm[2], tm[3]), close: t24(tm[4], tm[5], tm[6]) } : null };
+    }).filter(Boolean);
+  const specialOn = (st, iso) => closedDatesOf(st).find(x => x.yearly ? iso.slice(5) === x.date : iso === x.date);
+  // Hours on a date (YYYY-MM-DD): a short day from Closed dates, else the regular hours; null when closed.
+  function dateHours(st, iso) {
+    const c = specialOn(st, iso); if (c) return c.hours;
+    return closedOn(st, iso) ? null : dayHours(st, parseDate(iso).getUTCDay());
+  }
   // Is the store closed all day on this date (YYYY-MM-DD)? Returns why ("Sundays", "Christmas"), or "".
   function closedOn(st, iso) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ""))) return "";
-    const c = closedDatesOf(st).find(x => x.yearly ? iso.slice(5) === x.date : iso === x.date);
-    if (c) return c.name || niceDate(iso);
+    const c = specialOn(st, iso);
+    if (c) return c.hours ? "" : c.name || niceDate(iso);
     if (!hoursSpec(st).length) return ""; // no hours set: don't guess
     const dow = parseDate(iso).getUTCDay();
     return dayHours(st, dow) ? "" : ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"][dow];
@@ -855,7 +867,7 @@
     if (!hoursSpec(st).length) return { open: true };
     const now = storeNow(d);
     for (let i = 0; i < 14; i++) {
-      const iso = addDaysIso(now.iso, i), h = closedOn(st, iso) ? null : dayHours(st, parseDate(iso).getUTCDay());
+      const iso = addDaysIso(now.iso, i), h = dateHours(st, iso);
       if (!h) continue;
       const [oh, om] = h.open.split(":").map(Number), [ch, cm] = h.close.split(":").map(Number);
       if (i === 0 && now.mins >= oh * 60 + om && now.mins < ch * 60 + cm) return { open: true };
@@ -903,7 +915,7 @@
       if (!(navigator.sendBeacon && navigator.sendBeacon("/api/usage/step", body))) fetch("/api/usage/step", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
     } catch {}
   }
-  const api = { marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { dateHours, marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

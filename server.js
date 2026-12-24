@@ -330,6 +330,21 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time: Christmas Eve 2026 is a short day (7 am to 2 pm), as the owner's banner announces. Added to
+// Closed dates so the closed-now note and reminders follow it, unless Dec 24 is already listed there.
+{
+  const marker = path.join(DATA_DIR, ".xmas-eve-2026");
+  if (site && site.settings && !fs.existsSync(marker)) {
+    const cd = String(site.settings.closedDates || "");
+    if (!/^(2026-)?12-24\b/m.test(cd) && Rates.storeNow().iso <= "2026-12-24") {
+      site.settings.closedDates = (cd.trim() ? cd.trim() + "\n" : "") + "2026-12-24 7 am to 2 pm Christmas Eve";
+      site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+      console.log("Added Christmas Eve hours (7 am to 2 pm) to Business info → Closed dates.");
+    }
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time (asked for by the owner, Dec 23): no Prius in the Compacts & Sedans models line, on every
 // page that lists it. Only a "Prius" word in that line is removed; the rest of the wording is kept.
 {
@@ -1535,14 +1550,10 @@ async function forgetOldCustomers() {
 }
 // Is the store open at this moment (this PC's clock), going by the Hours in Business info?
 function openAt(site, d) {
-  if (Rates.closedOn(Rates.settingsOf(site), `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)) return false; // a holiday
-  const DAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"], today = d.getDay(), mins = d.getHours() * 60 + d.getMinutes();
-  const list = seo.hours(site);
-  if (!list.length) return d.getDay() !== 0 && mins >= 8 * 60 && mins < 17 * 60; // no hours set: Mon-Sat 8 to 5
-  return list.some(h => {
-    const m = /^(\w\w)(?:-(\w\w))? (\d\d):(\d\d)-(\d\d):(\d\d)$/.exec(h); if (!m) return false;
-    const a = DAYS.indexOf(m[1]), b = m[2] ? DAYS.indexOf(m[2]) : a;
-    const inDays = a <= b ? today >= a && today <= b : today >= a || today <= b;
-    return inDays && mins >= +m[3] * 60 + +m[4] && mins < +m[5] * 60 + +m[6];
-  });
+  const st = Rates.settingsOf(site), iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const mins = d.getHours() * 60 + d.getMinutes(), within = h => { const [oh, om] = h.open.split(":").map(Number), [ch, cm] = h.close.split(":").map(Number); return mins >= oh * 60 + om && mins < ch * 60 + cm; };
+  if (Rates.hoursSpec(st).length) { const h = Rates.dateHours(st, iso); return !!h && within(h); } // regular hours, holidays and short days
+  if (Rates.closedOn(st, iso)) return false; // a holiday
+  const short = Rates.dateHours(st, iso); if (short) return within(short); // a short day
+  return d.getDay() !== 0 && mins >= 8 * 60 && mins < 17 * 60; // no hours set: Mon-Sat 8 to 5
 }

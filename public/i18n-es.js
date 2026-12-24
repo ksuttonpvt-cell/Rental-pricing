@@ -110,7 +110,8 @@
     "That screenshot is too large. Try a smaller one, or send the link instead.": "Esa captura es muy grande. Pruebe una más pequeña o envíe el enlace.",
     "Our rental prices page is being updated. Please call us for a quote.": "Estamos actualizando nuestros precios. Llámenos para una cotización.",
     "What's included in the price?": "¿Qué incluye el precio?", "How do weekly and longer rentals work?": "¿Cómo funcionan las rentas semanales y más largas?",
-    "Is there a fuel charge?": "¿Hay cargo por combustible?", "What do I need to rent?": "¿Qué necesito para rentar?", "How old do I have to be?": "¿Qué edad tengo que tener?", "Is there a deposit?": "¿Hay un depósito?", "Where can I drive it?": "¿Por dónde puedo manejarlo?", "How do I book?": "¿Cómo reservo?", "Good news: it's available for your dates.": "Buenas noticias: está disponible en sus fechas.", "What if I break down?": "¿Y si el auto se descompone?", "Can you pick me up?": "¿Pueden recogerme?",
+    "Is there a fuel charge?": "¿Hay cargo por combustible?", "What do I need to rent?": "¿Qué necesito para rentar?", "How old do I have to be?": "¿Qué edad tengo que tener?", "Is there a deposit?": "¿Hay un depósito?", "Where can I drive it?": "¿Por dónde puedo manejarlo?", "How do I book?": "¿Cómo reservo?", "Compacts & Sedans": "Compactos y sedanes", "Compacts SUVs & Crossover": "SUV compactas y crossover", "Compact SUVs & Crossovers": "SUV compactas y crossover",
+    "Adventure Vehicle": "Vehículos de aventura", "Adventure Vehicles": "Vehículos de aventura", "Family Vehicles": "Vehículos familiares", "Full-Size Trucks": "Camionetas grandes", "Good news: it's available for your dates.": "Buenas noticias: está disponible en sus fechas.", "What if I break down?": "¿Y si el auto se descompone?", "Can you pick me up?": "¿Pueden recogerme?",
     "Same price, and ours has no mileage fee.": "Mismo precio, y el nuestro no cobra millaje.",
     "Found a lower price at another rental company? Send it to us and we'll match it.": "¿Encontró un precio más bajo en otra compañía de renta? Envíenoslo y lo igualamos.",
     "Driver's license": "Licencia de conducir", "Valid and in the renter's name. Drivers 21 and older.": "Vigente y a nombre de quien renta. Conductores de 21 años o más.",
@@ -239,8 +240,28 @@
     [/^Colorado daily rental fee/, "Tarifa diaria de renta de Colorado"], [/^Tax \(/, "Impuesto ("], [/^Connected services fee/, "Cargo de servicios conectados"],
     [/^Rental service fee \((\d+(?:\.\d+)?)% of the rental\)/, "Cargo de servicio ($1% de la renta)"],
   ];
+  /* Opening hours typed in Business info ("M-F 7 am to 6 pm", "Saturday 8 am to 5 pm",
+     "Sunday - CLOSED"), one or more lines. Only text made entirely of hours lines is translated. */
+  const DAYS_ES = { monday: "lunes", tuesday: "martes", wednesday: "miércoles", thursday: "jueves", friday: "viernes", saturday: "sábado", sunday: "domingo",
+    mon: "lun", tue: "mar", tues: "mar", wed: "mié", thu: "jue", thur: "jue", thurs: "jue", fri: "vie", sat: "sáb", sun: "dom",
+    weekdays: "entre semana", weekends: "fines de semana", holidays: "días festivos", daily: "todos los días" };
+  const DAY = "(?:m-f|" + Object.keys(DAYS_ES).sort((a, b) => b.length - a.length).join("|") + ")\\.?";
+  const TIME = "\\d{1,2}(?::\\d{2})?\\s*(?:am|pm|a\\.m\\.|p\\.m\\.)";
+  const HOURS_LINE = new RegExp(`^${DAY}(?:\\s*(?:-|–|&|,|/|to|and)\\s*${DAY})*\\s*[:\\-–]?\\s*(?:${TIME}\\s*(?:to|-|–)\\s*${TIME}|closed)$`, "i");
+  function hoursEs(text) {
+    const lines = text.split("\n").map(l => l.trim()).filter(Boolean);
+    if (!lines.length || !lines.every(l => HOURS_LINE.test(l))) return null;
+    const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+    return lines.map(l => cap(l
+      .replace(/\bm-f\b/i, "L-V")
+      .replace(new RegExp(`\\b(${Object.keys(DAYS_ES).join("|")})\\b\\.?`, "gi"), w => DAYS_ES[w.replace(".", "").toLowerCase()])
+      .replace(/(\d)\s*(am|a\.m\.)/gi, "$1 a. m.").replace(/(\d)\s*(pm|p\.m\.)/gi, "$1 p. m.")
+      .replace(/\s+to\s+/gi, " a ").replace(/\band\b/gi, "y")
+      .replace(/\bCLOSED\b/g, "CERRADO").replace(/\bclosed\b/gi, "cerrado"))).join("\n");
+  }
   const tr = s => {
     const core = s.trim(); if (!core || !/[A-Za-z]/.test(core)) return s;
+    const hrs = hoursEs(core); if (hrs) return s.replace(core, () => hrs);
     let out = EX[core];
     if (out == null) {
       out = core; let changed = false;

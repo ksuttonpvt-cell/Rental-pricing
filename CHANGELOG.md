@@ -2,6 +2,12 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 1.6.0 (Dec 24, 2026)
+- Closed dates can hold short days: "12-24 7 am to 2 pm Christmas Eve". The closed-now note and
+  follow-up reminders follow them. Christmas Eve 2026 (7 am to 2 pm) added once, as the banner says.
+- Spanish: opening hours and vehicle names are now translated.
+- Fix: the kiosk's locked screen ran off the right edge on phones; the header fits small phones.
+
 ## 1.5.0 (Dec 24, 2026)
 - Calendar upload reads Excel files (.xlsx), including Logitrac's "Open Agreements" export.
 - Logitrac unit numbers are matched by model (4R = 4Runner, TAC = Tacoma, CCC = Corolla Cross...)
