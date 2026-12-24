@@ -624,7 +624,7 @@
         <div class="req-head"><h3>${R.esc(r.name)}${r.ready ? `<span class="rtag ready">Ready to rent</span>` : ""}${r.match ? `<span class="rtag match">Price match</span>` : ""}${r.info ? `<span class="rtag">Question</span>` : ""}${r.origin === "desk" ? `<span class="rtag desk">Kiosk</span>` : ""}${r.lang === "es" && r.origin !== "desk" ? `<span class="rtag">Spanish</span>` : ""}${returningTag(r)}${wantsReview(r) ? `<span class="rtag">Ask for a review</span>` : ""}${R.stageOf(r) === "reserved" && r.pickUpDate ? `<span class="rtag ready">Pick-up ${R.esc(R.niceDate(r.pickUpDate))}</span>` : ""}${r.claim ? `<span class="rtag">Insurance</span>` : ""}${r.callback ? `<span class="rtag ready">Call me back${r.bestTime && r.bestTime !== "anytime" ? ` · ${R.esc(r.bestTime)}` : ""}</span>` : ""}</h3><span class="muted">${new Date(r.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} · ${R.esc(src)}</span></div>
         <p>${[r.phone, r.email].filter(Boolean).map(R.esc).join(" · ")}</p>
         ${r.phone ? `<div class="req-quick"><a class="btn small" data-act="call" href="tel:${R.esc(r.phone.replace(/[^\d+]/g, ""))}">Call</a>${r.phone.replace(/\D/g, "").length >= 10 ? `<a class="btn small" data-act="text" href="${R.esc(replySms(r))}">Text ${r.lang === "es" ? "them (Spanish)" : "them"}</a>` : ""}${r.email ? `<a class="btn small ghost" href="mailto:${R.esc(r.email)}">Email</a>` : ""}</div>` : ""}
-        <ul class="money">${(r.options || []).map((o, i) => `<li>Option ${i + 1}: ${R.esc(o.model ? o.model + " · " : "")}${R.esc(o.itemName)}, ${R.esc(R.lenName(o.days))}${o.mode === "dates" && o.start ? ` (${R.esc(R.niceDate(o.start))} to ${R.esc(R.niceDate(o.end))})` : ""}: <b>${R.fmt(o.total)}</b>${o.promo ? ` <span class="req-promo">Special: ${R.esc(o.promo.name)} (${R.esc(o.promo.deal)}, saves ${R.fmt(o.promo.saved)})</span>` : ""}</li>`).join("")}
+        <ul class="money">${(r.options || []).map((o, i) => `<li>Option ${i + 1}: ${R.esc(o.model ? o.model + " · " : "")}${R.esc(o.itemName)}, ${R.esc(R.lenName(o.days))}${o.mode === "dates" && o.start ? ` (${R.esc(R.niceDate(o.start))} to ${R.esc(R.niceDate(o.end))})` : ""}: <b>${R.fmt(o.total)}</b>${o.promo ? ` <span class="req-promo">Special: ${R.esc(o.promo.name)} (${R.esc(o.promo.deal)})</span>` : ""}${o.group ? ` <span class="req-promo">${R.esc(o.group.name)} discount ${o.group.pct}%: check ID at pickup</span>` : ""}${o.saved ? ` <span class="req-promo">saves ${R.fmt(o.saved)}</span>` : ""}</li>`).join("")}
           ${r.combined ? `<li>Renting all together: <b>${R.fmt((r.options || []).reduce((s, o) => s + o.total, 0))}</b></li>` : ""}</ul>
         ${r.origin === "desk" ? deskHtml(r) : ""}
         ${r.match ? matchHtml(r) : ""}
@@ -1874,7 +1874,41 @@
         <div class="sp-acts"><button class="btn small" type="button" data-sp-act="edit">Edit</button><button class="btn small" type="button" data-sp-act="copy">Copy</button><button class="btn small" type="button" data-sp-act="pause">${p.paused ? "Turn on" : "Pause"}</button><button class="btn small ghost danger" type="button" data-sp-act="delete">Delete</button></div>
       </div>`;
     }).join("") : `<p class="muted">No specials yet. Click <b>Add a special</b> to make one.</p>`;
+    drawGroups();
   }
+  /* Group discounts (military, students, first responders...): % off the rate; customers pick it in
+     the estimate and staff check ID at pickup. */
+  function drawGroups() {
+    const gs = site.settings.groups || [];
+    $("gd-list").innerHTML = gs.map((g, i) => `<div class="gd-row" data-gd="${i}">
+      <input data-gd-f="name" value="${R.esc(g.name)}" maxlength="60" aria-label="Group name" placeholder="Military">
+      <input data-gd-f="nameEs" value="${R.esc(g.nameEs || "")}" maxlength="80" aria-label="Spanish name" placeholder="Militares">
+      <label class="gd-pct"><input data-gd-f="pct" type="number" min="1" max="90" value="${R.esc(String(g.pct))}" aria-label="Percent off"> % off</label>
+      <input data-gd-f="idNote" value="${R.esc(g.idNote || "")}" maxlength="140" aria-label="ID note" placeholder="Show your military ID at pickup.">
+      <label class="check"><input type="checkbox" data-gd-f="on" ${g.off ? "" : "checked"}> On</label>
+      <button class="btn small ghost danger" type="button" data-gd-del>Remove</button></div>`).join("") || `<p class="muted">No group discounts yet.</p>`;
+    $("gd-stack").checked = !!site.settings.discountStack;
+  }
+  function readGroups() {
+    return [...document.querySelectorAll("#gd-list [data-gd]")].map(row => {
+      const f = k => row.querySelector(`[data-gd-f="${k}"]`), old = (site.settings.groups || [])[Number(row.dataset.gd)] || {};
+      return { id: old.id || uid(), name: f("name").value.trim(), nameEs: f("nameEs").value.trim(), pct: Number(f("pct").value) || 0, idNote: f("idNote").value.trim(), idNoteEs: old.idNoteEs || "", off: !f("on").checked };
+    });
+  }
+  $("gd-add").addEventListener("click", () => { const gs = readGroups(); gs.push({ id: uid(), name: "", nameEs: "", pct: 10, idNote: "", off: false }); site.settings.groups = gs; drawGroups(); });
+  $("gd-starter").addEventListener("click", () => {
+    const gs = readGroups(), have = new Set(gs.map(g => g.name.toLowerCase()));
+    [["Military", "Militares", "Show your military or veteran ID at pickup."], ["Students", "Estudiantes", "Show your student ID at pickup."], ["First responders (EMTs, police, firefighters)", "Personal de emergencia (paramédicos, policías, bomberos)", "Show your work ID at pickup."]]
+      .forEach(([name, nameEs, idNote]) => { if (!have.has(name.toLowerCase())) gs.push({ id: uid(), name, nameEs, pct: 10, idNote, off: false }); });
+    site.settings.groups = gs; drawGroups();
+  });
+  $("gd-list").addEventListener("click", e => { if (!e.target.closest("[data-gd-del]")) return; const gs = readGroups(); gs.splice(Number(e.target.closest("[data-gd]").dataset.gd), 1); site.settings.groups = gs; drawGroups(); });
+  $("gd-save").addEventListener("click", async () => {
+    const gs = readGroups().filter(g => g.name);
+    if (gs.some(g => !(g.pct > 0 && g.pct <= 90))) return say($("gd-out"), "Each group needs a discount from 1% to 90%.", false);
+    try { await saveSite(Object.assign({}, site, { settings: Object.assign({}, site.settings, { groups: gs, discountStack: $("gd-stack").checked }) })); drawGroups(); say($("gd-out"), "Saved. Customers can pick these in the estimate.", true); }
+    catch (e) { say($("gd-out"), e.message, false); }
+  });
   function spForm() {
     const p = spEdit, el = $("sp-editor"); el.hidden = !p; if (!p) { el.innerHTML = ""; return; }
     const veh = mainVehicles();
@@ -1886,8 +1920,11 @@
         <div class="field"><label for="sp-textEs">Short line in Spanish <span class="hint">(optional)</span></label><input id="sp-textEs" maxlength="240" value="${R.esc(p.textEs)}"></div>
       </div>
       <fieldset class="sp-set"><legend>The deal</legend>
-        <div class="sp-row"><select id="sp-kind" aria-label="Kind of deal">${[["pct", "% off"], ["off", "$ off per day"], ["price", "Special price per day ($)"]].map(([k, l]) => `<option value="${k}" ${p.kind === k ? "selected" : ""}>${l}</option>`).join("")}</select>
-        <input id="sp-amount" type="number" min="0" step="0.01" value="${R.esc(String(p.amount || ""))}" aria-label="Amount" style="max-width:120px"> <span class="muted" id="sp-preview"></span></div>
+        <div class="sp-row"><select id="sp-kind" aria-label="Kind of deal">${[["package", "Package: a set price for a set number of days"], ["pct", "% off the rate"], ["off", "$ off the day rate"], ["price", "Special day rate ($ per day)"]].map(([k, l]) => `<option value="${k}" ${p.kind === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div class="sp-row"><span id="sp-days-wrap"><input id="sp-days" type="number" min="1" max="29" value="${R.esc(String(p.days || 3))}" aria-label="Number of days" style="max-width:80px"> days for $</span><span id="sp-amt-pre"></span>
+        <input id="sp-amount" type="number" min="0" step="0.01" value="${R.esc(String(p.amount || ""))}" aria-label="Amount" style="max-width:120px"> <span id="sp-amt-post" class="muted"></span></div>
+        <p class="muted" id="sp-preview" style="margin:4px 0 0"></p>
+        <p class="muted" style="font-size:12px;margin:4px 0 0">Specials change only the day or week rate; taxes and fees are added as usual. A package is for exactly that many days: shorter or longer rentals get normal prices.</p>
       </fieldset>
       <fieldset class="sp-set"><legend>Vehicles <span class="hint">(none ticked = every vehicle)</span></legend>
         <div class="sp-checks">${veh.map(i => `<label class="check"><input type="checkbox" data-sp-veh="${R.esc(i.id)}" ${p.items.includes(i.id) ? "checked" : ""}> ${R.esc(i.name)}</label>`).join("")}</div>
@@ -1908,7 +1945,7 @@
   }
   function spRead() {
     const p = spEdit, v = id => $(id).value.trim();
-    Object.assign(p, { name: v("sp-name"), nameEs: v("sp-nameEs"), text: v("sp-text"), textEs: v("sp-textEs"), kind: $("sp-kind").value, amount: Number($("sp-amount").value) || 0,
+    Object.assign(p, { name: v("sp-name"), nameEs: v("sp-nameEs"), text: v("sp-text"), textEs: v("sp-textEs"), kind: $("sp-kind").value, amount: Number($("sp-amount").value) || 0, days: Math.max(1, Math.min(29, Math.round(Number($("sp-days").value) || 3))),
       start: v("sp-start").slice(0, 16), end: v("sp-end").slice(0, 16), minFree: Math.max(0, Math.round(Number($("sp-minFree").value) || 0)), page: $("sp-page").value,
       items: [...document.querySelectorAll("[data-sp-veh]:checked")].map(x => x.dataset.spVeh),
       weekdays: [...document.querySelectorAll("[data-sp-day]:checked")].map(x => Number(x.dataset.spDay)) });
@@ -1916,13 +1953,18 @@
   }
   function spPreview() {
     const p = spRead(), veh = mainVehicles().filter(i => !p.items.length || p.items.includes(i.id)).slice(0, 3);
-    $("sp-preview").textContent = p.amount > 0 && veh.length ? "e.g. " + veh.map(i => `${i.name}: ${R.fmt(R.rates(i, site.settings).daily)} → ${R.fmt(R.promoDaily(p, R.rates(i, site.settings).daily))}/day`).join(" · ") : "";
+    $("sp-days-wrap").hidden = p.kind !== "package";
+    $("sp-amt-pre").textContent = p.kind === "pct" ? "" : p.kind === "package" ? "" : "$";
+    $("sp-amt-post").textContent = p.kind === "pct" ? "% off the rate" : p.kind === "off" ? "off per day" : p.kind === "price" ? "per day" : "for the rental, before taxes and fees";
+    $("sp-preview").textContent = !(p.amount > 0) || !veh.length ? "" : p.kind === "package"
+      ? "Normally: " + veh.map(i => { const n = R.priceFor(i, p.days, site.settings).rental; return `${i.name} ${R.plural(p.days, "day")} ${R.fmt(n)}${n <= p.amount ? " (already cheaper!)" : ""}`; }).join(" · ")
+      : "e.g. " + veh.map(i => `${i.name}: ${R.fmt(R.rates(i, site.settings).daily)} → ${R.fmt(R.promoDaily(p, R.rates(i, site.settings).daily))}/day`).join(" · ");
   }
   async function spSave(list, msg) {
     try { await saveSite(Object.assign({}, site, { settings: Object.assign({}, site.settings, { promos: list }) })); spEdit = null; spForm(); drawSpecials(); if (msg) say($("sp-out"), msg, true); }
     catch (e) { say($("sp-out"), e.message, false); }
   }
-  $("sp-add").addEventListener("click", () => { spEdit = { id: uid(), _new: true, name: "", nameEs: "", text: "", textEs: "", items: [], kind: "pct", amount: 10, start: "", end: "", weekdays: [], minFree: 0, page: "", paused: false }; spForm(); $("sp-name").focus(); });
+  $("sp-add").addEventListener("click", () => { spEdit = { id: uid(), _new: true, name: "", nameEs: "", text: "", textEs: "", items: [], kind: "package", days: 3, amount: 0, start: "", end: "", weekdays: [], minFree: 0, page: "", paused: false }; spForm(); $("sp-name").focus(); });
   $("sp-editor").addEventListener("input", () => spPreview());
   $("sp-editor").addEventListener("click", e => {
     const q = e.target.closest("[data-sp-quick]");
@@ -1941,6 +1983,7 @@
       if (!p.name) return say($("sp-form-out"), "Give it a name customers will see.", false);
       if (!(p.amount > 0)) return say($("sp-form-out"), "Type the deal amount.", false);
       if (p.kind === "pct" && p.amount > 90) return say($("sp-form-out"), "Up to 90% off.", false);
+      if (p.kind !== "package") delete p.days;
       if (p.start && p.end && p.end <= p.start) return say($("sp-form-out"), "The end has to be after the start.", false);
       if (!p.start) p.start = R.stampOf();
       const { _new, ...clean } = p, list = (site.settings.promos || []).slice(), i = list.findIndex(x => x.id === p.id);

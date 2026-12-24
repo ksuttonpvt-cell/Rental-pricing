@@ -121,30 +121,49 @@
   const totalNote = settings => hasFees(settings) ? "with taxes and fees" : "before taxes and fees";
   // p.total is what the customer pays (with taxes and fees); p.rental is the rental before them.
   // start: the pick-up date (YYYY-MM-DD) when the rental has dates; it turns on date pricing.
-  // promo: a special that's on right now for this vehicle (see promoFor); its saving is its own line.
+  /* promo: discounts chosen for this rental, each its own line: a special (see promosFit) and/or a group
+     discount ({ group: true, name, pct }). They change only the rental rate; taxes and fees follow it. */
   function priceFor(item, days, settings, opt, start, promo) {
     const r = rentalPrice(item, days, settings);
-    let off = 0;
-    if (promo && item && item.id !== "custom") {
-      const d = Number(item.daily) || 0, nd = promoDaily(promo, d), k = d ? nd / d : 1;
-      const cheaper = rentalPrice(Object.assign({}, item, { daily: nd, weekly: item.weekly !== "" && Number(item.weekly) > 0 ? round2(Number(item.weekly) * k) : "" }), days, settings);
-      off = Math.min(0, round2(cheaper.total - r.total));
+    let base = r.total; const disc = [], used = [];
+    for (const p of [].concat(promo || [])) {
+      if (!p || !item || item.id === "custom" || !base) continue;
+      let nb = base;
+      if (p.group) nb = base * (1 - Math.min(Number(p.pct) || 0, 90) / 100);
+      else if (p.kind === "package") { if (days === Number(p.days)) nb = Math.min(base, Number(p.amount)); }
+      else if (p.kind === "pct") nb = base * (1 - Math.min(Number(p.amount) || 0, 90) / 100);
+      else {
+        const d = Number(item.daily) || 0, nd = promoDaily(p, d), k = d ? nd / d : 1;
+        const cheaper = rentalPrice(Object.assign({}, item, { daily: nd, weekly: item.weekly !== "" && Number(item.weekly) > 0 ? round2(Number(item.weekly) * k) : "" }), days, settings);
+        nb = r.total ? base * cheaper.total / r.total : base;
+      }
+      const off = Math.min(0, round2(nb - base));
+      if (!off) continue;
+      disc.push([p.group ? `${p.name} discount (${Number(p.pct)}% off)` : `${p.name} (special${p.kind === "pct" ? `, ${Number(p.amount)}% off` : p.kind === "package" ? `, ${plural(Number(p.days), "day")} for ${fmt(Number(p.amount))}` : ""})`, off]);
+      base = round2(base + off); used.push(p);
     }
-    const base = round2(r.total + off);
     const extra = item && item.id === "custom" ? [] : seasonLines(base, days, settings, start); // staff's own prices are as typed
-    const lines = r.lines.concat(off ? [[`${promo.name} (special${promo.kind === "pct" ? `, ${Number(promo.amount)}% off` : ""})`, off]] : [], extra);
     const rental = Math.max(0, round2(base + extra.reduce((s, l) => s + l[1], 0)));
     const f = feesFor(rental, days, settings, opt);
-    return { rental, lines, feeLines: f.lines, fees: f.total, total: round2(rental + f.total), ...(off ? { promo: promo.id, saved: -off } : {}) };
+    const special = used.find(p => !p.group), group = used.find(p => p.group);
+    return { rental, lines: r.lines.concat(disc, extra), feeLines: f.lines, fees: f.total, total: round2(rental + f.total),
+      ...(used.length ? { saved: round2(r.total - base), promo: special ? special.id : undefined, group: group ? group.id : undefined } : {}) };
   }
 
   /* Specials (Staff → Specials), settings.promos: [{ id, name, nameEs, text, textEs,
-       items: [vehicle ids] ([] = every vehicle on the main prices), kind: "pct" | "off" (per day) | "price" (per day),
-       amount, start / end: "YYYY-MM-DDTHH:MM" in store time (end "" = no end), weekdays: [0-6] ([] = every day),
+       items: [vehicle ids] ([] = every vehicle on the main prices),
+       kind: "package" (amount = the rental price for exactly `days` days) | "pct" | "off" (per day) | "price" (per day),
+       amount, days, start / end: "YYYY-MM-DDTHH:MM" in store time (end "" = no end), weekdays: [0-6] ([] = every day),
        minFree: show only while at least this many of that vehicle are free today (0 = always), page: "" or a page link,
        paused }]
-     Owner's rule: anyone who sends a request while a special is showing gets its price, for any dates. */
-  const promosOf = st => (Array.isArray(st && st.promos) ? st.promos : []).filter(p => p && p.id && p.name && Number(p.amount) > 0);
+     Owner's rules: a special changes only the day or week rate (taxes and fees are added as usual); a
+     package is for exactly its length (shorter or longer trips get normal prices); customers pick
+     which special or group discount they want, one per rental (unless settings.discountStack); anyone
+     who sends a request while a special is showing gets its price, for any dates.
+     Group discounts, settings.groups: [{ id, name, nameEs, pct, idNote, idNoteEs, off }]. */
+  const promosOf = st => (Array.isArray(st && st.promos) ? st.promos : []).filter(p => p && p.id && p.name && Number(p.amount) > 0 && (p.kind !== "package" || Number(p.days) > 0));
+  const groupsOf = st => (Array.isArray(st && st.groups) ? st.groups : []).filter(g => g && g.id && g.name && Number(g.pct) > 0 && !g.off);
+  const groupDisc = g => g ? { group: true, id: g.id, name: g.name, pct: Number(g.pct) } : null;
   const stampOf = (d = new Date()) => { const n = storeNow(d); return `${n.iso}T${String(Math.floor(n.mins / 60)).padStart(2, "0")}:${String(n.mins % 60).padStart(2, "0")}`; };
   const stampMins = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10), +s.slice(11, 13), +s.slice(14, 16)) / 60000;
   // "on", "paused", "soon" (not started), "ended", or "offday" (not one of its weekdays)
@@ -156,12 +175,15 @@
     if (Array.isArray(p.weekdays) && p.weekdays.length && !p.weekdays.includes(parseDate(now.slice(0, 10)).getUTCDay())) return "offday";
     return "on";
   }
+  // The day rate under a rate special (packages don't change the day rate).
   function promoDaily(p, daily) {
     const a = Number(p.amount) || 0;
+    if (p.kind === "package") return daily;
     return round2(Math.max(0, p.kind === "pct" ? daily * (1 - Math.min(a, 100) / 100) : p.kind === "off" ? daily - a : Math.min(daily, a)));
   }
   const promoDeal = (p, lang) => {
-    const es = lang === "es", a = Number(p.amount);
+    const es = lang === "es", a = Number(p.amount), n = Number(p.days);
+    if (p.kind === "package") return es ? `${n} ${n === 1 ? "día" : "días"} por ${fmt(a)}` : `${plural(n, "day")} for ${fmt(a)}`;
     return p.kind === "pct" ? (es ? `${a}% de descuento` : `${a}% off`) : p.kind === "off" ? (es ? `${fmt(a)} menos por día` : `${fmt(a)} off per day`) : (es ? `${fmt(a)}/día` : `${fmt(a)}/day`);
   };
   // "Ends in 42 min", "Ends in 3 h 5 min", "Ends Jan 31", or "" (no end).
@@ -180,18 +202,26 @@
     if (slug) { const p = partnerOf(site, slug); pageOk = !!p && groupOf(p.kind === "location" ? p.category : p) === "leisure"; }
     return promosOf(st).filter(p => (p.page ? p.page === slug : pageOk) && promoState(p, d) === "on");
   }
-  // The best special on now for a vehicle on this page, or null. st.freeNow (from the server):
-  // how many of each counted vehicle are free today, for "only while at least N are free".
-  function promoFor(site, slug, item, d = new Date()) {
-    if (!item || item.id === "custom") return null;
+  // Specials on now for a vehicle on this page (the customer picks one). st.freeNow (from the server):
+  // free cars today per counted vehicle, for "only while at least N are free".
+  function promosFit(site, slug, item, d = new Date()) {
+    if (!item || item.id === "custom") return [];
     const st = (site && site.settings) || {}, mainIds = new Set(allItems({ sections: (site && site.sections) || [] }).map(x => x.item.id));
-    const free = st.freeNow || {}, daily = Number(item.daily) || 0;
-    const fits = promosOn(site, slug, d).filter(p => {
+    const free = st.freeNow || {};
+    return promosOn(site, slug, d).filter(p => {
       if (Array.isArray(p.items) && p.items.length ? !p.items.includes(item.id) : !mainIds.has(item.id)) return false;
       const n = free[fleetKey(item.name)];
       return !(Number(p.minFree) > 0 && n !== undefined && n < Number(p.minFree));
     });
-    return fits.sort((a, b) => promoDaily(a, daily) - promoDaily(b, daily))[0] || null;
+  }
+  // Does a special apply to this many days? (A package is for exactly its length.)
+  const promoApplies = (p, days) => !!p && (p.kind !== "package" || Number(days) === Number(p.days));
+  // The best special for this rental length, or null (used when nobody picked, like the kiosk).
+  function promoFor(site, slug, item, d = new Date(), days) {
+    const st = (site && site.settings) || {};
+    const fits = promosFit(site, slug, item, d).filter(p => days === undefined ? p.kind !== "package" : promoApplies(p, days));
+    const n = days === undefined ? 1 : days;
+    return fits.map(p => ({ p, v: priceFor(item, n, st, undefined, "", p).rental })).sort((a, b) => a.v - b.v)[0]?.p || null;
   }
   // Free cars today for each counted vehicle (fleet count minus reservations, or a hand-set mark).
   function freeToday(requests, st, today = storeNow().iso) {
@@ -203,7 +233,6 @@
     }
     return out;
   }
-
   function allItems(site) {
     const out = [];
     ((site && site.sections) || []).forEach(s => (s.items || []).forEach(it => out.push({ section: s, item: it })));
@@ -1024,7 +1053,7 @@
       if (!(navigator.sendBeacon && navigator.sendBeacon("/api/usage/step", body))) fetch("/api/usage/step", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
     } catch {}
   }
-  const api = { promosOf, promoState, promoDaily, promoDeal, promoEnds, promosOn, promoFor, freeToday, stampOf, bannerLinkOf, bannerHtml, eventOf, dateHours, marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { groupsOf, groupDisc, promosFit, promoApplies, promosOf, promoState, promoDaily, promoDeal, promoEnds, promosOn, promoFor, freeToday, stampOf, bannerLinkOf, bannerHtml, eventOf, dateHours, marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

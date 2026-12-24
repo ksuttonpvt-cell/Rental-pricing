@@ -114,7 +114,7 @@
     const asked = Math.round((R.parseDate(s.end) - R.parseDate(s.start)) / DAY);
     const days = R.daysBetween(s.start, s.end);
     // A special on right now (Staff → Specials) applies here too.
-    return { f, days, asked, p: R.priceFor(f.item, days, settings(), undefined, "", R.promoFor(site, slug, f.item)) };
+    return { f, days, asked, p: R.priceFor(f.item, days, settings(), undefined, "", R.promoFor(site, slug, f.item, new Date(), days)) };
   }
   function drawDates() {
     defaultDates();
@@ -122,7 +122,7 @@
     const q = priced(); if (!q) return;
     $("d-total-what").textContent = `${q.f.item.name} · ${DAYS[lang](q.days)}`;
     $("d-total").textContent = R.fmt(q.p.total);
-    const promo = q.p.promo && R.promoFor(site, slug, q.f.item);
+    const promo = q.p.promo && R.promosFit(site, slug, q.f.item).find(x => x.id === q.p.promo);
     $("d-total-more").textContent = q.asked > R.MAX_DAYS || s.clamped ? t("maxDays", { max: R.MAX_DAYS })
       : promo ? (lang === "es" ? `Incluye el especial ${promo.nameEs || promo.name}: ahorra ${R.fmt(q.p.saved)}` : `Includes the ${promo.name} special: you save ${R.fmt(q.p.saved)}`) : "";
   }

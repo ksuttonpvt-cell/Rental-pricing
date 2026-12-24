@@ -678,10 +678,19 @@ function bannerLinkOf(v) {
   const path = "/" + v.toLowerCase().replace(/^https?:\/\/(www\.)?rentalsaroundtown\.com/, "").replace(/^\/+|\/+$/g, "");
   return /^\/[a-z0-9-]*$/.test(path) ? path : "";
 }
+// One group discount (Staff → Specials → Group discounts): military, students, first responders...
+function cleanGroup(g) {
+  if (!g || typeof g !== "object") return null;
+  const name = str(g.name, 60), pct = Math.min(90, num(g.pct, 0, 90));
+  if (!name || !(pct > 0)) return null;
+  return { id: str(g.id, 24).replace(/[^A-Za-z0-9_-]/g, "") || crypto.randomBytes(5).toString("hex"), name, nameEs: str(g.nameEs, 80), pct,
+    idNote: str(g.idNote, 140), idNoteEs: str(g.idNoteEs, 160), ...(g.off === true ? { off: true } : {}) };
+}
 // One special (Staff → Specials).
 function cleanPromo(p) {
   if (!p || typeof p !== "object") return null;
-  const name = str(p.name, 80), amount = num(p.amount, 0, 100000), kind = ["pct", "off", "price"].includes(p.kind) ? p.kind : "pct";
+  const name = str(p.name, 80), amount = num(p.amount, 0, 100000), kind = ["package", "pct", "off", "price"].includes(p.kind) ? p.kind : "pct";
+  const days = Rates.cleanDays(p.days);
   if (!name || !(amount > 0)) return null;
   const stamp = v => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(str(v, 16)) ? str(v, 16) : "";
   const start = stamp(p.start), end = stamp(p.end);
@@ -689,7 +698,7 @@ function cleanPromo(p) {
     id: str(p.id, 24).replace(/[^A-Za-z0-9_-]/g, "") || crypto.randomBytes(5).toString("hex"),
     name, nameEs: str(p.nameEs, 100), text: str(p.text, 200), textEs: str(p.textEs, 240),
     items: (Array.isArray(p.items) ? p.items : []).slice(0, 100).map(x => str(x, 40)).filter(Boolean),
-    kind, amount: kind === "pct" ? Math.min(amount, 90) : amount, start, end: end && start && end <= start ? "" : end,
+    kind, amount: kind === "pct" ? Math.min(amount, 90) : amount, ...(kind === "package" ? { days } : {}), start, end: end && start && end <= start ? "" : end,
     weekdays: [...new Set((Array.isArray(p.weekdays) ? p.weekdays : []).map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6))].sort(),
     minFree: Math.max(0, Math.min(999, Math.round(Number(p.minFree) || 0))),
     page: str(p.page, 40).toLowerCase().replace(/[^a-z0-9-]/g, ""), paused: p.paused === true,
@@ -811,6 +820,8 @@ function cleanSite(input, version) {
     bannerLinkText: str(s.bannerLinkText, 120), bannerLinkTextEs: str(s.bannerLinkTextEs, 150),
     // Specials (Staff → Specials): timed deals on vehicles. See promosOf in public/shared.js.
     promos: (Array.isArray(s.promos) ? s.promos : []).slice(0, 200).map(cleanPromo).filter(Boolean),
+    groups: (Array.isArray(s.groups) ? s.groups : []).slice(0, 30).map(cleanGroup).filter(Boolean),
+    discountStack: s.discountStack === true, // a group discount on top of a special (owner's default: one per rental)
     bannerLink: bannerLinkOf(s.bannerLink),
     bannerLinkUntil: /^\d{4}-\d{2}-\d{2}$/.test(str(s.bannerLinkUntil, 10)) ? str(s.bannerLinkUntil, 10) : "",
     // Vehicles booked up right now, by name (matches that name on every page and the kiosk).
@@ -931,14 +942,24 @@ function cleanOptions(list, source, staff = false) {
     // Return before pick-up: swap them, so staff see the dates the right way round.
     if (dates && o.end < o.start) o = Object.assign({}, o, { start: o.end, end: o.start });
     const days = dates ? Rates.daysBetween(o.start, o.end) : Rates.cleanDays(o.days);
-    // A special showing right now gets its price (owner's rule: sent while it's on = its price, any dates).
-    const promo = staff ? null : Rates.promoFor(Object.assign({}, site, { settings: Object.assign({}, site.settings, { freeNow: freeNow() }) }), source, f.item);
-    const priced = Rates.priceFor(f.item, days, st, fees || undefined, dates ? o.start : "", promo);
+    // The special the customer picked, if it's showing right now and fits (owner's rule: sent while it's
+    // on = its price, any dates; a package only for exactly its length). No pick sent (the kiosk): the best one.
+    let promo = null, group = null;
+    if (!staff) {
+      const live = Object.assign({}, site, { settings: Object.assign({}, site.settings, { freeNow: freeNow() }) });
+      promo = o.promoId === undefined ? Rates.promoFor(live, source, f.item, new Date(), days)
+        : Rates.promosFit(live, source, f.item).find(p => p.id === String(o.promoId) && Rates.promoApplies(p, days)) || null;
+      group = Rates.groupsOf(site.settings).find(g => g.id === String(o.groupId || "")) || null;
+      if (promo && group && !site.settings.discountStack) promo = null; // one per rental: their group discount (they picked it last)
+    }
+    const priced = Rates.priceFor(f.item, days, st, fees || undefined, dates ? o.start : "", [promo, Rates.groupDisc(group)].filter(Boolean));
     return {
       itemId: f.item.id, itemName: f.item.name, section: f.section.title, model: str(o.model, 60),
       mode: dates ? "dates" : "days", start: dates ? o.start : "", end: dates ? o.end : "", days,
       total: priced.total,
-      ...(priced.promo ? { promo: { id: promo.id, name: promo.name, deal: Rates.promoDeal(promo), saved: priced.saved } } : {}),
+      ...(priced.promo ? { promo: { id: promo.id, name: promo.name, deal: Rates.promoDeal(promo) } } : {}),
+      ...(priced.group ? { group: { id: group.id, name: group.name, pct: group.pct, idNote: group.idNote } } : {}),
+      ...(priced.saved ? { saved: priced.saved } : {}),
       ...(custom ? { custom: { name: custom.name, daily: custom.daily, weekly: custom.weekly, noWeekly: custom.noWeekly } } : {}),
       ...(fees && (fees.off.length || fees.extra.length) ? { fees } : {}),
     };

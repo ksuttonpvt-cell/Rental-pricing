@@ -1159,3 +1159,21 @@ html.look-toyota .site-banner .banner-link { color: #fff; text-decoration-color:
 .sp-checks { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
 #sp-kind { max-width: 260px; }
 .sp-main b { font-size: 16px; }
+
+/* Estimate: pick a special or discount */
+.est-deals { margin-top: 12px; border: 1px solid var(--line, #e5e5e5); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; }
+.deals-h { margin: 2px 0; font-weight: 700; font-size: 14px; }
+.deal { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-size: 14px; line-height: 1.35; padding: 4px 0; }
+.deal input { margin-top: 3px; accent-color: #eb0a1e; }
+.deal small { display: block; color: #666; font-size: 12px; }
+.deal-off b { color: #555; }
+.promo-fine { font-size: 12px; color: #666 !important; }
+/* Staff → Specials → Group discounts */
+.gd-box { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line, #e5e5e5); }
+.gd-row { display: grid; grid-template-columns: 1.3fr 1.3fr 110px 2fr auto auto; gap: 8px; align-items: center; margin: 6px 0; }
+.gd-pct { display: flex; gap: 4px; align-items: center; white-space: nowrap; }
+.gd-pct input { width: 64px; }
+@media (max-width: 800px) { .gd-row { grid-template-columns: 1fr 1fr; } }
+.est-deals .deal { display: flex; justify-content: flex-start; text-align: left; margin: 0; font-weight: 400; color: inherit; }
+.est-deals .deal input { width: 18px; height: 18px; min-height: 0; flex: 0 0 18px; padding: 0; margin: 2px 0 0; box-shadow: none; }
+.est-deals .deal > span { flex: 1 1 auto; min-width: 0; }
