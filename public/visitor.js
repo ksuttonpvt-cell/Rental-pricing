@@ -398,8 +398,8 @@
     const partner = R.partnerOf(site, slug);
     { const url = R.dealerUrlOf(st), text = (window.SiteLang === "es" ? "Ir a " : "Go to ") + (st.businessName || "the dealership");
       const es = window.SiteLang === "es", short = es ? "Sitio de Corwin Toyota" : "Corwin Toyota site";
-      const words = { "dealer-link": text, "foot-dealer": text, "dealer-top": short, "dealer-bubble": (es ? "Visite " : "Visit ") + (st.businessName || "the dealership") };
-      for (const id of Object.keys(words)) { const a = $(id); if (!a) continue; a.hidden = !url; if (url) { a.href = url; a.innerHTML = `<span class="dl-long">${R.esc(words[id])}</span>${id === "dealer-bubble" ? `<span class="dl-short">${R.esc(short)}</span>` : ""}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>`; a.setAttribute("aria-label", `${words[id]} (${es ? "se abre en otra pestaña" : "opens in a new tab"})`); } } }
+      const words = { "foot-dealer": text, "dealer-top": es ? "Visite Corwin Toyota" : "Visit Corwin Toyota" };
+      for (const id of Object.keys(words)) { const a = $(id); if (!a) continue; a.hidden = !url; if (url) { a.href = url; a.innerHTML = `<span class="dl-long">${R.esc(words[id])}</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>`; a.setAttribute("aria-label", `${words[id]} (${es ? "se abre en otra pestaña" : "opens in a new tab"})`); } } }
     const banner = R.bannerHtml(st, window.SiteLang, slug);
     $("site-banner").innerHTML = banner; $("site-banner").hidden = !banner;
     const name = st.businessName || "Rentals";

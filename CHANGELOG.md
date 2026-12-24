@@ -2,6 +2,10 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 2.3.0 (Dec 24, 2026)
+- The dealership link is now one "Visit Corwin Toyota" button in the header, on the right (also on
+  phones). The floating tab and the big button in the top section are gone, so nothing covers the page.
+
 ## 2.2.0 (Dec 24, 2026)
 - The dealership link is easier to find: a white button in the top section, a "Corwin Toyota
   site" button in the top bar, and a red tab on the right edge (a small pill on phones and
