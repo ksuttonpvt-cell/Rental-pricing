@@ -2,6 +2,11 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 1.10.0 (Dec 24, 2026)
+- New page for the Sundance Film Festival 2027 in Boulder (Jan 21–31): rentalsaroundtown.com/sundance,
+  in English and Spanish. Opens priced for the festival dates; requests are tagged Sundance.
+- Pages can have event dates (Staff → Links): the page opens priced for them and shows their availability.
+
 ## 1.9.0 (Dec 24, 2026)
 - Dealerware connection (Staff → Server): a receiving address for Dealerware webhooks, with a
   password the site makes and copy buttons for each box in Dealerware's form. For now it only
