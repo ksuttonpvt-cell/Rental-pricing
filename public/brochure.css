@@ -137,3 +137,12 @@ button, a { font: inherit; }
   .sheet.many .b-hero-text { padding-top: 40px; }
   .sheet.many .b-car-tx span { font-size: 10px; }
 }
+
+/* Rent A Toyota look (same switch as the website): black, white and Toyota red; plain type. */
+html.look-toyota { --b-navy: #111111; --b-ink: #111111; --b-red: #eb0a1e; --b-muted: #58595b; }
+html.look-toyota .b-rat, html.look-toyota .b-hero h1, html.look-toyota .b-from b, html.look-toyota .b-h, html.look-toyota .b-call b,
+html.look-toyota .b-qr b, html.look-toyota .b-off h1, html.look-toyota .qr-card h2 { font-family: Inter, system-ui, sans-serif; font-style: normal; font-weight: 700; letter-spacing: -.02em; }
+html.look-toyota .b-rat { font-weight: 800; letter-spacing: .02em; }
+html.look-toyota .b-h::before { transform: none; width: 4px; }
+html.look-toyota .b-from { transform: none; border-radius: 6px; }
+html.look-toyota .ba { border-radius: 999px; }

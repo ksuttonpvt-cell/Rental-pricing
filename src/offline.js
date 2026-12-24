@@ -20,14 +20,15 @@ module.exports = function offline(Rates) {
 <meta name="robots" content="noindex"><title>${esc(name)}: back soon</title>
 <style>
   :root { color-scheme: light; }
-  body { margin: 0; font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f5f6f8; color: #13294b; }
-  .top { background: #13294b; color: #fff; padding: 18px 20px; font-weight: 800; font-size: 20px; border-bottom: 5px solid #c8102e; }
+  body { margin: 0; font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f5f6f8; color: #111; }
+  .top { background: #fff; color: #111; padding: 16px 20px; font-weight: 700; font-size: 20px; border-bottom: 3px solid #eb0a1e; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .top::before { content: "RENT A TOYOTA"; font-size: 11px; font-weight: 800; letter-spacing: .12em; color: #fff; background: #eb0a1e; padding: 5px 8px 4px; border-radius: 3px; }
   main { max-width: 560px; margin: 0 auto; padding: 28px 20px 40px; }
   h1 { font-size: 26px; line-height: 1.2; margin: 0 0 10px; }
   p { margin: 0 0 14px; color: #334; }
-  .btn { display: block; text-align: center; text-decoration: none; font-weight: 700; font-size: 19px; padding: 15px; border-radius: 12px; margin: 10px 0; }
-  .call { background: #c8102e; color: #fff; }
-  .text { background: #fff; color: #13294b; border: 2px solid #13294b; }
+  .btn { display: block; text-align: center; text-decoration: none; font-weight: 700; font-size: 19px; padding: 15px; border-radius: 999px; margin: 10px 0; }
+  .call { background: #eb0a1e; color: #fff; }
+  .text { background: #fff; color: #111; border: 2px solid #111; }
   .box { background: #fff; border-radius: 12px; padding: 16px 18px; margin-top: 20px; }
   .box h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .05em; margin: 0 0 6px; color: #556; }
   ul { margin: 0; padding-left: 18px; }

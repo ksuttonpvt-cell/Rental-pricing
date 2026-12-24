@@ -23,6 +23,7 @@
 
   function render(site) {
     const st = R.settingsOf(site), p = R.partnerOf(site, slug);
+    document.documentElement.classList.toggle("look-toyota", st.look !== "classic");
     const cat = p ? (p.kind === "location" ? p.category : p) : null;
     const c = p ? R.pageContent(site, slug) : null;
     const design = R.designOf(site, slug);

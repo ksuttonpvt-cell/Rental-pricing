@@ -2,6 +2,9 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 1.7.0 (Dec 24, 2026)
+- The brochure and the "short break" page now match the Rent A Toyota look (black, white, Toyota red).
+
 ## 1.6.0 (Dec 24, 2026)
 - Closed dates can hold short days: "12-24 7 am to 2 pm Christmas Eve". The closed-now note and
   follow-up reminders follow them. Christmas Eve 2026 (7 am to 2 pm) added once, as the banner says.
