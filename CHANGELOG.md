@@ -2,6 +2,10 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 2.1.0 (Dec 24, 2026)
+- "Go to Corwin Toyota Boulder" link at the top of the website (and in the footer) to the
+  dealership's Rent A Toyota page. Changeable in Business info → Dealership link.
+
 ## 2.0.0 (Dec 24, 2026)
 - New Staff tab: Specials. Timed deals that switch themselves on and off (one hour, a weekend, a
   holiday, or no end): packages (a set rate for exactly N days), % off, $ off per day or a set day

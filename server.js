@@ -819,6 +819,8 @@ function cleanSite(input, version) {
     // A link in the banner (a page of this site like /sundance, or an https:// address), with its own last day.
     bannerLinkText: str(s.bannerLinkText, 120), bannerLinkTextEs: str(s.bannerLinkTextEs, 150),
     // Specials (Staff → Specials): timed deals on vehicles. See promosOf in public/shared.js.
+    // Link to the dealership's Rent A Toyota page at the top of the website ("" hides it).
+    ...(s.dealerUrl === undefined ? {} : { dealerUrl: /^https:\/\/[^\s"<>]+$/.test(str(s.dealerUrl, 300)) ? str(s.dealerUrl, 300) : "" }),
     promos: (Array.isArray(s.promos) ? s.promos : []).slice(0, 200).map(cleanPromo).filter(Boolean),
     groups: (Array.isArray(s.groups) ? s.groups : []).slice(0, 30).map(cleanGroup).filter(Boolean),
     discountStack: s.discountStack === true, // a group discount on top of a special (owner's default: one per rental)

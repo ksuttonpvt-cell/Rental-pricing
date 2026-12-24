@@ -597,6 +597,10 @@
     if (s.bannerUntil) { const t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; if (today > s.bannerUntil) return ""; }
     return text;
   }
+  // The dealership's Rent A Toyota page, linked at the top of the website (owner: a compliance link).
+  // Business info → Dealership link; blank hides it.
+  const DEALER_URL = "https://www.corwintoyotaboulder.com/rent-a-car/index.htm";
+  const dealerUrlOf = st => { const v = st && st.dealerUrl; return v === undefined || v === null ? DEALER_URL : /^https:\/\//.test(String(v)) ? String(v) : ""; };
   // The banner's link (Business info → Announcement banner → Link), until its own last day:
   // { text, href } or null. Not shown on the page it points to. Spanish pages link to the Spanish page.
   function bannerLinkOf(settings, lang, slug) {
@@ -1053,7 +1057,7 @@
       if (!(navigator.sendBeacon && navigator.sendBeacon("/api/usage/step", body))) fetch("/api/usage/step", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
     } catch {}
   }
-  const api = { groupsOf, groupDisc, promosFit, promoApplies, promosOf, promoState, promoDaily, promoDeal, promoEnds, promosOn, promoFor, freeToday, stampOf, bannerLinkOf, bannerHtml, eventOf, dateHours, marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { dealerUrlOf, DEALER_URL, groupsOf, groupDisc, promosFit, promoApplies, promosOf, promoState, promoDaily, promoDeal, promoEnds, promosOn, promoFor, freeToday, stampOf, bannerLinkOf, bannerHtml, eventOf, dateHours, marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

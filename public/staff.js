@@ -871,7 +871,7 @@
   /* Business info */
   function fillBiz() {
     const st = R.settingsOf(site);
-    document.querySelectorAll("#biz-form [data-s]").forEach(el => el.value = st[el.dataset.s] ?? "");
+    document.querySelectorAll("#biz-form [data-s]").forEach(el => el.value = el.dataset.s === "dealerUrl" ? R.dealerUrlOf(st) : st[el.dataset.s] ?? "");
     $("cf-list").innerHTML = ""; (Array.isArray(st.customFees) ? st.customFees : []).forEach(cfRow);
   }
   // Custom fees editor (Business info): one row per fee.

@@ -396,6 +396,8 @@
     document.documentElement.classList.toggle("look-toyota", st.look !== "classic");
     const view = R.pageView(site, slug);
     const partner = R.partnerOf(site, slug);
+    { const url = R.dealerUrlOf(st), text = (window.SiteLang === "es" ? "Ir a " : "Go to ") + (st.businessName || "the dealership");
+      for (const id of ["dealer-link", "foot-dealer"]) { const a = $(id); a.hidden = !url; if (url) { a.href = url; a.textContent = id === "dealer-link" ? text + " →" : text; } } }
     const banner = R.bannerHtml(st, window.SiteLang, slug);
     $("site-banner").innerHTML = banner; $("site-banner").hidden = !banner;
     const name = st.businessName || "Rentals";

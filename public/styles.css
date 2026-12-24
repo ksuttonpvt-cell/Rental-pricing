@@ -1177,3 +1177,7 @@ html.look-toyota .site-banner .banner-link { color: #fff; text-decoration-color:
 .est-deals .deal { display: flex; justify-content: flex-start; text-align: left; margin: 0; font-weight: 400; color: inherit; }
 .est-deals .deal input { width: 18px; height: 18px; min-height: 0; flex: 0 0 18px; padding: 0; margin: 2px 0 0; box-shadow: none; }
 .est-deals .deal > span { flex: 1 1 auto; min-width: 0; }
+
+/* "Go to Corwin Toyota Boulder" (the dealership's Rent A Toyota page) */
+.dealer-link { display: inline-block; margin-top: 14px; color: #fff; font-weight: 700; font-size: 15px; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+.dealer-link:hover { text-decoration-color: #eb0a1e; }
