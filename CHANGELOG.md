@@ -2,6 +2,13 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 1.5.0 (Dec 24, 2026)
+- Calendar upload reads Excel files (.xlsx), including Logitrac's "Open Agreements" export.
+- Logitrac unit numbers are matched by model (4R = 4Runner, TAC = Tacoma, CCC = Corolla Cross...)
+  and grouped, so each model is matched once. Models not listed under a vehicle go to the right
+  kind (Corolla Cross → SUVs).
+- Open agreements: cars past their return date or with no return date count as still out.
+
 ## 1.4.0 (Dec 23, 2026)
 - Calendar: tap a day to set what customers see (Available, 1 left, Booked, or Auto from the counts).
 - Calendar: upload a reservations file (CSV) from your rental software; you match columns and

@@ -200,14 +200,15 @@
     <p class="muted cal-legend" id="cal-legend"></p>
     <span id="cal-out" role="status"></span>
     <h3 style="margin-top:22px">Upload reservations from your rental software</h3>
-    <p class="muted" style="margin:0 0 8px">Export your reservations as a spreadsheet file (CSV) from your rental software and choose it here. You check which columns and vehicles match before anything changes. Each upload replaces the last one.</p>
-    <div class="actions"><label class="btn" for="imp-file">Choose file…</label><input id="imp-file" type="file" accept=".csv,.txt,text/csv" hidden><span id="imp-out" role="status"></span></div>
+    <p class="muted" style="margin:0 0 8px">Export your reservations from your rental software as Excel (.xlsx) or CSV and choose it here. In Logitrac, use the <b>Open Agreements</b> export. You check which columns and vehicles match before anything changes. Each upload replaces the last one.</p>
+    <div class="actions"><label class="btn" for="imp-file">Choose file…</label><input id="imp-file" type="file" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><span id="imp-out" role="status"></span></div>
     <div id="imp-step" hidden>
       <div class="imp-cols">
         <label>Vehicle column <select id="imp-veh"></select></label>
         <label>Pick-up date column <select id="imp-from"></select></label>
         <label>Return date column <select id="imp-to"></select></label>
       </div>
+      <label class="check" style="margin:4px 0 8px"><input type="checkbox" id="imp-open"> These cars are out right now (open agreements): ones past their return date or with no return date count as out until the next upload</label>
       <div id="imp-map"></div>
       <p id="imp-sum" class="imp-sum"></p>
       <div class="actions"><button class="btn primary" type="button" id="imp-use">Use this file</button><button class="btn" type="button" id="imp-cancel">Cancel</button></div>

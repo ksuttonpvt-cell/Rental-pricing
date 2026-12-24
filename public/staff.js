@@ -361,9 +361,41 @@
     row.push(cell.trim()); if (row.some(Boolean)) rows.push(row);
     return rows;
   }
-  // "12/24/2026", "12/24/26 10:00 AM", "2026-12-24", "Dec 24, 2026", "24-Dec-2026" → "2026-12-24"
+  /* Excel files (.xlsx, e.g. Logitrac's "Open Agreements" export), read in the browser: an .xlsx is
+     a zip of XML files. Returns the first sheet as rows of text, like parseCsv. */
+  async function parseXlsx(buf) {
+    const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
+    let eocd = -1; for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) throw new Error("That doesn't look like an Excel file.");
+    const files = {}; let p = dv.getUint32(eocd + 16, true);
+    for (let n = dv.getUint16(eocd + 10, true); n-- > 0 && dv.getUint32(p, true) === 0x02014b50;) {
+      const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+      files[dec.decode(u8.subarray(p + 46, p + 46 + nl))] = { method, size, off }; p += 46 + nl + xl + cl;
+    }
+    const read = async name => {
+      const f = files[name]; if (!f) return "";
+      const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), data = u8.subarray(start, start + f.size);
+      if (f.method === 0) return dec.decode(data);
+      return await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+    };
+    const xml = s => new DOMParser().parseFromString(s, "application/xml");
+    const shared = [...xml(await read("xl/sharedStrings.xml") || "<sst/>").getElementsByTagName("si")].map(si => [...si.getElementsByTagName("t")].map(t => t.textContent).join(""));
+    const sheet = Object.keys(files).filter(f => /^xl\/worksheets\/sheet\d+\.xml$/.test(f)).sort((a, b) => parseInt(a.match(/\d+/)) - parseInt(b.match(/\d+/)))[0];
+    if (!sheet) throw new Error("No sheet found in that Excel file.");
+    const col = ref => [...String(ref).replace(/\d+/g, "")].reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0) - 1;
+    return [...xml(await read(sheet)).getElementsByTagName("row")].map(r => {
+      const out = [];
+      for (const c of r.getElementsByTagName("c")) {
+        const t = c.getAttribute("t"), v = c.getElementsByTagName("v")[0], is = c.getElementsByTagName("is")[0];
+        out[col(c.getAttribute("r"))] = (t === "s" ? shared[+(v && v.textContent)] : t === "inlineStr" ? (is ? [...is.getElementsByTagName("t")].map(x => x.textContent).join("") : "") : v ? v.textContent : "") || "";
+      }
+      return Array.from(out, x => String(x || "").trim());
+    }).filter(r => r.some(Boolean));
+  }
+  // "12/24/2026", "12-24-2026 10:18 AM", "2026-12-24", "Dec 24, 2026", an Excel date number → "2026-12-24"
   function csvDate(v) {
     v = String(v || "").trim(); let m;
+    if (/^\d{5}(\.\d+)?$/.test(v) && +v > 30000 && +v < 80000) { const x = new Date(Math.round((+v - 25569) * 864e5)); return iso(x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate()); }
     if ((m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return iso(+m[1], +m[2], +m[3]);
     if ((m = v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/))) return iso(+m[3] < 100 ? 2000 + +m[3] : +m[3], +m[1], +m[2]);
     const t = Date.parse(v.replace(/(\d)(st|nd|rd|th)\b/, "$1"));
@@ -372,10 +404,24 @@
     function iso(y, mo, d) { return y > 2000 && y < 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}` : ""; }
   }
   const groups = () => R.allItems(R.pageView(site, "")).map(x => x.item);
-  // Which of our vehicle groups a name from the file means: same name, or a model listed under it.
+  // Logitrac unit numbers start with the model: 4REVT5… = 4Runner, TACMUT… = Tacoma, CCCBTV… = Corolla Cross.
+  const UNIT_MODELS = [[/^4R/, "4Runner"], [/^TAC/, "Tacoma"], [/^TUN/, "Tundra"], [/^GRH|^GHL|^GHI/, "Grand Highlander"], [/^HIG/, "Highlander"],
+    [/^SIE/, "Sienna"], [/^SEQ/, "Sequoia"], [/^RAV/, "RAV4"], [/^CCC|^COC/, "Corolla Cross"], [/^COR/, "Corolla"], [/^CAM/, "Camry"],
+    [/^PRI/, "Prius"], [/^CHR/, "C-HR"], [/^BZ/, "bZ4X"], [/^VEN/, "Venza"], [/^CRN|^CRW/, "Crown"], [/^LC|^LAN/, "Land Cruiser"]];
+  const modelOf = v => { const u = String(v || "").toUpperCase().replace(/\s+/g, ""); if (!/^[0-9A-Z]{8,20}$/.test(u) || !/\d{3}/.test(u)) return ""; /* unit numbers end in digits */ const m = UNIT_MODELS.find(([re]) => re.test(u)); return m ? m[1] : ""; };
+  // If a model isn't listed under any vehicle, which kind of vehicle it is.
+  const MODEL_KIND = { "Corolla Cross": /crossover|suv/i, "C-HR": /crossover|suv/i, "bZ4X": /crossover|suv/i, RAV4: /crossover|suv/i, Venza: /crossover|suv/i,
+    Corolla: /sedan/i, Camry: /sedan/i, Prius: /sedan/i, Crown: /sedan/i, Highlander: /family|minivan|3.?row/i, "Grand Highlander": /family|minivan|3.?row/i,
+    Sienna: /family|minivan/i, Sequoia: /family|full.?size suv/i, "4Runner": /adventure|off.?road/i, Tacoma: /adventure|truck/i, Tundra: /truck/i, "Land Cruiser": /adventure/i };
+  // Which of our vehicle groups a name from the file means: same name, a model listed under it,
+  // or the kind of vehicle that model is.
   function guessGroup(v) {
+    v = modelOf(v) || v;
     const k = R.fleetKey(v), its = groups();
     const same = its.find(it => R.fleetKey(it.name) === k); if (same) return same.name;
+    const listed = its.find(it => String(it.detail || "").split(/[,/]/).some(m => R.fleetKey(m) === k)); if (listed) return listed.name;
+    const kind = MODEL_KIND[Object.keys(MODEL_KIND).find(m => R.fleetKey(m) === k)];
+    const byKind = kind && (its.find(it => kind.test(it.name) && !(kind.source.includes("sedan") && /suv/i.test(it.name))) || null); if (byKind) return byKind.name;
     const words = String(v).toLowerCase().split(/[^a-z0-9-]+/).filter(w => w.length > 2);
     const byModel = its.find(it => String(it.detail || "").toLowerCase().split(/[^a-z0-9-]+/).filter(w => w.length > 2).some(w => words.includes(w)));
     return byModel ? byModel.name : "";
@@ -395,21 +441,28 @@
       imp.drawn = true;
     } else { $("imp-veh").innerHTML = opts(cv); $("imp-from").innerHTML = opts(cf); $("imp-to").innerHTML = opts(ct); }
     const vi = $("imp-veh").value, fi = $("imp-from").value, ti = $("imp-to").value;
-    const names = vi === "" ? [] : [...new Set(rows.map(r => r[+vi]).filter(Boolean))].slice(0, 60);
+    // Unit numbers (Logitrac) are grouped by model, so you match "4Runner (11)" once, not 11 cars.
+    const keyOf = v => modelOf(v) || v;
+    const counts = {}; if (vi !== "") rows.forEach(r => { const k = keyOf(r[+vi]); if (k) counts[k] = (counts[k] || 0) + 1; });
+    const names = Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 60);
     imp.map = imp.map || {};
     for (const n of names) if (!(n in imp.map)) imp.map[n] = guessGroup(n);
     const gOpts = cur => `<option value="">Skip (don't count)</option>` + groups().map(it => `<option ${it.name === cur ? "selected" : ""}>${R.esc(it.name)}</option>`).join("");
-    $("imp-map").innerHTML = names.length ? `<p class="muted" style="margin:6px 0 0">Which of your vehicles is each one in the file?</p>` + names.map(n => `<div class="imp-row"><span>${R.esc(n)}</span><select data-impmap="${R.esc(n)}" aria-label="${R.esc(n)}">${gOpts(imp.map[n])}</select></div>`).join("") : "";
-    const today = R.storeNow().iso;
+    $("imp-map").innerHTML = names.length ? `<p class="muted" style="margin:6px 0 0">Which of your vehicles is each one in the file?</p>` + names.map(n => `<div class="imp-row"><span>${R.esc(n)} <span class="muted">(${counts[n]})</span></span><select data-impmap="${R.esc(n)}" aria-label="${R.esc(n)}">${gOpts(imp.map[n])}</select></div>`).join("") : "";
+    const today = R.storeNow().iso, open = $("imp-open").checked; let noReturn = 0, overdue = 0;
     imp.ready = vi !== "" && fi !== "" ? rows.map(r => {
       const from = csvDate(r[+fi]); let to = ti === "" ? "" : csvDate(r[+ti]);
-      if (!from) return null; if (!to || to <= from) to = R.addDaysIso(from, 1);
-      const name = imp.map[r[+vi]]; return name ? { name, from, to } : null;
+      if (!from) return null;
+      // Open agreements: the car is out until it's checked in, even past its return date.
+      if (open && (!to || to <= today)) { if (!to) noReturn++; else overdue++; to = R.addDaysIso(today, 1); }
+      if (!to || to <= from) to = R.addDaysIso(from, 1);
+      const name = imp.map[keyOf(r[+vi])]; return name ? { name, from, to } : null;
     }).filter(h => h && h.to > today) : [];
     const bad = vi !== "" && fi !== "" ? rows.filter(r => !csvDate(r[+fi])).length : 0;
     $("imp-sum").textContent = vi === "" || fi === "" ? "Pick the vehicle and pick-up date columns."
       : imp.ready.length ? `${imp.ready.length} current or upcoming reservation${imp.ready.length === 1 ? "" : "s"} will be counted${imp.ready.length ? `, ${R.niceDate(imp.ready.map(h => h.from).sort()[0])} to ${R.niceDate(imp.ready.map(h => h.to).sort().pop())}` : ""}.${bad ? ` ${bad} row${bad === 1 ? "" : "s"} without a readable pick-up date will be skipped.` : ""}`
       : "Nothing to count yet: check the columns and pick a vehicle for each name.";
+    if (imp.ready.length && (noReturn || overdue)) $("imp-sum").textContent += ` ${[overdue ? `${overdue} past their return date` : "", noReturn ? `${noReturn} with no return date` : ""].filter(Boolean).join(" and ")} are counted as out today.`;
     const fl = R.fleetOf(R.settingsOf(site)), noCount = [...new Set(imp.ready.map(h => h.name))].filter(n => !(Number(fl[R.fleetKey(n)]) > 0));
     if (noCount.length) $("imp-sum").textContent += ` Set "How many you own" below for ${noCount.join(", ")}, or those can't show as booked.`;
     $("imp-use").disabled = !imp.ready.length;
@@ -417,14 +470,19 @@
   $("imp-file").addEventListener("change", async () => {
     const f = $("imp-file").files[0]; if (!f) return;
     $("imp-file").value = "";
-    if (f.size > 3e6) { say($("imp-out"), "That file is too big (over 3 MB). Export only upcoming reservations."); return; }
-    const rows = parseCsv(await f.text());
-    if (rows.length < 2) { say($("imp-out"), "That file has no rows. Export it as CSV (comma-separated) from your rental software."); return; }
+    if (f.size > 5e6) { say($("imp-out"), "That file is too big (over 5 MB). Export only open or upcoming reservations."); return; }
+    if (/\.xls$/i.test(f.name)) { say($("imp-out"), "That's an older Excel file (.xls). Save it as .xlsx or CSV and choose it again."); return; }
+    let rows;
+    try { rows = /\.xlsx$/i.test(f.name) ? await parseXlsx(await f.arrayBuffer()) : parseCsv(await f.text()); }
+    catch (err) { say($("imp-out"), `Couldn't read that file: ${err.message}`); return; }
+    if (rows.length < 2) { say($("imp-out"), "That file has no rows. Export it as Excel (.xlsx) or CSV from your rental software."); return; }
     imp = { head: rows[0], rows: rows.slice(1), file: f.name };
+    // Open agreements (Logitrac and similar): cars that are out right now.
+    $("imp-open").checked = /open/i.test(f.name) || rows[0].some(h => /agreement|check.?out/i.test(h));
     say($("imp-out"), `${f.name}: ${rows.length - 1} rows.`, true);
     $("imp-step").hidden = false; drawImport();
   });
-  ["imp-veh", "imp-from", "imp-to"].forEach(id => $(id).addEventListener("change", drawImport));
+  ["imp-veh", "imp-from", "imp-to", "imp-open"].forEach(id => $(id).addEventListener("change", drawImport));
   $("imp-map").addEventListener("change", e => { const s = e.target.closest("[data-impmap]"); if (s) { imp.map[s.dataset.impmap] = s.value; drawImport(); } });
   $("imp-cancel").addEventListener("click", () => { imp = null; $("imp-step").hidden = true; say($("imp-out"), "", true); });
   $("imp-use").addEventListener("click", async () => {
