@@ -349,7 +349,7 @@
             ${it.detail ? `<p>${R.esc(it.detail)}</p>` : ""}
             <div class="price"><span class="big money">${R.fmt(r.daily)}</span><span class="unit">per day</span></div>
             <span class="wk money">${r.week === null ? "Daily rate only" : R.fmt(r.week) + " for 7 days"}</span>
-            ${booked ? bookedHtml(st, "btn small", it) : `<button class="btn small" data-quote="${R.esc(it.id)}">Price this</button>`}
+            ${booked ? bookedHtml(st, "btn small", it) : `<button class="btn small primary price-btn" data-quote="${R.esc(it.id)}">Price this</button>`}
           </article>`;
         }).join("")}</div>`;
       } else {
@@ -358,7 +358,7 @@
             const r = R.rates(it, st);
             const three = R.priceFor(it, 3, st).total;
             const photo = photoFor(it), booked = R.isBookedUp(st, it);
-            return `<article class="vcard${photo ? "" : " no-photo"}${booked ? " booked" : ""}">
+            return `<article class="vcard${photo ? "" : " no-photo"}${booked ? " booked" : " can-price"}"${booked ? "" : ` data-card-quote="${R.esc(it.id)}"`}>
               ${photo ? `<img class="vcard-photo" src="${R.esc(photo)}" alt="${R.esc(it.name)}" loading="lazy">` : ""}
               <div class="vcard-body">
                 <h3>${R.esc(it.name)}</h3>
@@ -370,7 +370,7 @@
                 <p class="vcard-est money">3 days: <b>${R.fmt(three)}</b> ${R.hasFees(st) ? "with taxes and fees" : ""}</p>
                 ${booked ? "" : availStrip(st, it)}
               </div>
-              ${booked ? `<div class="vcard-booked">${bookedHtml(st, "btn", it)}</div>` : `<button class="btn" data-quote="${R.esc(it.id)}">Price this</button>`}
+              ${booked ? `<div class="vcard-booked">${bookedHtml(st, "btn", it)}</div>` : `<button class="btn primary price-btn" data-quote="${R.esc(it.id)}">Price this</button>`}
             </article>`;
           }).join("")}</div>${items.some(it => !R.isBookedUp(st, it) && R.dayStatus(st, it, R.storeNow().iso)) ? availKey() : ""}`;
       }
@@ -381,6 +381,10 @@
     mount.querySelectorAll("[data-quote-from]").forEach(b => b.addEventListener("click", () => {
       builder.quoteDates(b.dataset.quoteFrom, b.dataset.from, R.addDaysIso(b.dataset.from, 3));
       $("estimate").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }));
+    mount.querySelectorAll("[data-card-quote]").forEach(card => card.addEventListener("click", e => {
+      if (e.target.closest("a, button, input, select, summary")) return;
+      const b = card.querySelector("[data-quote]"); if (b) b.click();
     }));
     mount.querySelectorAll("[data-quote]").forEach(b => b.addEventListener("click", () => {
       builder.quote(b.dataset.quote);

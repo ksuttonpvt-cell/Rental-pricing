@@ -2,6 +2,10 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 1.8.0 (Dec 24, 2026)
+- "Price this" buttons are solid Toyota red with an arrow, and tapping anywhere on a vehicle card
+  prices it. The card lifts with a red outline under the mouse.
+
 ## 1.7.0 (Dec 24, 2026)
 - The brochure and the "short break" page now match the Rent A Toyota look (black, white, Toyota red).
 

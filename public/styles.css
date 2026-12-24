@@ -1093,3 +1093,14 @@ html.look-toyota footer a { color: #fff; }
   body.staff .cq-day.full { background: rgba(248,113,113,.25); color: #fca5a5; }
   body.staff .cq-day.closed { background: repeating-linear-gradient(135deg, #1c2229 0 6px, #232a33 6px 12px); }
 }
+
+/* "Price this": the main thing to do on each vehicle card. Solid accent color with an arrow, and the
+   whole card can be tapped. */
+.price-btn { font-weight: 700; }
+.price-btn::after { content: " →"; display: inline-block; transition: transform .15s ease; }
+.vcard.can-price { cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+.vcard.can-price:hover { box-shadow: 0 8px 22px rgba(0,0,0,.10); transform: translateY(-2px); }
+.vcard.can-price:hover .price-btn::after, .price-btn:hover::after { transform: translateX(3px); }
+:root.look-toyota .vcard.can-price:hover { border-color: #eb0a1e; }
+:root.look-toyota .btn.primary.price-btn:hover { background: #c00010; border-color: #c00010; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .vcard.can-price, .price-btn::after { transition: none; } .vcard.can-price:hover { transform: none; } }
