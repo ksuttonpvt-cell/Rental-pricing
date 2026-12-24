@@ -2,6 +2,11 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 2.2.0 (Dec 24, 2026)
+- The dealership link is easier to find: a white button in the top section, a "Corwin Toyota
+  site" button in the top bar, and a red tab on the right edge (a small pill on phones and
+  tablets) that stays on screen.
+
 ## 2.1.0 (Dec 24, 2026)
 - "Go to Corwin Toyota Boulder" link at the top of the website (and in the footer) to the
   dealership's Rent A Toyota page. Changeable in Business info → Dealership link.
