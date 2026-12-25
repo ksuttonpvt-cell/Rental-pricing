@@ -908,7 +908,15 @@
       settings[el.dataset.s] = el.type === "number" ? (el.value === "" ? 0 : Number(el.value)) : el.value.trim();
     });
     settings.customFees = cfRead();
-    try { await saveSite(Object.assign({}, site, { settings })); say($("biz-out"), "Saved.", true); renderPriceEditor(); renderPartners(); }
+    try {
+      await saveSite(Object.assign({}, site, { settings }));
+      // The Google code box: say so if what was pasted wasn't recognised (the site keeps only the code).
+      const gTyped = settings.googleVerify, gKept = site.settings.googleVerify || "";
+      if (gTyped && !gKept) say($("biz-out"), "Saved, but the Google Search Console code wasn't recognised. In Search Console choose \"HTML tag\", click Copy, and paste the whole line again.");
+      else say($("biz-out"), gTyped && gKept ? `Saved. Google Search Console code is on the site (${gKept.slice(0, 6)}…). Now click Verify in Search Console.` : "Saved.", true);
+      $("b-googleVerify").value = gKept;
+      renderPriceEditor(); renderPartners();
+    }
     catch (err) { say($("biz-out"), err.message); }
   });
 

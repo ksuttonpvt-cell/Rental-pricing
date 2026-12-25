@@ -2,6 +2,10 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 2.3.1 (Dec 25, 2026)
+- Fix: the Google Search Console code box now accepts the tag however it's pasted (curly quotes,
+  extra spaces) and says whether the code was recognised when you save.
+
 ## 2.3.0 (Dec 24, 2026)
 - The dealership link is now one "Visit Corwin Toyota" button in the header, on the right (also on
   phones). The floating tab and the big button in the top section are gone, so nothing covers the page.

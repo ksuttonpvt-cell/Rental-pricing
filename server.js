@@ -678,6 +678,14 @@ function bannerLinkOf(v) {
   const path = "/" + v.toLowerCase().replace(/^https?:\/\/(www\.)?rentalsaroundtown\.com/, "").replace(/^\/+|\/+$/g, "");
   return /^\/[a-z0-9-]*$/.test(path) ? path : "";
 }
+// Google Search Console code: the whole <meta> tag (any quote marks, as pasted) or just the code.
+function googleCodeOf(v) {
+  v = String(v || "").trim().slice(0, 400).replace(/[\u201C\u201D\u2018\u2019\u00AB\u00BB]/g, '"');
+  const m = /content\s*=\s*["']?\s*([A-Za-z0-9_\-+/=.]{10,200})/i.exec(v);
+  if (m) return m[1];
+  const bare = v.replace(/^["'\s]+|["'\s>/]+$/g, "");
+  return /^[A-Za-z0-9_\-+/=.]{10,200}$/.test(bare) ? bare : "";
+}
 // One group discount (Staff → Specials → Group discounts): military, students, first responders...
 function cleanGroup(g) {
   if (!g || typeof g !== "object") return null;
@@ -803,7 +811,7 @@ function cleanSite(input, version) {
     // Google review link for asking happy customers (Business info); https only.
     reviewUrl: /^https:\/\//.test(str(s.reviewUrl, 500)) ? str(s.reviewUrl, 500) : "",
     // Google Search Console: the code from its "HTML tag" option (the content="..." part, or the whole tag).
-    googleVerify: (/content="([A-Za-z0-9_-]{10,100})"/.exec(str(s.googleVerify, 300)) || [])[1] || (/^[A-Za-z0-9_-]{10,100}$/.test(str(s.googleVerify, 300)) ? str(s.googleVerify, 300) : ""),
+    googleVerify: googleCodeOf(s.googleVerify),
     shuttleUrl: /^https:\/\//.test(str(s.shuttleUrl, 500)) ? str(s.shuttleUrl, 500) : "", shuttleMiles: num(s.shuttleMiles, 0, 500),
     dailyRentalFee: num(s.dailyRentalFee, 0, 1000), taxRate: rate(s.taxRate), servicesFeeRate: rate(s.servicesFeeRate), dealerFeeRate: rate(s.dealerFeeRate),
     rentalTerms: str(s.rentalTerms, 3000), needs: str(s.needs, 1500), reviews: str(s.reviews, 3000), heroPhoto: photoOf(s.heroPhoto),
