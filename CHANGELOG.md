@@ -2,6 +2,11 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 2.5.1 (Dec 26, 2026)
+- Fix: settings in .env (like email alerts) switched off after an automatic update or restart,
+  because the site kept the old values from when start-rentals.bat first started. The site now
+  reads the current .env every time it starts.
+
 ## 2.5.0 (Dec 26, 2026)
 - Google Search Console verification file added (google164189edfcc1a2cc.html), so Google can
   confirm the site belongs to the owner.

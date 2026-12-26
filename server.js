@@ -17,7 +17,18 @@ const { createBackups } = require("./src/backup");
 
 // Settings can live in a .env file next to this one (see .env.example).
 const ENV_FILE = path.join(__dirname, ".env");
-if (fs.existsSync(ENV_FILE) && process.loadEnvFile) { try { process.loadEnvFile(ENV_FILE); } catch (e) { console.error("Could not read .env:", e.message); } }
+// The file always wins over settings handed down by start-rentals.bat's supervisor, which reads the
+// file only once when it starts: otherwise a restart (after an update, or the Restart button) kept
+// the old values and changes to .env (like email alerts) seemed to switch off by themselves.
+if (fs.existsSync(ENV_FILE)) {
+  try {
+    const text = fs.readFileSync(ENV_FILE, "utf8"), util = require("util");
+    const parsed = typeof util.parseEnv === "function" ? util.parseEnv(text) : Object.fromEntries(text.split(/\r?\n/)
+      .map(l => /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(l)).filter(Boolean)
+      .map(m => [m[1], m[2].replace(/^(["'])(.*)\1$/, "$2").replace(/\s+#.*$/, "")]));
+    for (const [k, v] of Object.entries(parsed)) if (k !== "RENTALS_SUPERVISED") process.env[k] = v;
+  } catch (e) { console.error("Could not read .env:", e.message); }
+}
 
 const PORT = Number(process.env.PORT) || 3002;
 const HOST = process.env.HOST || "0.0.0.0";
