@@ -2,6 +2,10 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 2.4.0 (Dec 26, 2026)
+- Staff → Server → Lead alerts shows which account the site signs in as, the address it sends from,
+  the email server, and the server's answer to the last alert, to track down missing alerts.
+
 ## 2.3.1 (Dec 25, 2026)
 - Fix: the Google Search Console code box now accepts the tag however it's pasted (curly quotes,
   extra spaces) and says whether the code was recognised when you save.

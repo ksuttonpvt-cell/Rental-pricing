@@ -78,7 +78,7 @@ module.exports = function alerts(Rates, log = console) {
           case "data": return ok ? (step = "body", sock.write(body + "\r\n.\r\n")) : fail(new Error(`Email server said: ${text}`));
           case "body":
             if (!ok) return fail(new Error(`Email server said: ${text}`));
-            step = "quit"; write("QUIT"); done = true; clearTimeout(timer); resolve(); return;
+            step = "quit"; write("QUIT"); done = true; clearTimeout(timer); resolve(`${code} ${text}`.slice(0, 160)); return;
         }
       };
       let ehloText = "";
@@ -105,7 +105,8 @@ module.exports = function alerts(Rates, log = console) {
     const jobs = [];
     if (c.to.length) jobs.push(smtp(c, subject, text));
     if (c.textTo.length) jobs.push(smtp(Object.assign({}, c, { to: c.textTo }), "", String(short || subject).slice(0, 150)));
-    try { await Promise.all(jobs); last = { at: new Date().toISOString(), ok: true, subject }; return { ok: true }; }
+    // The mail server's last answer (e.g. "250 2.0.0 OK … gsmtp") is kept so staff can see it was accepted.
+    try { const replies = await Promise.all(jobs); last = { at: new Date().toISOString(), ok: true, subject, replies }; log.log && log.log(`Lead alert accepted by ${c.host}: ${replies.join(" | ")}`); return { ok: true }; }
     catch (e) { last = { at: new Date().toISOString(), ok: false, error: e.message, subject }; log.error(`Lead alert not sent: ${e.message}`); return { ok: false, error: e.message }; }
   }
 
@@ -263,6 +264,6 @@ module.exports = function alerts(Rates, log = console) {
 
   return {
     newRequest, send, dailySummary, summaryText, scheduleSummary, followUp, quoteFollowUp,
-    status: () => { const c = cfg(), at = summaryAt(); return { configured: configured(), to: c.to.map(mask), texts: c.textTo.map(mask), host: c.host, last, summary: { at: at ? `${at.h}:${String(at.m).padStart(2, "0")}` : null, last: lastSummary } }; },
+    status: () => { const c = cfg(), at = summaryAt(); return { configured: configured(), to: c.to.map(mask), texts: c.textTo.map(mask), host: c.host, port: c.port, user: c.user ? mask(c.user) : "", from: c.from ? mask(c.from) : "", last, summary: { at: at ? `${at.h}:${String(at.m).padStart(2, "0")}` : null, last: lastSummary } }; },
   };
 };

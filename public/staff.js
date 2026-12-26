@@ -1716,6 +1716,11 @@
       $("al-status").innerHTML = a.configured
         ? `<b class="k-on">On</b>, ${[a.to.length ? `emails to ${R.esc(a.to.join(", "))}` : "", (a.texts || []).length ? `short texts to ${R.esc(a.texts.join(", "))}` : ""].filter(Boolean).join(" and ")}.` + (a.last ? ` Last alert: ${R.esc(new Date(a.last.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }))}, ${a.last.ok ? "sent" : `<span class="note-err">not sent: ${R.esc(a.last.error)}</span>`}.` : "")
         : `<b class="k-off">Off</b>. Add the email settings to .env (see "How to set up alerts" below).`;
+      if (a.configured) {
+        const l = a.last;
+        $("al-status").innerHTML += `<br><span class="muted">Signs in as <b>${R.esc(a.user || "(no SMTP_USER)")}</b>, sends from <b>${R.esc(a.from)}</b>, through <b>${R.esc(a.host)}:${R.esc(String(a.port))}</b>.</span>`
+          + (l ? `<br><span class="muted">Last alert ${R.esc(new Date(l.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }))}: ${l.ok ? `accepted by the email server${(l.replies || []).length ? ` (its answer: ${R.esc(l.replies.join(" · "))})` : ""}` : `<b class="k-off">not sent</b>: ${R.esc(l.error || "")}`}</span>` : "");
+      }
       $("al-test").disabled = !a.configured; $("sum-send").disabled = !a.configured;
       const s = a.summary || {};
       $("sum-status").innerHTML = !a.configured ? `<span class="muted">Turns on with the alerts.</span>`
