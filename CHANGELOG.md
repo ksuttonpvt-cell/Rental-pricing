@@ -2,6 +2,10 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 2.4.1 (Dec 26, 2026)
+- Fix: alert help no longer suggests AT&T email-to-text (AT&T shut it down in 2025), and warns
+  that Windows Notepad can save the settings file as .env.txt, which the site can't read.
+
 ## 2.4.0 (Dec 26, 2026)
 - Staff → Server → Lead alerts shows which account the site signs in as, the address it sends from,
   the email server, and the server's answer to the last alert, to track down missing alerts.

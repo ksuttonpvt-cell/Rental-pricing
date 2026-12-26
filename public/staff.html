@@ -660,7 +660,7 @@
         <ol class="ow-steps">
           <li>Go to <b>uptimerobot.com</b> and make a free account.</li>
           <li>Click <b>New monitor</b>. Type: <b>HTTP(s)</b>. URL: <code>https://rentalsaroundtown.com/healthz</code>. Check every <b>5 minutes</b>.</li>
-          <li>Under who to alert, add your email. To get it as a <b>text</b>, add your phone's email-to-text address as an extra email contact, like <code>3035550100@vtext.com</code> (Verizon), <code>@txt.att.net</code> (AT&amp;T) or <code>@tmomail.net</code> (T-Mobile). Or install the free UptimeRobot app for phone notifications.</li>
+          <li>Under who to alert, add your email. To get it as a <b>text</b>, add your phone's email-to-text address as an extra email contact, like <code>3035550100@vtext.com</code> (Verizon) or <code>@tmomail.net</code> (T-Mobile). AT&amp;T stopped email-to-text in 2025, so AT&amp;T phones should use email alerts in the Gmail app instead. Or install the free UptimeRobot app for phone notifications.</li>
           <li>Save. You'll get one alert when the site goes down and another when it's back.</li>
         </ol>
         <p class="muted" style="font-size:13px">Texts through UptimeRobot itself cost extra; the email-to-text address above is free.</p>
@@ -703,7 +703,7 @@
       <p class="intro" style="margin:0 0 8px">Mondays at 8 am, one email about the website itself: did every nightly backup happen, is the disk getting full, was the site off (PC asleep, restarted or crashed), and were there page errors. Change the time with <code>WEEKLY_HEALTH_AT=08:00</code> in .env, or <code>off</code>.</p>
       <div class="actions"><button class="btn" type="button" id="health-send">Send the health check now</button><span id="health-out" role="status"></span></div>
       <details class="al-help"><summary>How to set up alerts</summary>
-        <p>Open the <code>.env</code> file in the rentals folder on the server PC and add these lines, then press Restart in Rentals Control:</p>
+        <p>Open the <code>.env</code> file in the rentals folder on the server PC (the folder with <code>start-rentals.bat</code>) and add these lines, then click <b>Restart the site</b> above. Windows tip: turn on View → Show → File name extensions and make sure the file is named <code>.env</code>, not <code>.env.txt</code> (Notepad adds <code>.txt</code> unless "Save as type" is set to All files).</p>
         <pre>SMTP_HOST=smtp.gmail.com
 SMTP_PORT=465
 SMTP_USER=your-email@gmail.com
@@ -712,7 +712,7 @@ ALERT_TO=your-email@gmail.com, 3035550100@vtext.com
 DAILY_SUMMARY_AT=07:30</pre>
         <p><code>DAILY_SUMMARY_AT</code> is the time of the morning summary (this PC's clock). Use <code>off</code> to turn it off.</p>
         <p>Gmail and Outlook need an <b>app password</b> (made in your account's security settings), not your normal password. Outlook/Office 365: <code>smtp.office365.com</code>, port <code>587</code>.</p>
-        <p>To get alerts as texts, add your phone's email-to-text address to <code>ALERT_TO</code> (separated by a comma). Phones get a short text with the name, number and vehicle; email addresses get the full details: Verizon <code>number@vtext.com</code>, AT&amp;T <code>number@txt.att.net</code>, T-Mobile <code>number@tmomail.net</code>. Separate addresses with commas.</p>
+        <p>To get alerts as texts, add your phone's email-to-text address to <code>ALERT_TO</code> (separated by a comma). Phones get a short text with the name, number and vehicle; email addresses get the full details: Verizon <code>number@vtext.com</code>, T-Mobile <code>number@tmomail.net</code>. Separate addresses with commas.</p>
       </details>
     </div>
 
