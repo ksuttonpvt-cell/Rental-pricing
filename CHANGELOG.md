@@ -2,6 +2,10 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 2.5.0 (Dec 26, 2026)
+- Google Search Console verification file added (google164189edfcc1a2cc.html), so Google can
+  confirm the site belongs to the owner.
+
 ## 2.4.1 (Dec 26, 2026)
 - Fix: alert help no longer suggests AT&T email-to-text (AT&T shut it down in 2025), and warns
   that Windows Notepad can save the settings file as .env.txt, which the site can't read.
