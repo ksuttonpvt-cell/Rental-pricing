@@ -2,6 +2,12 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 2.6.0 (Dec 26, 2026)
+- Lead alerts shows which settings file the site reads, whether it was found, which setting names
+  are in it (never values), and the PC the site runs on.
+- The settings file is read again whenever Lead alerts is opened or tested (no restart needed),
+  and files saved by Notepad as "Unicode" are read correctly.
+
 ## 2.5.1 (Dec 26, 2026)
 - Fix: settings in .env (like email alerts) switched off after an automatic update or restart,
   because the site kept the old values from when start-rentals.bat first started. The site now

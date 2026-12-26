@@ -1721,6 +1721,12 @@
         $("al-status").innerHTML += `<br><span class="muted">Signs in as <b>${R.esc(a.user || "(no SMTP_USER)")}</b>, sends from <b>${R.esc(a.from)}</b>, through <b>${R.esc(a.host)}:${R.esc(String(a.port))}</b>.</span>`
           + (l ? `<br><span class="muted">Last alert ${R.esc(new Date(l.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }))}: ${l.ok ? `accepted by the email server${(l.replies || []).length ? ` (its answer: ${R.esc(l.replies.join(" · "))})` : ""}` : `<b class="k-off">not sent</b>: ${R.esc(l.error || "")}`}</span>` : "");
       }
+      if (a.env) {
+        const e = a.env, want = ["SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "SMTP_FROM", "ALERT_TO"];
+        const have = new Set(e.keys), missing = want.filter(k => !have.has(k));
+        $("al-status").innerHTML += `<br><span class="muted">Settings file: <code>${R.esc(e.file)}</code>: ${e.found ? `found${e.keys.length ? `, with ${R.esc(e.keys.join(", "))}` : ", but no settings in it"}` : "<b class=\"k-off\">not found</b>"}.${e.note ? ` ${R.esc(e.note)}.` : ""}${e.found && missing.length ? ` <b>Missing or blank: ${R.esc(missing.join(", "))}.</b>` : ""}</span>`
+          + `<br><span class="muted">Running on the PC named <b>${R.esc(a.pc || "?")}</b> since ${R.esc(new Date(a.startedAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }))}.</span>`;
+      }
       $("al-test").disabled = !a.configured; $("sum-send").disabled = !a.configured;
       const s = a.summary || {};
       $("sum-status").innerHTML = !a.configured ? `<span class="muted">Turns on with the alerts.</span>`

@@ -18,17 +18,35 @@ const { createBackups } = require("./src/backup");
 // Settings can live in a .env file next to this one (see .env.example).
 const ENV_FILE = path.join(__dirname, ".env");
 // The file always wins over settings handed down by start-rentals.bat's supervisor, which reads the
-// file only once when it starts: otherwise a restart (after an update, or the Restart button) kept
-// the old values and changes to .env (like email alerts) seemed to switch off by themselves.
-if (fs.existsSync(ENV_FILE)) {
+// file only once when it starts. It's read again whenever Lead alerts is opened or tested, so edits
+// work without a restart. envInfo (names only, never values) is shown in Staff → Server → Lead alerts.
+const envInfo = { file: ENV_FILE, found: false, keys: [], note: "", readAt: null };
+function loadEnv() {
+  envInfo.readAt = new Date().toISOString(); envInfo.note = "";
+  if (!fs.existsSync(ENV_FILE)) {
+    envInfo.found = false; envInfo.keys = [];
+    const near = (() => { try { return fs.readdirSync(__dirname).filter(f => /^\.env|env\.txt$|^env$/i.test(f) && f !== ".env.example"); } catch { return []; } })();
+    if (near.length) envInfo.note = `No file named exactly ".env" here, but found: ${near.join(", ")}`;
+    return;
+  }
   try {
-    const text = fs.readFileSync(ENV_FILE, "utf8"), util = require("util");
+    const buf = fs.readFileSync(ENV_FILE);
+    // Notepad's "Unicode" is UTF-16; a byte-order mark can start any of them.
+    let text = buf[0] === 0xFF && buf[1] === 0xFE ? buf.toString("utf16le") : buf[0] === 0xFE && buf[1] === 0xFF ? Buffer.from(buf.subarray(2)).swap16().toString("utf16le") : buf.toString("utf8");
+    text = text.replace(/^\uFEFF/, "").replace(/\u0000/g, "");
+    const util = require("util");
     const parsed = typeof util.parseEnv === "function" ? util.parseEnv(text) : Object.fromEntries(text.split(/\r?\n/)
       .map(l => /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(l)).filter(Boolean)
       .map(m => [m[1], m[2].replace(/^(["'])(.*)\1$/, "$2").replace(/\s+#.*$/, "")]));
-    for (const [k, v] of Object.entries(parsed)) if (k !== "RENTALS_SUPERVISED") process.env[k] = v;
-  } catch (e) { console.error("Could not read .env:", e.message); }
+    envInfo.found = true; envInfo.keys = [];
+    for (const [k, v] of Object.entries(parsed)) {
+      if (k === "RENTALS_SUPERVISED") continue;
+      process.env[k] = String(v).replace(/\r$/, "").trim();
+      envInfo.keys.push(process.env[k] ? k : `${k} (blank)`);
+    }
+  } catch (e) { envInfo.found = true; envInfo.note = "Couldn't read it: " + e.message; console.error("Could not read .env:", e.message); }
 }
+loadEnv();
 
 const PORT = Number(process.env.PORT) || 3002;
 const HOST = process.env.HOST || "0.0.0.0";
@@ -1476,7 +1494,7 @@ async function handle(req, res) {
         const q = url.searchParams;
         return json(res, 200, { lines: logbook.recent({ after: Number(q.get("after")) || 0, level: q.get("level") || "", q: q.get("q") || "", limit: q.get("limit") || 500 }) });
       }
-      if (what === "alerts" && m === "GET") return json(res, 200, leadAlerts.status());
+      if (what === "alerts" && m === "GET") { loadEnv(); return json(res, 200, Object.assign(leadAlerts.status(), { env: envInfo, pc: require("os").hostname(), startedAt: STARTED_AT })); }
       if (what === "dealerware" && m === "GET") return json(res, 200, { ...dealerware.status(), key: dealerware.key() });
       if (what === "dealerware/key" && m === "POST") {
         if (dealerware.status().fromEnv) return json(res, 400, { error: "from_env", message: "The password is set by DEALERWARE_KEY in .env. Change it there." });
@@ -1514,6 +1532,7 @@ async function handle(req, res) {
         return json(res, r.ok ? 200 : 400, Object.assign(leadAlerts.status(), r.ok ? {} : { error: "alert_failed", message: r.error }));
       }
       if (what === "test-alert" && m === "POST") {
+        loadEnv();
         const r = await leadAlerts.send("Test: rental lead alerts are working", `This is a test alert from the rentals website, sent by ${user}.\nNew requests from the website and kiosks will arrive like this.`, "Test: rental lead texts are working. New requests will arrive like this.");
         return json(res, r.ok ? 200 : 400, Object.assign(leadAlerts.status(), r.ok ? {} : { error: "alert_failed", message: r.error }));
       }
