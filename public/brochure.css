@@ -146,3 +146,8 @@ html.look-toyota .b-rat { font-weight: 800; letter-spacing: .02em; }
 html.look-toyota .b-h::before { transform: none; width: 4px; }
 html.look-toyota .b-from { transform: none; border-radius: 6px; }
 html.look-toyota .ba { border-radius: 999px; }
+
+/* Price notice (Business info → Price notice); a border so it shows even when printed without backgrounds */
+.b-notice { margin-top: 8px; padding: 7px 12px; border: 1.5px solid #d4a017; border-radius: 6px; background: #fff8e1; color: #5c4400; font-weight: 700; font-size: 12.5px; line-height: 1.35; }
+.b-notice::before { content: "Note: "; }
+.b-notice[hidden] { display: none; }

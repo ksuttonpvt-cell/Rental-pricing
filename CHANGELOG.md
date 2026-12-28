@@ -2,6 +2,9 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 2.8.0 (Dec 28, 2026)
+- The price notice also shows on the brochure (on screen and printed), right under the prices.
+
 ## 2.7.0 (Dec 28, 2026)
 - Price notice (Business info → Price notice): a yellow note above the prices, under every
   estimate total and on the kiosk, in English and Spanish, with an optional last day. Turned on

@@ -66,6 +66,8 @@
     const disc = Number(set.weeklyDiscount) || 0;
     // Only mention weekly savings when at least one price here actually has a weekly rate.
     const weekly = items.some(({ it }) => R.rates(it, set).week !== null);
+    // Price notice from Business info (e.g. while switching rental systems), printed too.
+    { const n = R.priceNoticeOf(set, "en"); $("b-notice").hidden = !n; $("b-notice").textContent = n; }
     $("b-weekly").textContent = disc && weekly ? `Weekly savings: ${disc}% off seven daily rates  ·  No mileage fee` : "No mileage fee";
 
     const why = (c && (c.benefits.length ? c.benefits : c.why)) || MAIN_WHY;
