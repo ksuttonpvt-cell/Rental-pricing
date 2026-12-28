@@ -601,7 +601,7 @@
   // top of the prices, under every estimate total and on the kiosk. "" when blank or past its last day.
   function priceNoticeOf(st, lang) {
     const s = st || {}, text = lang === "es" && s.priceNoticeEs ? s.priceNoticeEs : s.priceNotice;
-    if (!text) return "";
+    if (!text || s.priceNoticeOff) return "";
     if (s.priceNoticeUntil && storeNow().iso > s.priceNoticeUntil) return "";
     return String(text);
   }

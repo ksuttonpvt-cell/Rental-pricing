@@ -320,6 +320,8 @@
     const perks = [K.perkMiles && t("perkMiles"), K.perkShuttle && t("perkShuttle", { miles }), K.perkTaxes && t("perkTaxes")].filter(Boolean);
     $("d-perks").innerHTML = perks.map(x => `<li>${R.esc(x)}</li>`).join("");
     $("d-perks").hidden = !K.showPerks || !perks.length;
+    // Price notice from Business info (e.g. while switching rental systems), in the screen's language.
+    { const n = R.priceNoticeOf(settings(), lang); $("d-welcome-notice").hidden = !n; $("d-welcome-notice").textContent = n; }
     document.querySelector('[data-go="question"]').hidden = !K.showQuestion;
     // Requests switched off in staff → Server: nothing can be sent, so the kiosk only offers a call.
     const off = st.requestsOn === false;

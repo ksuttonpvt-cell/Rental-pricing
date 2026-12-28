@@ -192,3 +192,9 @@ html.look-toyota .d-progress i.on { background: #eb0a1e; }
 }
 
 .d-notice { display: block; margin-top: 8px; font-weight: 700; color: #8a6100; }
+
+/* Price notice on the welcome screen */
+.d-welcome-notice { margin: 16px 0 0; padding: 14px 18px 14px 52px; border-radius: 14px; background: #fff8e1; border: 2px solid #f2cf6b; color: #5c4400; font-weight: 700; font-size: 18px; line-height: 1.4; position: relative; }
+.d-welcome-notice::before { content: "!"; position: absolute; left: 16px; top: 14px; width: 24px; height: 24px; border-radius: 50%; background: #e0a800; color: #fff; font-weight: 800; font-size: 15px; display: grid; place-items: center; }
+.d-welcome-notice[hidden] { display: none; }
+@media (max-width: 520px) { .d-welcome-notice { font-size: 15px; } }

@@ -876,7 +876,7 @@ function cleanSite(input, version) {
     // Link to the dealership's Rent A Toyota page at the top of the website ("" hides it).
     ...(s.dealerUrl === undefined ? {} : { dealerUrl: /^https:\/\/[^\s"<>]+$/.test(str(s.dealerUrl, 300)) ? str(s.dealerUrl, 300) : "" }),
     // Price notice on the website and kiosk (e.g. "prices may not be exact while we switch systems").
-    priceNotice: str(s.priceNotice, 300), priceNoticeEs: str(s.priceNoticeEs, 360),
+    priceNotice: str(s.priceNotice, 300), priceNoticeEs: str(s.priceNoticeEs, 360), priceNoticeOff: s.priceNoticeOff === true,
     priceNoticeUntil: /^\d{4}-\d{2}-\d{2}$/.test(str(s.priceNoticeUntil, 10)) ? str(s.priceNoticeUntil, 10) : "",
     promos: (Array.isArray(s.promos) ? s.promos : []).slice(0, 200).map(cleanPromo).filter(Boolean),
     groups: (Array.isArray(s.groups) ? s.groups : []).slice(0, 30).map(cleanGroup).filter(Boolean),
