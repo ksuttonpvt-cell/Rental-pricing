@@ -359,6 +359,23 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time (asked for by the owner, Dec 28 2026): moving from Logitrac to Dealerware, so customers are
+// told prices may not be exact. Turned off by clearing Business info → Price notice.
+{
+  const marker = path.join(DATA_DIR, ".price-notice-dealerware-1");
+  if (site && site.settings && !fs.existsSync(marker)) {
+    if (!site.settings.priceNotice) {
+      Object.assign(site.settings, {
+        priceNotice: "We're switching to a new rental system, so prices shown here may not be exact right now. We'll confirm your final price before you rent.",
+        priceNoticeEs: "Estamos cambiando a un nuevo sistema de rentas, así que los precios que ve aquí podrían no ser exactos por ahora. Le confirmaremos el precio final antes de rentar.",
+      });
+      site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+      console.log("Turned on the price notice (switching rental systems).");
+    }
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time (asked for by the owner): a banner link to the Sundance page, shown until the festival ends.
 {
   const marker = path.join(DATA_DIR, ".sundance-banner-1");
@@ -858,6 +875,9 @@ function cleanSite(input, version) {
     // Specials (Staff → Specials): timed deals on vehicles. See promosOf in public/shared.js.
     // Link to the dealership's Rent A Toyota page at the top of the website ("" hides it).
     ...(s.dealerUrl === undefined ? {} : { dealerUrl: /^https:\/\/[^\s"<>]+$/.test(str(s.dealerUrl, 300)) ? str(s.dealerUrl, 300) : "" }),
+    // Price notice on the website and kiosk (e.g. "prices may not be exact while we switch systems").
+    priceNotice: str(s.priceNotice, 300), priceNoticeEs: str(s.priceNoticeEs, 360),
+    priceNoticeUntil: /^\d{4}-\d{2}-\d{2}$/.test(str(s.priceNoticeUntil, 10)) ? str(s.priceNoticeUntil, 10) : "",
     promos: (Array.isArray(s.promos) ? s.promos : []).slice(0, 200).map(cleanPromo).filter(Boolean),
     groups: (Array.isArray(s.groups) ? s.groups : []).slice(0, 30).map(cleanGroup).filter(Boolean),
     discountStack: s.discountStack === true, // a group discount on top of a special (owner's default: one per rental)

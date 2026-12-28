@@ -190,3 +190,5 @@ html.look-toyota .d-progress i.on { background: #eb0a1e; }
   .d-name { flex: 1 1 150px; }
   .d-lang { margin-left: auto; }
 }
+
+.d-notice { display: block; margin-top: 8px; font-weight: 700; color: #8a6100; }

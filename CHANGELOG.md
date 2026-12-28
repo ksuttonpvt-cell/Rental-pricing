@@ -2,6 +2,12 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 2.7.0 (Dec 28, 2026)
+- Price notice (Business info → Price notice): a yellow note above the prices, under every
+  estimate total and on the kiosk, in English and Spanish, with an optional last day. Turned on
+  once for the move to Dealerware: "prices shown here may not be exact right now; we'll confirm
+  your final price before you rent."
+
 ## 2.6.0 (Dec 26, 2026)
 - Lead alerts shows which settings file the site reads, whether it was found, which setting names
   are in it (never values), and the PC the site runs on.

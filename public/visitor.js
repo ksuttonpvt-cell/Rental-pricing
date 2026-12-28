@@ -508,6 +508,8 @@
       mount.appendChild(el);
     });
     drawPromoBar(view, st);
+    { const n = R.priceNoticeOf(st, window.SiteLang === "es" ? "es" : "en");
+      for (const id of ["price-notice", "est-notice"]) { const el = $(id); if (el) { el.hidden = !n; el.textContent = n; } } }
     mount.querySelectorAll("[data-quote-from]").forEach(b => b.addEventListener("click", () => {
       builder.quoteDates(b.dataset.quoteFrom, b.dataset.from, R.addDaysIso(b.dataset.from, 3));
       $("estimate").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });

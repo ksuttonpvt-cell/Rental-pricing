@@ -122,6 +122,7 @@
     const q = priced(); if (!q) return;
     $("d-total-what").textContent = `${q.f.item.name} · ${DAYS[lang](q.days)}`;
     $("d-total").textContent = R.fmt(q.p.total);
+    { const n = R.priceNoticeOf(settings(), lang); $("d-notice").hidden = !n; $("d-notice").textContent = n; }
     const promo = q.p.promo && R.promosFit(site, slug, q.f.item).find(x => x.id === q.p.promo);
     $("d-total-more").textContent = q.asked > R.MAX_DAYS || s.clamped ? t("maxDays", { max: R.MAX_DAYS })
       : promo ? (lang === "es" ? `Incluye el especial ${promo.nameEs || promo.name}: ahorra ${R.fmt(q.p.saved)}` : `Includes the ${promo.name} special: you save ${R.fmt(q.p.saved)}`) : "";
