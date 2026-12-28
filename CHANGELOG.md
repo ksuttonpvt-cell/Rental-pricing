@@ -2,6 +2,11 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 2.9.1 (Dec 28, 2026)
+- Fix: the Specials form (and the Dealerware message list) had a white background in the dark
+  Staff theme, so labels were nearly invisible. They follow the theme now, and the deal menu
+  shows its full wording.
+
 ## 2.9.0 (Dec 28, 2026)
 - The price notice also shows on the kiosk welcome screen (English and Spanish).
 - "Show the price notice" on/off switch in Business info: hides it everywhere (website, kiosk,
