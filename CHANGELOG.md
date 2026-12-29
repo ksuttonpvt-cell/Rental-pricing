@@ -2,6 +2,13 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.0.0 (Dec 29, 2026)
+- New: "Partner with us" sign-up for businesses (rentalsaroundtown.com/partner, and in Spanish).
+  Body shops, repair shops, hotels, travel agents and others ask to become rental partners; staff
+  get an alert, and Approve in Staff → Partner pages makes the business's page with its
+  category's prices, plus its brochure, QR code, sign and kiosk page.
+- "Partner with us" box near the bottom of the main page, and a footer link.
+
 ## 2.12.0 (Dec 29, 2026)
 - Repair shop rate to $37.00/day (was $34.99), the same as body shops.
 
