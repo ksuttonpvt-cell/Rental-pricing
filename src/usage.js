@@ -1,6 +1,7 @@
 // Anonymous usage counts for the weekly website review.
-// Counts page views per day, per page and per device type. Nothing about the visitor is kept:
-// no IP address, no cookie, no name. Bots, link previews and automated browsers are not counted.
+// Counts page views per day, per page and per device type, and what each visit looked at and pressed
+// (under a random number the browser forgets when the tab closes, kept 90 days in visits.json).
+// Nothing says who the visitor is: no IP address, no cookie, no name, no link to a request. Bots, link previews and automated browsers are not counted.
 // The summary (with request totals, also without customer details) is only given out with the
 // report key, which the server makes on first start and admins can see in staff → Server.
 "use strict";
@@ -17,11 +18,23 @@ module.exports = function usage(dataDir, Rates) {
   let data = { days: {} };
   try { data = JSON.parse(fs.readFileSync(file, "utf8")); if (!data.days) data = { days: {} }; } catch {}
   let dirty = false;
+  const visitFile = path.join(dataDir, "visits.json"), VISIT_DAYS = 90, VISITS_A_DAY = 3000, STEPS_EACH = 80;
+  let visits = new Map(), visitsDirty = false;
+  try { for (const v of JSON.parse(fs.readFileSync(visitFile, "utf8")).visits || []) if (v && v.id) visits.set(v.id, v); } catch {}
 
   // Day in the server's own time zone (the dealership's PC), as YYYY-MM-DD.
   const dayOf = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
 
+  function saveVisits() {
+    if (!visitsDirty) return;
+    visitsDirty = false;
+    const cut = new Date(Date.now() - VISIT_DAYS * 86400e3).toISOString();
+    for (const [id, v] of visits) if (v.at < cut) visits.delete(id);
+    try { const tmp = visitFile + ".tmp"; fs.writeFileSync(tmp, JSON.stringify({ visits: [...visits.values()] })); fs.renameSync(tmp, visitFile); }
+    catch (e) { visitsDirty = true; console.error("Could not save visits:", e.message); }
+  }
   function save() {
+    saveVisits();
     if (!dirty) return;
     dirty = false;
     const keys = Object.keys(data.days).sort();
@@ -78,6 +91,27 @@ module.exports = function usage(dataDir, Rates) {
     const device = /iPad|Tablet/i.test(ua) ? "tablet" : /Mobi|Android|iPhone/i.test(ua) ? "phone" : "computer";
     d.devices[device] = (d.devices[device] || 0) + 1;
     dirty = true;
+  }
+
+  // One visit from start to finish: { v: its random number, what: "view" | "tap" | "step" | "left", ... }.
+  // The website only (a kiosk is one tablet for everybody). Starts with a page view.
+  function visit(req, b, what, name, page, opt = {}) {
+    const ua = String(req.headers["user-agent"] || "");
+    if (!ua || BOT.test(ua) || opt.staff || !/^[a-f0-9]{16}$/.test(String(b.v || "")) || !/^page:[a-z0-9-]{1,40}$/.test(page)) return false;
+    const now = new Date().toISOString(); let v = visits.get(b.v);
+    if (!v) {
+      if (what !== "view") return false;
+      const day = dayOf(now); let n = 0; for (const x of visits.values()) if (dayOf(x.at) === day) n++;
+      if (n >= VISITS_A_DAY) return false;
+      const ref = /^[a-z0-9.-]{1,100}$/i.test(String(b.ref || "")) ? `https://${b.ref}/` : "";
+      v = { id: b.v, at: now, last: now, source: sourceOf({ headers: { referer: ref } }, b.src, opt.host) || "Direct (typed, bookmark or app)", device: /iPad|Tablet/i.test(ua) ? "tablet" : /Mobi|Android|iPhone/i.test(ua) ? "phone" : "computer", lang: b.lang === "es" ? "es" : "en", steps: [] };
+      visits.set(b.v, v);
+    }
+    v.last = now;
+    // [seconds since the visit began, what, name, page]
+    if (what !== "left" && v.steps.length < STEPS_EACH) v.steps.push([Math.round((new Date(now) - new Date(v.at)) / 1000), what, name, page]);
+    visitsDirty = true;
+    return true;
   }
 
   // Taps on buttons that matter (Call, Start your rental, compare...), per page. Same privacy rules.
@@ -196,5 +230,5 @@ module.exports = function usage(dataDir, Rates) {
     };
   }
 
-  return { view, tap, step, summary, key, newKey, keyOk, save };
+  return { view, tap, step, visit, summary, key, newKey, keyOk, save };
 };

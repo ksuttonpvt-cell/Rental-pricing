@@ -6,7 +6,8 @@
   const slug = location.pathname.replace(/^\/es(?=\/|$)/i, "").replace(/^\/+|\/+$/g, "").toLowerCase();
   // A link tag (?src=qr, ?src=gbp...) has done its job once the page is counted: take it out of the
   // address bar so it isn't copied along when someone shares the page.
-  try { const u = new URL(location.href); if (u.searchParams.has("src")) { u.searchParams.delete("src"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); } } catch {}
+  let cameFrom = ""; // the ?src= tag of the link that brought them (qr, flyer...)
+  try { const u = new URL(location.href); if (u.searchParams.has("src")) { cameFrom = u.searchParams.get("src") || ""; u.searchParams.delete("src"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); } } catch {}
 
   const PREVIEW_PAGE = new URLSearchParams(location.search).get("preview") === "1";
   /* Estimate: one vehicle and one rental length. The vehicle button opens a window comparing every
@@ -830,6 +831,7 @@
   /* Where visitors drop off (anonymous, once per visit): landed → saw prices → priced a vehicle →
      opened the request form → sent it; "contact" = tapped call or text instead. */
   function step(name) { R.trackStep(`page:${slug || "main"}`, name); }
+  R.trackVisit(`page:${slug || "main"}`, /^\/es(\/|$)/.test(location.pathname) ? "es" : "en", cameFrom);
   step("landed");
   document.addEventListener("click", e => {
     const el = e.target.closest && e.target.closest("a, button, select, input"); if (!el) return;

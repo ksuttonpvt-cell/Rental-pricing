@@ -851,13 +851,33 @@
     { name: "National", url: "https://www.nationalcar.com" },
   ];
 
+  /* A random number for this visit, so its pages and taps stay in order. It says nothing about who the
+     visitor is, the browser forgets it when the tab closes, and there is none if the browser asks not
+     to be tracked. Website pages only: a kiosk is one tablet for everybody. */
+  function visitId(page) {
+    if (!/^page:/.test(page) || navigator.globalPrivacyControl || navigator.doNotTrack === "1") return "";
+    try {
+      let v = sessionStorage.getItem("rt_visit");
+      if (!v) { v = [...crypto.getRandomValues(new Uint8Array(8))].map(n => n.toString(16).padStart(2, "0")).join(""); sessionStorage.setItem("rt_visit", v); }
+      return v;
+    } catch { return ""; }
+  }
+  function trackVisit(page, lang, src) {
+    if (typeof document === "undefined" || /[?&]preview=1/.test(location.search)) return;
+    const v = visitId(page); if (!v) return;
+    const send = what => { try { const body = new Blob([JSON.stringify({ page, v, ...what })], { type: "application/json" }); if (navigator.sendBeacon) navigator.sendBeacon("/api/usage/visit", body); } catch {} };
+    let ref = ""; try { ref = document.referrer ? new URL(document.referrer).hostname : ""; } catch {}
+    send({ ref, src: String(src || "").slice(0, 40), lang });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") send({ left: true }); });
+  }
+
   /* Anonymous tap counting for the weekly review (browser only). Each page passes its own map of
      CSS selectors → button names; phone links count as "call" everywhere. Never in previews. */
   function trackTaps(page, map) {
     if (typeof document === "undefined" || /[?&]preview=1/.test(location.search)) return;
     const send = key => {
       try {
-        const body = new Blob([JSON.stringify({ page, key })], { type: "application/json" });
+        const body = new Blob([JSON.stringify({ page, key, v: visitId(page) || undefined })], { type: "application/json" });
         if (!(navigator.sendBeacon && navigator.sendBeacon("/api/usage/tap", body))) fetch("/api/usage/tap", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
       } catch {}
     };
@@ -1061,11 +1081,11 @@
     if (typeof document === "undefined" || /[?&]preview=1/.test(location.search)) return;
     try { const k = `rt_step_${page}_${name}`; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch { return; }
     try {
-      const body = new Blob([JSON.stringify({ page, step: name })], { type: "application/json" });
+      const body = new Blob([JSON.stringify({ page, step: name, v: visitId(page) || undefined })], { type: "application/json" });
       if (!(navigator.sendBeacon && navigator.sendBeacon("/api/usage/step", body))) fetch("/api/usage/step", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
     } catch {}
   }
-  const api = { priceNoticeOf, dealerUrlOf, DEALER_URL, groupsOf, groupDisc, promosFit, promoApplies, promosOf, promoState, promoDaily, promoDeal, promoEnds, promosOn, promoFor, freeToday, stampOf, bannerLinkOf, bannerHtml, eventOf, dateHours, marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { priceNoticeOf, dealerUrlOf, DEALER_URL, groupsOf, groupDisc, promosFit, promoApplies, promosOf, promoState, promoDaily, promoDeal, promoEnds, promosOn, promoFor, freeToday, stampOf, bannerLinkOf, bannerHtml, eventOf, dateHours, marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, trackVisit, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

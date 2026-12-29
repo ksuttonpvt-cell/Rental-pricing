@@ -1216,14 +1216,26 @@ async function handle(req, res) {
       const b = await readBody(req, 500);
       const page = str(b.page, 60), slug = page.split(":")[1];
       if (slug !== "main" && !Rates.partnerOf(site, slug)) return json(res, 200, { ok: false });
-      return json(res, 200, { ok: usage.step(req, page, str(b.step, 20), { staff: staffBrowser(req) }) });
+      const ok = usage.step(req, page, str(b.step, 20), { staff: staffBrowser(req) });
+      if (ok && b.step !== "landed") usage.visit(req, b, "step", str(b.step, 20), page, { staff: staffBrowser(req) });
+      return json(res, 200, { ok });
     }
     if (p === "/api/usage/tap" && m === "POST") {
       if (limited("tap:" + clientIp(req), 200, 3600e3)) return json(res, 200, { ok: false });
       const b = await readBody(req, 500);
       const page = str(b.page, 60), [kind, slug] = page.split(":");
       if (slug !== "main" && !Rates.partnerOf(site, slug)) return json(res, 200, { ok: false });
-      return json(res, 200, { ok: usage.tap(req, page, str(b.key, 20), { staff: staffBrowser(req) }) });
+      const ok = usage.tap(req, page, str(b.key, 20), { staff: staffBrowser(req) });
+      if (ok) usage.visit(req, b, "tap", str(b.key, 20), page, { staff: staffBrowser(req) });
+      return json(res, 200, { ok });
+    }
+    // A page opened, or the visitor leaving it: keeps one visit in order (see src/usage.js).
+    if (p === "/api/usage/visit" && m === "POST") {
+      if (limited("visit:" + clientIp(req), 200, 3600e3)) return json(res, 200, { ok: false });
+      const b = await readBody(req, 500);
+      const page = str(b.page, 60), slug = page.split(":")[1];
+      if (slug !== "main" && !Rates.partnerOf(site, slug)) return json(res, 200, { ok: false });
+      return json(res, 200, { ok: usage.visit(req, b, b.left ? "left" : "view", "", page, { staff: staffBrowser(req), host: req.headers.host }) });
     }
     // Unlock this tablet as the dealership kiosk.
     if (p === "/api/kiosk/unlock" && m === "POST") {

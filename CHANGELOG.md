@@ -2,6 +2,12 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.9.0 (Dec 29, 2026)
+- The website keeps each visit in order: where it came from, the pages opened, the buttons tapped, and
+  whether it ended in a request. You see them in Bloom. No cookies and no names: a visit is only a random
+  number, never linked to a request, deleted after 90 days. Staff browsers, kiosks and browsers that ask
+  not to be tracked are left out.
+
 ## 3.8.0 (Dec 29, 2026)
 - The Monday business report is a formatted email: the Corwin Toyota Boulder logo at the top, and
   each partner's logo next to its name in "Where the requests came from". A plain-text copy is
