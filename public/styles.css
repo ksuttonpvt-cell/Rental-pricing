@@ -1239,3 +1239,47 @@ html.look-toyota .brand.has-logo::before { content: none; display: none; }
 .rat-lock { display: inline-flex; align-items: center; gap: 7px; padding-left: 14px; border-left: 1px solid #ddd; font-size: 15px; font-weight: 700; color: #111; white-space: nowrap; letter-spacing: -.01em; }
 .rat-lock img { width: 24px; height: 24px; display: block; }
 @media (max-width: 420px) { .brand-logo { height: 26px; } .rat-lock { font-size: 13px; gap: 5px; padding-left: 10px; } .rat-lock img { width: 20px; height: 20px; } .brand.has-logo { gap: 10px; } }
+
+/* Staff → Server: "At a glance" and folded sections */
+.gl-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; margin: 14px 0 18px; }
+.gl-tile { text-align: left; display: grid; gap: 2px; padding: 12px 14px 12px 30px; position: relative; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); font: inherit; cursor: pointer; }
+.gl-tile:hover { border-color: var(--muted); }
+.gl-dot { position: absolute; left: 12px; top: 17px; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.gl-tile.good .gl-dot { background: #22a559; } .gl-tile.warn .gl-dot { background: #e0a800; } .gl-tile.bad .gl-dot { background: #e5484d; }
+.gl-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+.gl-tile b { font-size: 18px; line-height: 1.2; }
+.gl-tile small { font-size: 12px; color: var(--muted); }
+.gl-charts { display: grid; grid-template-columns: 1.6fr 1fr; gap: 14px; }
+@media (max-width: 900px) { .gl-charts { grid-template-columns: 1fr; } }
+.gl-chart { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--bg); }
+.gl-chart h3 { margin: 0 0 10px; font-size: 14px; }
+.gl-bars { display: flex; align-items: flex-end; gap: 4px; height: 130px; }
+.gl-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+.gl-bar { width: 100%; max-width: 26px; background: #6b8aa6; border-radius: 4px 4px 0 0; }
+:root.look-toyota .gl-bar { background: #8a8d91; }
+.gl-bar.err { background: #e5484d !important; }
+.gl-req { font-size: 11px; font-weight: 800; color: #eb0a1e; min-height: 14px; }
+.gl-col small { font-size: 10px; color: var(--muted); margin-top: 3px; }
+.gl-thin { gap: 1px; height: 130px; } .gl-thin .gl-bar { max-width: none; border-radius: 2px 2px 0 0; }
+.gl-key { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.gl-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.gl-key .k-views { background: #8a8d91; } .gl-key .k-req { background: #eb0a1e; } .gl-key .k-bad { color: #e5484d; }
+.gl-hint { font-size: 12px; margin: 12px 0 0; }
+.srv-fold { padding-top: 14px; padding-bottom: 14px; margin-bottom: 12px; }
+.srv-fold:not(.open) > :not(:first-child) { display: none !important; }
+.srv-fold-head { cursor: pointer; user-select: none; position: relative; padding-right: 30px; }
+.srv-fold-head h2 { margin: 0; font-size: 18px; }
+.srv-fold-head::after { content: ""; position: absolute; right: 6px; top: 50%; width: 9px; height: 9px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(45deg); transition: transform .15s; }
+.srv-fold.open .srv-fold-head::after { transform: translateY(-30%) rotate(-135deg); }
+.srv-fold.open { padding-top: 20px; padding-bottom: 22px; }
+.srv-fold.open .srv-fold-head { margin-bottom: 12px; }
+h2.srv-fold-head { margin-bottom: 0; }
+.srv-fold h2, h2.srv-fold-head { font-size: 18px; font-family: inherit; letter-spacing: 0; }
+@media (max-width: 560px) {
+  .gl-tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .gl-tile { padding: 10px 10px 10px 24px; }
+  .gl-dot { left: 9px; top: 15px; width: 8px; height: 8px; }
+  .gl-tile b { font-size: 16px; }
+  .gl-tile small, .gl-label { font-size: 11px; }
+  .gl-bars { height: 100px; }
+}

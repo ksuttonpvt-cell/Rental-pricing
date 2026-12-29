@@ -2099,7 +2099,75 @@
     try { await navigator.clipboard.writeText(text); say($("dw-out"), "Copied. Paste it to Claude (it holds no customer details).", true); } catch { prompt("Copy this:", text); }
   });
 
+  /* Server tab: "At a glance" tiles and charts, and every other section folded to one line
+     (open/closed is remembered on this device). */
+  const GL_OPEN_KEY = "srvOpen";
+  function setupServerFolds() {
+    const panel = document.querySelector('[data-panel="server"]');
+    if (panel.dataset.folds) return; panel.dataset.folds = "1";
+    let open = []; try { open = JSON.parse(localStorage.getItem(GL_OPEN_KEY) || "[]"); } catch {}
+    panel.querySelectorAll(":scope > .panel:not(.srv-glance)").forEach((p, i) => {
+      const head = p.firstElementChild, h = p.querySelector("h2"); if (!head || !h) return;
+      const key = (p.id || h.textContent.trim()).slice(0, 60);
+      p.classList.add("srv-fold"); p.dataset.fold = key; head.classList.add("srv-fold-head");
+      head.setAttribute("role", "button"); head.tabIndex = 0;
+      if (open.includes(key)) p.classList.add("open");
+      head.setAttribute("aria-expanded", p.classList.contains("open"));
+      const toggle = e => {
+        if (e && e.target.closest("button, a, input, select, label") && e.target !== head) return;
+        p.classList.toggle("open"); head.setAttribute("aria-expanded", p.classList.contains("open"));
+        const now = [...panel.querySelectorAll(".srv-fold.open")].map(x => x.dataset.fold);
+        try { localStorage.setItem(GL_OPEN_KEY, JSON.stringify(now)); } catch {}
+      };
+      head.addEventListener("click", toggle);
+      head.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+    });
+  }
+  function openFold(title) {
+    const p = [...document.querySelectorAll(".srv-fold")].find(x => (x.querySelector("h2") || {}).textContent.trim().startsWith(title)); if (!p) return;
+    if (!p.classList.contains("open")) p.firstElementChild.click();
+    p.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  async function drawGlance() {
+    const get = path => api(path).catch(() => null);
+    const [s, al, bk, dwS, us] = await Promise.all([get("/api/server/status"), get("/api/server/alerts"), get("/api/server/backups"), get("/api/server/dealerware"), get("/api/server/usage?days=14")]);
+    $("gl-when").textContent = `Updated ${new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
+    const tile = (cls, label, value, note, open) => `<button type="button" class="gl-tile ${cls}" data-open="${R.esc(open)}"><span class="gl-dot"></span><span class="gl-label">${R.esc(label)}</span><b>${value}</b><small>${note}</small></button>`;
+    const tiles = [];
+    if (s) {
+      const sw = s.switches, errs = s.logCounts.error;
+      tiles.push(tile(sw.visitorSiteOn && sw.requestsOn ? "good" : "bad", "Website", sw.visitorSiteOn ? (sw.requestsOn ? "On" : "On, requests off") : "Off", `Shuttle ${sw.shuttleOn ? "on" : "off"}`, "Website switches"));
+      tiles.push(tile("", "Version", R.esc(s.app ? "v" + s.app : "?"), s.updates.versionDate ? `Updated ${R.esc(ago(s.updates.versionDate))} ago` : (s.updates.enabled ? "Auto-updates on" : "Auto-updates off"), "Updates"));
+      tiles.push(tile(s.supervised ? "good" : "warn", "Running", R.esc(ago(s.startedAt)), s.supervised ? "Restarts by itself" : "No auto-restart", "Server status"));
+      tiles.push(tile(errs ? "bad" : "good", "Problems, last hour", `${errs} error${errs === 1 ? "" : "s"}`, `${s.logCounts.warn} warning${s.logCounts.warn === 1 ? "" : "s"}`, "Server log"));
+      tiles.push(tile(s.newRequests ? "warn" : "good", "Open requests", String(s.newRequests), `${s.sessions} staff logged in`, "Server status"));
+    }
+    if (al) tiles.push(tile(al.configured ? (al.last && !al.last.ok ? "bad" : "good") : "bad", "Lead alerts", al.configured ? "On" : "Off",
+      al.configured ? (al.last ? (al.last.ok ? `Last sent ${R.esc(ago(al.last.at))} ago` : "Last one failed") : "Nothing sent yet") : "Not set up", "Lead alerts"));
+    if (bk) { const last = (bk.backups || [])[0]; const old = last && Date.now() - new Date(last.at) > 36 * 3600e3;
+      tiles.push(tile(!last || old ? "bad" : bk.copy && bk.copy.on ? "good" : "warn", "Backups", last ? `${R.esc(ago(last.at))} ago` : "None yet", bk.copy && bk.copy.on ? "Copy off this PC: on" : "Only on this PC", "Backups")); }
+    if (dwS) tiles.push(tile(dwS.ready ? (dwS.received ? "good" : "warn") : "", "Dealerware", dwS.ready ? (dwS.received ? `${dwS.received} message${dwS.received === 1 ? "" : "s"}` : "Waiting") : "Not set up", dwS.lastAt ? `Last ${R.esc(ago(dwS.lastAt))} ago` : "No messages yet", "Dealerware connection"));
+    if (us) tiles.push(tile("", "Visitors, 14 days", String(us.views.total), `${us.requests.from.website} website requests`, "Website visitors"));
+    $("gl-tiles").innerHTML = tiles.join("");
+    // Daily chart: page views as bars, website requests as red dots on top.
+    if (us && us.views.byDay.length) {
+      const rows = us.views.byDay.slice(-14), max = Math.max(1, ...rows.map(r => r.views));
+      $("gl-days").innerHTML = `<div class="gl-bars">${rows.map(r => { const d = R.parseDate(r.date);
+        return `<div class="gl-col" title="${R.esc(d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }))}: ${r.views} views, ${r.requests} requests">
+          <span class="gl-req">${r.requests ? r.requests : ""}</span><span class="gl-bar" style="height:${Math.max(3, Math.round(r.views / max * 100))}%"></span>
+          <small>${d.getUTCDate()}</small></div>`; }).join("")}</div>
+        <p class="gl-key"><span><i class="k-views"></i>Page views</span><span><i class="k-req"></i>Requests (number above the bar)</span></p>`;
+    } else $("gl-days").innerHTML = `<p class="muted">No visits counted yet.</p>`;
+    if (s && s.traffic.length) {
+      const max = Math.max(1, ...s.traffic.map(t => t.n));
+      $("gl-hour").innerHTML = `<div class="gl-bars gl-thin">${s.traffic.map(t => `<div class="gl-col" title="${new Date(t.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}: ${t.n} visits${t.errors ? `, ${t.errors} errors` : ""}"><span class="gl-bar ${t.errors ? "err" : ""}" style="height:${t.n ? Math.max(4, Math.round(t.n / max * 100)) : 0}%"></span></div>`).join("")}</div>
+        <p class="gl-key"><span>${s.lastHour.requests} visits</span><span>Average answer ${s.lastHour.avgMs} ms</span>${s.lastHour.errors ? `<span class="k-bad">${s.lastHour.errors} errors</span>` : ""}</p>`;
+    } else $("gl-hour").innerHTML = `<p class="muted">No traffic in the last hour.</p>`;
+  }
+  $("gl-tiles").addEventListener("click", e => { const t = e.target.closest("[data-open]"); if (t) openFold(t.dataset.open); });
+
   function openServerTab() {
+    setupServerFolds(); drawGlance();
     loadDealerware();
     loadVisitors();
     loadAlerts();
@@ -2108,6 +2176,7 @@
     srvTimer = setInterval(() => {
       if ($("app-view").hidden || document.querySelector('[data-panel="server"]').hidden) { clearInterval(srvTimer); return; }
       loadServer(); loadLog(false);
+      if (Date.now() - (window.__glAt || 0) > 30000) { window.__glAt = Date.now(); drawGlance(); }
     }, 5000);
   }
 

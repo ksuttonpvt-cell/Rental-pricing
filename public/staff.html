@@ -580,6 +580,15 @@
 
   <!-- Server -->
   <section data-panel="server" hidden>
+    <div class="panel srv-glance" id="srv-glance">
+      <div class="section-head" style="margin:0"><h2>At a glance</h2><span class="muted" id="gl-when"></span></div>
+      <div class="gl-tiles" id="gl-tiles"></div>
+      <div class="gl-charts">
+        <div class="gl-chart"><h3>Visits and requests, last 14 days</h3><div id="gl-days"></div></div>
+        <div class="gl-chart"><h3>Traffic, last hour</h3><div id="gl-hour"></div></div>
+      </div>
+      <p class="muted gl-hint">Tap a tile or a section title below to open it.</p>
+    </div>
     <div class="panel">
       <h2>Website visitors</h2>
       <p class="intro">Anonymous counts: no names, addresses or cookies about customers. Bots and any browser that has logged in here (staff) aren't counted. Where visitors came from is counted from Dec 22, 2026.</p>
