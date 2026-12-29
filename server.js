@@ -359,6 +359,22 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time (asked for by the owner, Dec 29 2026): body shop rate up 5%, to an even $37.00/day
+// (was $34.99). The weekly price stays blank, so the weekly discount still works it out.
+{
+  const marker = path.join(DATA_DIR, ".bodyshop-37-1");
+  if (site && Array.isArray(site.partners) && !fs.existsSync(marker)) {
+    const cat = site.partners.find(c => c.slug === "body-shop");
+    let changed = 0;
+    for (const sec of (cat && cat.sections) || []) for (const it of sec.items || []) if (Number(it.daily) === 34.99) { it.daily = 37; changed++; }
+    if (changed) {
+      site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+      console.log("Body shop rate set to $37.00/day.");
+    }
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time (asked for by the owner, Dec 28 2026): moving from Logitrac to Dealerware, so customers are
 // told prices may not be exact. Turned off by clearing Business info → Price notice.
 {

@@ -2,6 +2,10 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 2.10.0 (Dec 29, 2026)
+- Body shop rate raised 5% to an even $37.00/day (was $34.99); the weekly price is still worked
+  out by the weekly discount.
+
 ## 2.9.1 (Dec 28, 2026)
 - Fix: the Specials form (and the Dealerware message list) had a white background in the dark
   Staff theme, so labels were nearly invisible. They follow the theme now, and the deal menu
