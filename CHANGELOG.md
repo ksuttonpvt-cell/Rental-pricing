@@ -2,6 +2,12 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.7.0 (Dec 29, 2026)
+- A partner business's website page shows their logo (or name) / Corwin Toyota Boulder's logo in
+  the header, like their brochure and kiosk.
+- The "Partner with us" sign-up can include their logo or a photo. It stays private (staff only)
+  until Approve, which makes it the logo on their page, brochure and kiosk.
+
 ## 3.6.0 (Dec 29, 2026)
 - Partner kiosks show the partner's logo full size (or their name), a red slash, then Corwin Toyota
   Boulder's logo, like the partner brochures. The tiny logo square is gone.

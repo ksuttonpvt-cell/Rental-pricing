@@ -1301,3 +1301,18 @@ h2.srv-fold-head { margin-bottom: 0; }
   .gl-tile small, .gl-label { font-size: 11px; }
   .gl-bars { height: 100px; }
 }
+
+.pt-pic input[type=file] { padding: 8px; }
+.pt-pic-note { font-size: 13px; margin: 4px 0 0; }
+.pt-pic-preview { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.pt-pic-preview img { max-height: 90px; max-width: 260px; object-fit: contain; border: 1px solid var(--line); border-radius: 8px; padding: 4px; background: #fff; }
+.su-pic { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.su-pic img { max-height: 70px; max-width: 200px; object-fit: contain; background: #fff; border-radius: 6px; padding: 4px; border: 1px solid var(--line); }
+.su-pic span { font-size: 12px; }
+
+/* A partner business's page: their logo (or name) / Corwin Toyota Boulder's logo in the header */
+.brand-plogo { height: 38px; width: auto; max-width: 220px; object-fit: contain; display: block; }
+.brand-pname { font-weight: 800; font-size: 18px; color: #111; letter-spacing: -.01em; white-space: nowrap; }
+.brand-slash { width: 4px; height: 34px; background: #eb0a1e; transform: skewX(-18deg); border-radius: 1px; flex: none; }
+.brand.has-logo:has(.brand-slash) { gap: 12px; }
+@media (max-width: 420px) { .brand-plogo { height: 28px; max-width: 130px; } .brand-pname { font-size: 15px; } .brand-slash { height: 26px; width: 3px; } }

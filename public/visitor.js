@@ -436,7 +436,13 @@
       if (html) { $("partner-info").innerHTML = html; $("partner-info").hidden = false; }
     }
     // The real logos (owner's permission) in the Toyota look: Corwin Toyota Boulder and the Rent a Toyota mark.
-    if (st.look !== "classic" && /corwin/i.test(name)) {
+    const coBrand = !!(partner && partner.kind === "location");
+    if (st.look !== "classic" && /corwin/i.test(name) && coBrand) {
+      // A partner business's page: their logo (or name), a red slash, then Corwin Toyota Boulder's logo.
+      $("brand").innerHTML = (partner.logo ? `<img class="brand-plogo" src="/logos/${R.esc(partner.logo)}" alt="${R.esc(partner.label)}">` : `<span class="brand-pname">${R.esc(partner.label)}</span>`)
+        + `<span class="brand-slash" aria-hidden="true"></span><img class="brand-logo" src="/img/brand/corwin-toyota-boulder.png" alt="${R.esc(name)}" width="1200" height="203">`;
+      $("brand").classList.add("has-logo"); $("brand").setAttribute("data-no-tr", "");
+    } else if (st.look !== "classic" && /corwin/i.test(name)) {
       $("brand").innerHTML = `<img class="brand-logo" src="/img/brand/corwin-toyota-boulder.png" alt="${R.esc(name)}" width="1200" height="203"><span class="rat-lock"><img src="/img/brand/toyota-mark.svg" alt="" width="40" height="40">Rent a Toyota</span>`;
       $("brand").classList.add("has-logo"); $("brand").setAttribute("data-no-tr", "");
     } else { $("brand").textContent = name; $("brand").classList.remove("has-logo"); }
@@ -454,7 +460,8 @@
     chips.push("Late-model Toyotas");
     $("hero-chips").innerHTML = chips.map(c => `<li>${R.esc(c)}</li>`).join("");
 
-    if (partner && partner.logo) { const img = $("partner-logo"); img.src = `/logos/${partner.logo}`; img.alt = `${partner.label} logo`; img.hidden = false; }
+    // (With the logos look, a partner's logo is in the header next to ours, so not repeated here.)
+    if (partner && partner.logo && !$("brand").querySelector(".brand-plogo")) { const img = $("partner-logo"); img.src = `/logos/${partner.logo}`; img.alt = `${partner.label} logo`; img.hidden = false; }
     if (partner && partner.message) { $("partner-banner").hidden = false; $("partner-banner").textContent = partner.message; }
 
     const mount = $("sections");

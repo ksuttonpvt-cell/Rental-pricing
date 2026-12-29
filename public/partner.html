@@ -48,6 +48,10 @@
           <select id="pt-volume"><option value="">–</option><option>1–5</option><option>6–15</option><option>16–30</option><option>30+</option></select></div>
       </div>
       <div class="field"><label for="pt-message" data-l="message">Anything else? <span class="hint" data-l="optional">(optional)</span></label><textarea id="pt-message" rows="3" maxlength="1000"></textarea></div>
+      <div class="field pt-pic"><label for="pt-picture" data-l="picture">Your logo or a photo <span class="hint" data-l="optional">(optional)</span></label>
+        <input id="pt-picture" type="file" accept="image/png,image/jpeg,image/webp">
+        <p class="muted pt-pic-note" id="pt-pic-note">We'll show it on your page, brochure and lobby screen. PNG, JPG or WebP.</p>
+        <div class="pt-pic-preview" id="pt-pic-preview" hidden><img id="pt-pic-img" alt=""><button type="button" class="btn small" id="pt-pic-clear">Remove</button></div></div>
       <input class="hp" id="pt-website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <div class="actions"><button class="btn primary" type="submit" id="pt-send" data-l="send">Send</button><span id="pt-out" role="status"></span></div>
     </form>

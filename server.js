@@ -576,6 +576,7 @@ const leadAlerts = require("./src/alerts")(Rates, console);
    the category's prices), with its link, brochure, QR code and kiosk page. The website never
    replies to them; staff do. */
 let signups = readJson(FILES.signups, []);
+const SIGNUP_PIC_DIR = path.join(DATA_DIR, "signup-pictures"); // private: only staff see these
 if (!Array.isArray(signups)) signups = [];
 // Business types a sign-up can pick: the partner categories that aren't event or trip pages.
 const signupKinds = () => (site.partners || []).filter(c => !c.dealerOnly && !Rates.eventOf(Rates.categoryContent(c)) && c.slug !== "ski-trips")
@@ -1156,7 +1157,7 @@ async function handle(req, res) {
   if (p === "/api/partner-signup" && m === "POST") {
     if (site.settings.visitorSiteOn === false) return json(res, 403, { error: "site_off" });
     if (limited("signup:" + clientIp(req), 5, 3600e3)) return json(res, 429, { error: "rate_limited" });
-    const b = await readBody(req, 6000);
+    const b = await readBody(req, 2_300_000); // room for one picture (logo or photo)
     if (b.website) return json(res, 200, { ok: true }); // spam trap field
     const business = str(b.business, 100), contact = str(b.contact, 80), phone = str(b.phone, 40), email = str(b.email, 120);
     if (!business || !contact) return json(res, 400, { error: "missing", message: "Please give your business name and your name." });
@@ -1166,7 +1167,18 @@ async function handle(req, res) {
     const s = { id: crypto.randomBytes(6).toString("hex"), createdAt: new Date().toISOString(), status: "new",
       business, kind, kindOther: kind === "other" ? str(b.kindOther, 60) : "", contact, role: str(b.role, 60), phone, email,
       address: str(b.address, 200), volume: str(b.volume, 40), message: str(b.message, 1000) };
-    signups.unshift(s); signups = signups.slice(0, 500);
+    // Their logo or a photo (optional). Kept private (staff only) until staff approve the sign-up.
+    if (b.picture) {
+      const img = imageFromDataUrl(b.picture, 1_500_000);
+      if (img.error === "too_big") return json(res, 400, { error: "too_big", message: "That picture is too big (over 1.5 MB). Please use a smaller one." });
+      if (img.error) return json(res, 400, { error: "bad_image", message: "That picture isn't a PNG, JPG or WebP image." });
+      fs.mkdirSync(SIGNUP_PIC_DIR, { recursive: true });
+      s.picture = `${s.id}.${img.ext}`;
+      await fsp.writeFile(path.join(SIGNUP_PIC_DIR, s.picture), img.buf);
+    }
+    signups.unshift(s);
+    for (const old of signups.slice(500)) if (old.picture) fs.rm(path.join(SIGNUP_PIC_DIR, old.picture), { force: true }, () => {});
+    signups = signups.slice(0, 500);
     await writeJson(FILES.signups, signups);
     const kindName = kind === "other" ? (s.kindOther || "Other business") : (kinds.find(k => k.slug === kind) || {}).label;
     leadAlerts.send(`New partner sign-up: ${business} (${kindName})`,
@@ -1591,20 +1603,36 @@ async function handle(req, res) {
     }
     // Partner sign-ups (Staff → Links): list, approve (creates the business's page), decline, delete.
     if (p === "/api/partner-signups" && m === "GET") { if (needUser()) return; return json(res, 200, { signups, kinds: signupKinds() }); }
-    const sm = p.match(/^\/api\/partner-signups\/([a-f0-9]{12})(?:\/(approve|decline))?$/);
+    const sm = p.match(/^\/api\/partner-signups\/([a-f0-9]{12})(?:\/(approve|decline|picture))?$/);
     if (sm) {
       if (needUser()) return;
       const i = signups.findIndex(x => x.id === sm[1]); if (i < 0) return json(res, 404, { error: "not_found" });
       const sgn = signups[i];
-      if (m === "DELETE" && !sm[2]) { signups.splice(i, 1); await writeJson(FILES.signups, signups); return json(res, 200, { signups }); }
+      if (m === "GET" && sm[2] === "picture") {
+        if (!sgn.picture) return json(res, 404, { error: "no_picture" });
+        return serveFile(res, path.join(SIGNUP_PIC_DIR, sgn.picture), 200, null, "");
+      }
+      if (m === "DELETE" && !sm[2]) {
+        if (sgn.picture) fs.rm(path.join(SIGNUP_PIC_DIR, sgn.picture), { force: true }, () => {});
+        signups.splice(i, 1); await writeJson(FILES.signups, signups); return json(res, 200, { signups });
+      }
       if (m === "POST" && sm[2] === "decline") { sgn.status = "declined"; sgn.doneAt = new Date().toISOString(); sgn.doneBy = user; await writeJson(FILES.signups, signups); return json(res, 200, { signups }); }
       if (m === "POST" && sm[2] === "approve") {
         const b = await readBody(req, 1000), catSlug = str(b.category, 40);
         const cat = (site.partners || []).find(c => c.slug === catSlug);
         if (!cat) return json(res, 400, { error: "no_category", message: "Pick which category (and prices) this business gets." });
         const slug = locationSlugFor(sgn.business);
+        // Their uploaded picture becomes the logo on their page, brochure and kiosk.
+        let logo = "";
+        if (sgn.picture && b.usePicture !== false) {
+          try {
+            fs.mkdirSync(LOGO_DIR, { recursive: true });
+            logo = `${crypto.randomBytes(8).toString("hex")}.${path.extname(sgn.picture).slice(1)}`;
+            await fsp.copyFile(path.join(SIGNUP_PIC_DIR, sgn.picture), path.join(LOGO_DIR, logo));
+          } catch (e) { console.error("Could not use the sign-up picture:", e.message); logo = ""; }
+        }
         const next = JSON.parse(JSON.stringify(site));
-        next.partners.find(c => c.slug === catSlug).locations.push({ name: sgn.business, slug, headline: "", message: "", logo: "", useOwnPrices: false, sections: [],
+        next.partners.find(c => c.slug === catSlug).locations.push({ name: sgn.business, slug, headline: "", message: "", logo, useOwnPrices: false, sections: [],
           contact: sgn.contact, phone: sgn.phone, email: sgn.email, notes: [sgn.role && `Role: ${sgn.role}`, sgn.address && `Address: ${sgn.address}`, sgn.volume && `Rentals a month: ${sgn.volume}`, sgn.message && `Sign-up message: ${sgn.message}`].filter(Boolean).join("\n"),
           active: true, addedAt: new Date().toISOString() });
         site = cleanSite(next, (site.version || 0) + 1);
