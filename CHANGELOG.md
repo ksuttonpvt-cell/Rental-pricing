@@ -2,6 +2,10 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.5.1 (Dec 29, 2026)
+- Fix: the full fleet calendar in the dark Staff theme had white and pale cells with light text.
+  It now uses dark colours (green / yellow / red still mean available / 1 left / booked).
+
 ## 3.5.0 (Dec 29, 2026)
 - Staff → Server is compact: an "At a glance" box with status tiles (website, version, running,
   problems, open requests, lead alerts, backups, Dealerware, visitors) and two graphs (visits and

@@ -1092,6 +1092,20 @@ html.look-toyota footer a { color: #fff; }
   body.staff .cq-day.last { background: rgba(250,204,21,.22); color: #fde68a; }
   body.staff .cq-day.full { background: rgba(248,113,113,.25); color: #fca5a5; }
   body.staff .cq-day.closed { background: repeating-linear-gradient(135deg, #1c2229 0 6px, #232a33 6px 12px); }
+  /* Full calendar grid (dark theme): no white or pale cells */
+  body.staff .cal-wrap { border-color: var(--line); background: var(--surface); }
+  body.staff .cal th, body.staff .cal td { border-bottom-color: var(--line); color: var(--ink); }
+  body.staff .cal thead th small, body.staff .cal .cal-name small { color: var(--muted); }
+  body.staff .cal .cal-name { background: var(--surface); color: var(--ink); }
+  body.staff .cal th.today { background: #eb0a1e; color: #fff; } body.staff .cal th.today small { color: #ffe1e4; }
+  body.staff .cal td.used { background: #232a33; color: #c7d0d9; }
+  body.staff .cal td.free { background: rgba(74,222,128,.16); color: #86efac; }
+  body.staff .cal td.last { background: rgba(250,204,21,.20); color: #fde68a; }
+  body.staff .cal td.full { background: rgba(248,113,113,.24); color: #fca5a5; }
+  body.staff .cal td.over { background: #c8102e; color: #fff; }
+  body.staff .cal td.closed { background-image: repeating-linear-gradient(135deg, transparent 0 5px, rgba(255,255,255,.07) 5px 7px); }
+  body.staff .cal-key.free { background: rgba(74,222,128,.16); color: #86efac; } body.staff .cal-key.last { background: rgba(250,204,21,.20); color: #fde68a; }
+  body.staff .cal-key.full { background: rgba(248,113,113,.24); color: #fca5a5; }
 }
 
 /* "Price this": the main thing to do on each vehicle card. Solid accent color with an arrow, and the
