@@ -198,3 +198,15 @@ html.look-toyota .d-progress i.on { background: #eb0a1e; }
 .d-welcome-notice::before { content: "!"; position: absolute; left: 16px; top: 14px; width: 24px; height: 24px; border-radius: 50%; background: #e0a800; color: #fff; font-weight: 800; font-size: 15px; display: grid; place-items: center; }
 .d-welcome-notice[hidden] { display: none; }
 @media (max-width: 520px) { .d-welcome-notice { font-size: 15px; } }
+
+/* Dealership kiosk with the real logos */
+html.d-logos .d-mark { background: none; padding: 0; width: auto; height: auto; display: inline-flex; align-items: center; gap: 8px; color: #111; font-size: 0; }
+html.d-logos .d-mark::before { content: ""; width: 34px; height: 34px; background: url("/img/brand/toyota-mark.svg") center/contain no-repeat; }
+html.d-logos .d-mark::after { content: "Rent a Toyota"; font-size: 18px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+html.d-logos .d-name #d-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.d-brandlogo { height: 34px; width: auto; display: block; margin-bottom: 2px; }
+@media (max-width: 520px) { .d-brandlogo { height: 26px; } html.d-logos .d-mark::before { width: 26px; height: 26px; } html.d-logos .d-mark::after { font-size: 14px; } }
+html.d-logos .d-head .d-name { order: 1; }
+html.d-logos .d-head .d-mark { order: 2; padding-left: 16px; border-left: 1px solid #ddd; }
+html.d-logos .d-head .d-lang { order: 3; }
+html.d-logos .d-head .d-mark { border-radius: 0; border-top: 0; border-right: 0; border-bottom: 0; }

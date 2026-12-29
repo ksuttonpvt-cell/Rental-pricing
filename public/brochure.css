@@ -166,3 +166,20 @@ html.look-toyota .ba { border-radius: 999px; }
 .b-p-us span { display: inline-block; background: var(--b-red); color: #fff; font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; padding: 4px 8px 3px; border-radius: 2px; }
 .b-p-line { grid-column: 1 / -1; margin: 8px 0 0; text-align: center; font-size: 10.5px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: #58595b; }
 @media print { .b-partner { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+/* With the real logos: a white top bar, Corwin Toyota Boulder on the left, Rent a Toyota on the right. */
+html.b-logos .b-top { background: #fff; color: #111; border-bottom: 1px solid #e6e6e6; padding: 14px 28px; }
+html.b-logos .b-top .b-brand { display: none; }
+html.b-logos .b-logo-dealer { height: 44px; width: auto; display: block; }
+.b-rat-lock { display: inline-flex; align-items: center; gap: 10px; font: 700 22px/1 Inter, system-ui, sans-serif; color: #111; letter-spacing: -.01em; white-space: nowrap; }
+.b-rat-lock img { width: 34px; height: 34px; display: block; }
+.b-rat-lock[hidden], .b-logo-dealer[hidden], .b-p-uslogo[hidden] { display: none; }
+html.b-logos .b-for .b-badge { display: none; }
+html.b-logos .b-for { gap: 14px; }
+/* Partner brochure with logos: the top bar shows only Rent a Toyota (Corwin's logo is in the strip). */
+html.b-logos.b-is-partner .b-logo-dealer { display: none; }
+html.b-logos.b-is-partner .b-top { justify-content: center; }
+.b-p-uslogo { max-height: 46px; max-width: 240px; object-fit: contain; display: block; }
+html.b-logos .b-p-us b, html.b-logos .b-p-us span { display: none; }
+@media print { html.b-logos .b-top { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+html.b-logos .b-for:not(:has(#b-logo:not([hidden]))) { display: none; }

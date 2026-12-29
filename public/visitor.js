@@ -435,7 +435,11 @@
       const html = list("", content.benefits, "pi-benefits") + list(content.stepsTitle || "How it works", content.steps, "pi-steps", true) + list(content.whyTitle || "Why choose us", content.why, "pi-why");
       if (html) { $("partner-info").innerHTML = html; $("partner-info").hidden = false; }
     }
-    $("brand").textContent = name;
+    // The real logos (owner's permission) in the Toyota look: Corwin Toyota Boulder and the Rent a Toyota mark.
+    if (st.look !== "classic" && /corwin/i.test(name)) {
+      $("brand").innerHTML = `<img class="brand-logo" src="/img/brand/corwin-toyota-boulder.png" alt="${R.esc(name)}" width="1200" height="203"><span class="rat-lock"><img src="/img/brand/toyota-mark.svg" alt="" width="40" height="40">Rent a Toyota</span>`;
+      $("brand").classList.add("has-logo"); $("brand").setAttribute("data-no-tr", "");
+    } else { $("brand").textContent = name; $("brand").classList.remove("has-logo"); }
     $("foot-name").textContent = `© ${new Date().getFullYear()} ${name}`;
     if (content && content.badge) $("tagline").textContent = content.badge;
     else if (!content && design.badge) $("tagline").textContent = design.badge;

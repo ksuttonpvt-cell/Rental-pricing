@@ -434,6 +434,10 @@
     $("d-sub").textContent = p ? `with ${st.businessName || "Corwin Toyota"}` : (st.address ? st.address.split("\n")[0] : "");
     if (p && p.logo) { $("d-logo").src = `/logos/${p.logo}`; $("d-logo").hidden = false; $("d-mark").hidden = true; }
     else $("d-mark").textContent = ($("d-name").textContent.match(/\b\w/g) || ["R"]).slice(0, 2).join("").toUpperCase();
+    // Dealership kiosk in the Toyota look: the real Corwin Toyota Boulder logo and Rent a Toyota mark.
+    const logos = !p && st.look !== "classic" && /corwin/i.test(st.businessName || "");
+    document.documentElement.classList.toggle("d-logos", logos);
+    if (logos && !$("d-brandlogo")) $("d-name").insertAdjacentHTML("beforebegin", `<img id="d-brandlogo" class="d-brandlogo" src="/img/brand/corwin-toyota-boulder.png" alt="${R.esc(st.businessName)}">`);
     applyLook();
     // Website switched off in staff → Server: customers get a "call us" screen (staff still see the kiosk).
     if (st.visitorSiteOn === false && !PREVIEW) {

@@ -2,6 +2,11 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.4.0 (Dec 29, 2026)
+- The real Corwin Toyota Boulder logo and the Rent a Toyota mark (with the owner's permission) in
+  the website header, on the dealership kiosk and on brochures. Partner brochures: Rent a Toyota at
+  the top, then the partner's logo / Corwin Toyota Boulder's logo.
+
 ## 3.3.0 (Dec 29, 2026)
 - New short address for printed signs: rentalsaroundtown.com/ride opens the shuttle's ride
   request page (the "Shuttle ride link" in Staff → Business). rentalsaroundtown.com/es/ride opens

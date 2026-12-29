@@ -31,11 +31,16 @@
     document.documentElement.style.setProperty("--b-red", st.look !== "classic" ? "#eb0a1e" : "#c8102e"); // Toyota red
 
     $("b-dealer").textContent = name;
+    // Real logos (owner's permission): Corwin Toyota Boulder and the Rent a Toyota mark, in the Toyota look.
+    const logos = st.look !== "classic" && /corwin/i.test(name);
+    document.documentElement.classList.toggle("b-logos", logos);
+    $("b-logo-dealer").hidden = !logos; $("b-rat-lock").hidden = !logos; $("b-p-uslogo").hidden = !logos;
     $("bar-for").textContent = p ? `· ${p.label}` : "";
     $("b-badge").textContent = p ? (p.kind === "location" ? `For ${p.label} ${R.groupOf(cat) === "leisure" ? "guests" : "customers"}` : (c.badge || cat.label)) : (st.tagline || "Car, SUV & truck rentals");
     // A partner business (a location): their logo and name next to ours in a strip under the top bar.
     const isLoc = !!(p && p.kind === "location");
     $("b-partner").hidden = !isLoc;
+    document.documentElement.classList.toggle("b-is-partner", isLoc);
     if (isLoc) {
       $("b-pname").textContent = p.label; $("b-pus").textContent = name;
       if (p.logo) { $("b-plogo").src = `/logos/${p.logo}`; $("b-plogo").alt = p.label; $("b-plogo").hidden = false; $("b-partner").classList.add("has-logo"); }
