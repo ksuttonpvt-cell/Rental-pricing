@@ -359,6 +359,17 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time (asked for by the owner, Dec 29 2026): repair shop rate to $37.00/day too (was $34.99).
+{
+  const marker = path.join(DATA_DIR, ".repairshop-37-1");
+  if (site && Array.isArray(site.partners) && !fs.existsSync(marker)) {
+    const cat = site.partners.find(c => c.slug === "repair-shop");
+    let changed = 0;
+    for (const sec of (cat && cat.sections) || []) for (const it of sec.items || []) if (Number(it.daily) === 34.99) { it.daily = 37; changed++; }
+    if (changed) { site.version = (site.version || 0) + 1; fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2)); console.log("Repair shop rate set to $37.00/day."); }
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time (asked for by the owner, Dec 29 2026, from the new Service Rental Pricing flyer): service
 // rental day rates $35 / $38 / $42 / $46 / $49, weekly left blank so the 20% weekly discount applies.
 // Matched by vehicle group name; a group the service page doesn't list yet is added from the main prices.
