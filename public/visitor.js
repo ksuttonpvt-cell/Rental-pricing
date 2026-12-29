@@ -508,6 +508,12 @@
       mount.appendChild(el);
     });
     drawPromoBar(view, st);
+    // "Partner with us" invitation: on the main page and leisure pages, not on a partner business's own page.
+    { const pc = R.partnerOf(site, slug), cat = pc && (pc.kind === "location" ? pc.category : pc);
+      const show = !PREVIEW_PAGE && (!slug || (cat && R.groupOf(cat) === "leisure" && pc.kind !== "location"));
+      const es = window.SiteLang === "es";
+      $("partner-band").hidden = !show; $("foot-partner").hidden = !!(pc && pc.kind === "location");
+      $("partner-band-link").href = es ? "/es/partner" : "/partner"; $("foot-partner").href = es ? "/es/partner" : "/partner"; }
     { const n = R.priceNoticeOf(st, window.SiteLang === "es" ? "es" : "en");
       for (const id of ["price-notice", "est-notice"]) { const el = $(id); if (el) { el.hidden = !n; el.textContent = n; } } }
     mount.querySelectorAll("[data-quote-from]").forEach(b => b.addEventListener("click", () => {

@@ -62,6 +62,7 @@ const FILES = {
   requests: path.join(DATA_DIR, "requests.json"),
   pricechecks: path.join(DATA_DIR, "pricechecks.json"),
   sessions: path.join(DATA_DIR, "sessions.json"),
+  signups: path.join(DATA_DIR, "partner-signups.json"), // businesses asking to become rental partners
 };
 
 /* ---------- storage ---------- */
@@ -516,6 +517,23 @@ const usage = require("./src/usage")(DATA_DIR, Rates);
 const offline = require("./src/offline")(Rates);
 // Lead alerts to staff by email or text (see src/alerts.js; settings in .env).
 const leadAlerts = require("./src/alerts")(Rates, console);
+
+/* Partner sign-ups: a business (body shop, hotel...) asks to become a rental partner on /partner.
+   Staff approve it in Links, which creates the business's page (a location in its category, using
+   the category's prices), with its link, brochure, QR code and kiosk page. The website never
+   replies to them; staff do. */
+let signups = readJson(FILES.signups, []);
+if (!Array.isArray(signups)) signups = [];
+// Business types a sign-up can pick: the partner categories that aren't event or trip pages.
+const signupKinds = () => (site.partners || []).filter(c => !c.dealerOnly && !Rates.eventOf(Rates.categoryContent(c)) && c.slug !== "ski-trips")
+  .map(c => ({ slug: c.slug, label: c.label }));
+function locationSlugFor(name) {
+  const base = String(name || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 36) || "partner";
+  const taken = new Set(["staff", "api", "vendor", "logos", "healthz", "desk", "brochure", "es", "offline", "partner",
+    ...(site.partners || []).flatMap(c => [c.slug, ...(c.locations || []).map(l => l.slug)])]);
+  let slug = base, n = 2; while (taken.has(slug)) slug = `${base}-${n++}`;
+  return slug;
+}
 // Weekly health check email (Mondays): backups, disk space, time the site was off, errors.
 const health = require("./src/health")({ dataDir: DATA_DIR, backups, alerts: leadAlerts, log: console });
 // The Monday business report email (requests, bookings, revenue, sources, drop-off). See src/weekly.js.
@@ -908,7 +926,7 @@ function cleanSite(input, version) {
     })).filter(it => it.name),
   }));
   const sections = cleanSections(input.sections);
-  const reserved = new Set(["staff", "api", "vendor", "logos", "healthz", "desk", "brochure", "es", "offline"]);
+  const reserved = new Set(["staff", "api", "vendor", "logos", "healthz", "desk", "brochure", "es", "offline", "partner"]);
   const slugs = new Set();
   const slugOf = v => str(v, 40).toLowerCase().replace(/[^a-z0-9-]/g, "").replace(/^-+|-+$/g, "");
   const free = sl => sl && !reserved.has(sl) && !slugs.has(sl) && !!slugs.add(sl);
@@ -1080,6 +1098,31 @@ async function handle(req, res) {
   const p = url.pathname;
   const m = req.method;
 
+  // A business asking to become a rental partner (the /partner page).
+  if (p === "/api/partner-kinds" && m === "GET") return json(res, 200, { kinds: signupKinds() });
+  if (p === "/api/partner-signup" && m === "POST") {
+    if (site.settings.visitorSiteOn === false) return json(res, 403, { error: "site_off" });
+    if (limited("signup:" + clientIp(req), 5, 3600e3)) return json(res, 429, { error: "rate_limited" });
+    const b = await readBody(req, 6000);
+    if (b.website) return json(res, 200, { ok: true }); // spam trap field
+    const business = str(b.business, 100), contact = str(b.contact, 80), phone = str(b.phone, 40), email = str(b.email, 120);
+    if (!business || !contact) return json(res, 400, { error: "missing", message: "Please give your business name and your name." });
+    const phoneOk = phone.replace(/\D/g, "").length >= 7, emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    if (!phoneOk && !emailOk) return json(res, 400, { error: "bad_contact", message: "Please give a phone number or email we can reach you at." });
+    const kinds = signupKinds(), kind = kinds.some(k => k.slug === str(b.kind, 40)) ? str(b.kind, 40) : "other";
+    const s = { id: crypto.randomBytes(6).toString("hex"), createdAt: new Date().toISOString(), status: "new",
+      business, kind, kindOther: kind === "other" ? str(b.kindOther, 60) : "", contact, role: str(b.role, 60), phone, email,
+      address: str(b.address, 200), volume: str(b.volume, 40), message: str(b.message, 1000) };
+    signups.unshift(s); signups = signups.slice(0, 500);
+    await writeJson(FILES.signups, signups);
+    const kindName = kind === "other" ? (s.kindOther || "Other business") : (kinds.find(k => k.slug === kind) || {}).label;
+    leadAlerts.send(`New partner sign-up: ${business} (${kindName})`,
+      [`A business wants to become a rental partner.`, ``, `Business: ${business}`, `Type: ${kindName}`, `Contact: ${contact}${s.role ? ` (${s.role})` : ""}`,
+        phone ? `Phone: ${phone}` : "", email ? `Email: ${email}` : "", s.address ? `Address: ${s.address}` : "", s.volume ? `Rentals a month: ${s.volume}` : "",
+        s.message ? `\nMessage:\n${s.message}` : "", ``, `Approve it in Staff → Links to create their page and brochure.`].filter(x => x !== "").join("\n"),
+      `New partner sign-up: ${business}, ${contact}${phone ? ", " + phone : ""}`).catch(() => {});
+    return json(res, 200, { ok: true });
+  }
   // Dealerware's servers send contract messages here (checked by the password in its header).
   if (p === "/api/dealerware") {
     if (limited("dw:" + clientIp(req), 600, 3600e3)) return json(res, 429, { ok: false, error: "too_many" });
@@ -1493,6 +1536,32 @@ async function handle(req, res) {
       console.log(`${user} uploaded a logo (${file}).`);
       return json(res, 200, { file });
     }
+    // Partner sign-ups (Staff → Links): list, approve (creates the business's page), decline, delete.
+    if (p === "/api/partner-signups" && m === "GET") { if (needUser()) return; return json(res, 200, { signups, kinds: signupKinds() }); }
+    const sm = p.match(/^\/api\/partner-signups\/([a-f0-9]{12})(?:\/(approve|decline))?$/);
+    if (sm) {
+      if (needUser()) return;
+      const i = signups.findIndex(x => x.id === sm[1]); if (i < 0) return json(res, 404, { error: "not_found" });
+      const sgn = signups[i];
+      if (m === "DELETE" && !sm[2]) { signups.splice(i, 1); await writeJson(FILES.signups, signups); return json(res, 200, { signups }); }
+      if (m === "POST" && sm[2] === "decline") { sgn.status = "declined"; sgn.doneAt = new Date().toISOString(); sgn.doneBy = user; await writeJson(FILES.signups, signups); return json(res, 200, { signups }); }
+      if (m === "POST" && sm[2] === "approve") {
+        const b = await readBody(req, 1000), catSlug = str(b.category, 40);
+        const cat = (site.partners || []).find(c => c.slug === catSlug);
+        if (!cat) return json(res, 400, { error: "no_category", message: "Pick which category (and prices) this business gets." });
+        const slug = locationSlugFor(sgn.business);
+        const next = JSON.parse(JSON.stringify(site));
+        next.partners.find(c => c.slug === catSlug).locations.push({ name: sgn.business, slug, headline: "", message: "", logo: "", useOwnPrices: false, sections: [],
+          contact: sgn.contact, phone: sgn.phone, email: sgn.email, notes: [sgn.role && `Role: ${sgn.role}`, sgn.address && `Address: ${sgn.address}`, sgn.volume && `Rentals a month: ${sgn.volume}`, sgn.message && `Sign-up message: ${sgn.message}`].filter(Boolean).join("\n"),
+          active: true, addedAt: new Date().toISOString() });
+        site = cleanSite(next, (site.version || 0) + 1);
+        await writeJson(FILES.site, site);
+        Object.assign(sgn, { status: "approved", doneAt: new Date().toISOString(), doneBy: user, slug, category: catSlug });
+        await writeJson(FILES.signups, signups);
+        return json(res, 200, { signups, site, slug });
+      }
+      return json(res, 405, { error: "method" });
+    }
     if (p.startsWith("/api/server/")) {
       if (needAdmin()) return;
       const what = p.slice(12);
@@ -1613,6 +1682,11 @@ async function handle(req, res) {
     const ok = !dm[1] || (!!Rates.partnerOf(site, dm[1]) && (dm[2] === "desk" || !dealerOnly(dm[1]) || !!currentUser(req)));
     if (ok && m === "GET" && !url.searchParams.has("preview")) usage.view(req, dm[2] === "desk" ? "kiosk" : "brochure", dm[1] || "", { staff: staffBrowser(req) });
     return serveFile(res, path.join(PUBLIC_DIR, dm[2] + ".html"), ok ? 200 : 404);
+  }
+  // "Partner with us": the sign-up page for businesses (/partner and /es/partner).
+  if (/^\/(es\/)?partner\/?$/i.test(p)) {
+    if (m === "GET" && !url.searchParams.has("preview")) usage.view(req, "page", "partner", { staff: staffBrowser(req) });
+    return serveFile(res, path.join(PUBLIC_DIR, "partner.html"));
   }
   if (p === "/robots.txt") return send(res, 200, seo.robots(), { "Content-Type": "text/plain; charset=utf-8" });
   if (p === "/sitemap.xml") return send(res, 200, seo.sitemap(site), { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" });

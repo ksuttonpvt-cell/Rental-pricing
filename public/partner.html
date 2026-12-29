@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" class="look-toyota">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partner with us: rentals for your customers</title>
+<meta name="description" content="Body shops, repair shops, hotels and other businesses: get your own rental page, prices, brochure and QR code for your customers.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body class="partner-page">
+<div class="topbar">
+  <div class="wrap">
+    <a class="brand" href="/" id="brand">Rentals</a>
+    <div class="right"><a class="phone" id="top-phone" hidden></a><a class="btn small" href="/" id="back-link">See rental prices</a></div>
+  </div>
+</div>
+
+<main class="wrap pt-main">
+  <section class="pt-hero">
+    <p class="eyebrow" id="pt-eyebrow">For businesses</p>
+    <h1 id="pt-title">Rentals for your customers</h1>
+    <p class="lede" id="pt-lede">Body shops, repair shops, hotels, travel agents and other businesses: send your customers to us when they need a car. We set you up with everything below, free.</p>
+  </section>
+
+  <section class="pt-perks" id="pt-perks"></section>
+
+  <section class="panel pt-form-panel" id="pt-form-panel">
+    <h2 id="pt-form-h">Become a partner</h2>
+    <p class="muted" id="pt-form-intro">Tell us about your business. We'll call or email you to set up your page, usually within one business day.</p>
+    <form id="pt-form" novalidate>
+      <div class="two">
+        <div class="field"><label for="pt-business" data-l="business">Business name</label><input id="pt-business" maxlength="100" required autocomplete="organization"></div>
+        <div class="field"><label for="pt-kind" data-l="kind">Type of business</label><select id="pt-kind"></select></div>
+      </div>
+      <div class="field" id="pt-other-wrap" hidden><label for="pt-kindOther" data-l="kindOther">What kind of business?</label><input id="pt-kindOther" maxlength="60"></div>
+      <div class="two">
+        <div class="field"><label for="pt-contact" data-l="contact">Your name</label><input id="pt-contact" maxlength="80" required autocomplete="name"></div>
+        <div class="field"><label for="pt-role" data-l="role">Your role <span class="hint" data-l="optional">(optional)</span></label><input id="pt-role" maxlength="60" placeholder="Owner, service manager, front desk…"></div>
+      </div>
+      <div class="two">
+        <div class="field"><label for="pt-phone" data-l="phone">Phone</label><input id="pt-phone" type="tel" maxlength="40" autocomplete="tel"></div>
+        <div class="field"><label for="pt-email" data-l="email">Email</label><input id="pt-email" type="email" maxlength="120" autocomplete="email"></div>
+      </div>
+      <div class="two">
+        <div class="field"><label for="pt-address" data-l="address">Business address <span class="hint" data-l="optional">(optional)</span></label><input id="pt-address" maxlength="200" autocomplete="street-address"></div>
+        <div class="field"><label for="pt-volume" data-l="volume">Customers needing a car each month <span class="hint" data-l="optional">(optional)</span></label>
+          <select id="pt-volume"><option value="">–</option><option>1–5</option><option>6–15</option><option>16–30</option><option>30+</option></select></div>
+      </div>
+      <div class="field"><label for="pt-message" data-l="message">Anything else? <span class="hint" data-l="optional">(optional)</span></label><textarea id="pt-message" rows="3" maxlength="1000"></textarea></div>
+      <input class="hp" id="pt-website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div class="actions"><button class="btn primary" type="submit" id="pt-send" data-l="send">Send</button><span id="pt-out" role="status"></span></div>
+    </form>
+  </section>
+</main>
+
+<footer><div class="wrap"><span id="foot-name"></span><a href="/" data-l="home">Rental prices</a></div></footer>
+<script src="/shared.js"></script>
+<script src="/partner.js"></script>
+</body>
+</html>

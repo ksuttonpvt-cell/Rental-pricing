@@ -1204,3 +1204,30 @@ html.look-toyota .site-banner .banner-link { color: #fff; text-decoration-color:
 .sp-editor legend, .sp-editor label, .sp-editor h3 { color: var(--ink); }
 .sp-editor .muted, .sp-editor .hint { color: var(--muted); }
 .sp-state.good { border-color: transparent; }
+
+/* "Partner with us": band on the main page, and the /partner sign-up page */
+.partner-band { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; justify-content: space-between; margin-top: 28px; margin-bottom: 28px; padding: 22px 26px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+.partner-band h2 { margin: 0 0 4px; font-size: 20px; }
+.partner-band p { margin: 0; color: var(--muted); }
+.partner-band[hidden] { display: none; }
+:root.look-toyota .partner-band { border-left: 4px solid #eb0a1e; border-radius: 8px; }
+.pt-main { padding-top: 28px; padding-bottom: 40px; }
+.pt-hero h1 { margin: 6px 0 10px; font-size: clamp(30px, 5vw, 46px); line-height: 1.05; }
+.pt-hero .lede { max-width: 720px; }
+.pt-perks { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 24px 0; }
+.pt-perk { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.pt-perk span { font-size: 24px; }
+.pt-perk h3 { margin: 6px 0 4px; font-size: 16px; }
+.pt-perk p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.pt-form-panel .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+@media (max-width: 640px) { .pt-form-panel .two { grid-template-columns: 1fr; } }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+/* Staff → Links → Partner sign-ups */
+.su-box { margin-bottom: 26px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.su-item { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); }
+.su-main { flex: 1 1 340px; display: grid; gap: 3px; }
+.su-msg { white-space: pre-wrap; font-size: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin-top: 4px; }
+.su-done { font-size: 14px; color: var(--ink); margin-top: 4px; }
+.su-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.su-cat { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.su-item.declined .su-main { opacity: .6; }
