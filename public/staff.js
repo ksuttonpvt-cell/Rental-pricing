@@ -63,6 +63,7 @@
     renderPriceEditor();
     fillBiz();
     renderPartners();
+    loadSignups(); // new partner sign-ups show as a badge on Partner pages
     drawLogBox(); // fills the quote builder's "Referred by" list (it was empty until you changed tabs)
   }
   async function saveSite(next) {
@@ -100,6 +101,7 @@
     if (t.dataset.tab === "design") openDesign();
     if (t.dataset.tab === "kiosk") openKiosk();
     if (t.dataset.tab === "specials") drawSpecials();
+    if (t.dataset.tab === "links") loadSignups();
   }));
 
   /* Quotes */
@@ -1103,6 +1105,44 @@
       </div>
     </div>`;
   }
+
+  /* Partner sign-ups (from /partner): approve creates the business's page in a category. */
+  let suData = { signups: [], kinds: [] };
+  const SU_STATUS = { new: "New", approved: "Approved", declined: "Declined" };
+  async function loadSignups() { try { suData = await api("/api/partner-signups"); drawSignups(); } catch {} }
+  function drawSignups() {
+    const list = suData.signups || [], fresh = list.filter(x => x.status === "new");
+    $("su-box").hidden = !list.length;
+    $("su-count").hidden = !fresh.length; $("su-count").textContent = fresh.length;
+    $("links-badge").hidden = !fresh.length; $("links-badge").textContent = fresh.length;
+    const cats = site.partners || [], kindName = s => s.kind === "other" ? (s.kindOther || "Other business") : ((cats.find(c => c.slug === s.kind) || {}).label || s.kind);
+    $("su-list").innerHTML = list.slice(0, 40).map(s => `<article class="su-item ${R.esc(s.status)}" data-su="${R.esc(s.id)}">
+      <div class="su-main"><b>${R.esc(s.business)}</b> <span class="sp-state ${s.status === "new" ? "good" : "muted"}">${SU_STATUS[s.status] || s.status}</span>
+        <div class="muted">${R.esc(kindName(s))} · ${R.esc(new Date(s.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }))}${s.volume ? ` · ${R.esc(s.volume)} customers a month` : ""}</div>
+        <div>${R.esc(s.contact)}${s.role ? ` (${R.esc(s.role)})` : ""}${s.phone ? ` · <a href="tel:${R.esc(s.phone.replace(/[^\d+]/g, ""))}">${R.esc(s.phone)}</a>` : ""}${s.email ? ` · <a href="mailto:${R.esc(s.email)}">${R.esc(s.email)}</a>` : ""}</div>
+        ${s.address ? `<div class="muted">${R.esc(s.address)}</div>` : ""}${s.message ? `<div class="su-msg">${R.esc(s.message)}</div>` : ""}
+        ${s.status === "approved" && s.slug ? `<div class="su-done">Page made: <a href="${R.esc(pageUrl(s.slug))}" target="_blank" rel="noopener">${R.esc(pageUrl(s.slug))}</a> · <a href="${R.esc(pageUrl(s.slug))}/brochure" target="_blank" rel="noopener">Brochure</a> · find it under ${R.esc((cats.find(c => c.slug === s.category) || {}).label || "its category")} below to add their logo.</div>` : ""}
+      </div>
+      <div class="su-acts">${s.status === "new" ? `<label class="su-cat">Category <select data-su-cat>${cats.filter(c => (suData.kinds || []).some(k => k.slug === c.slug)).map(c => `<option value="${R.esc(c.slug)}" ${c.slug === s.kind ? "selected" : ""}>${R.esc(c.label)}</option>`).join("")}</select></label>
+        <button class="btn small primary" type="button" data-su-act="approve">Approve: make their page</button><button class="btn small" type="button" data-su-act="decline">Decline</button>` : ""}
+        <button class="btn small ghost danger" type="button" data-su-act="delete">Delete</button></div>
+    </article>`).join("");
+  }
+  $("su-list").addEventListener("click", async e => {
+    const b = e.target.closest("[data-su-act]"); if (!b) return;
+    const card = b.closest("[data-su]"), id = card.dataset.su, s = (suData.signups || []).find(x => x.id === id); if (!s) return;
+    try {
+      if (b.dataset.suAct === "approve") {
+        const cat = card.querySelector("[data-su-cat]").value;
+        if (!confirm(`Make a partner page for "${s.business}" with the ${((site.partners || []).find(c => c.slug === cat) || {}).label} prices?`)) return;
+        const r = await api(`/api/partner-signups/${id}/approve`, { method: "POST", body: { category: cat } });
+        site = r.site; builder.setSite(R.staffView(site)); suData.signups = r.signups; drawSignups(); renderPartners();
+        say($("su-out"), `Done. ${s.business}'s page is ${pageUrl(r.slug)}. Their brochure and QR code are ready in the list below.`, true);
+      }
+      if (b.dataset.suAct === "decline" && confirm(`Decline "${s.business}"? (Nothing is sent to them; let them know yourself.)`)) { suData.signups = (await api(`/api/partner-signups/${id}/decline`, { method: "POST", body: {} })).signups; drawSignups(); }
+      if (b.dataset.suAct === "delete" && confirm(`Delete the sign-up from "${s.business}"?`)) { suData.signups = (await api(`/api/partner-signups/${id}`, { method: "DELETE" })).signups; drawSignups(); }
+    } catch (err) { say($("su-out"), err.message, false); }
+  });
 
   function renderPartners() {
     const cats = (site.partners || []).slice();
