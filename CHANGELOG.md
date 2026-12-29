@@ -2,6 +2,10 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.1.0 (Dec 29, 2026)
+- Partner brochures show both businesses: the partner's logo (large) and name "&" Corwin Toyota
+  Boulder · Rent a Toyota, with a line saying they're rental partners. Toyota red throughout.
+
 ## 3.0.0 (Dec 29, 2026)
 - New: "Partner with us" sign-up for businesses (rentalsaroundtown.com/partner, and in Spanish).
   Body shops, repair shops, hotels, travel agents and others ask to become rental partners; staff

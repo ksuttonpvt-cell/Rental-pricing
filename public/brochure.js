@@ -28,12 +28,20 @@
     const c = p ? R.pageContent(site, slug) : null;
     const design = R.designOf(site, slug);
     const name = st.businessName || "Corwin Toyota Boulder";
-    document.documentElement.style.setProperty("--b-red", "#c8102e");
+    document.documentElement.style.setProperty("--b-red", st.look !== "classic" ? "#eb0a1e" : "#c8102e"); // Toyota red
 
     $("b-dealer").textContent = name;
     $("bar-for").textContent = p ? `· ${p.label}` : "";
     $("b-badge").textContent = p ? (p.kind === "location" ? `For ${p.label} ${R.groupOf(cat) === "leisure" ? "guests" : "customers"}` : (c.badge || cat.label)) : (st.tagline || "Car, SUV & truck rentals");
-    if (p && p.logo) { $("b-logo").src = `/logos/${p.logo}`; $("b-logo").hidden = false; }
+    // A partner business (a location): their logo and name next to ours in a strip under the top bar.
+    const isLoc = !!(p && p.kind === "location");
+    $("b-partner").hidden = !isLoc;
+    if (isLoc) {
+      $("b-pname").textContent = p.label; $("b-pus").textContent = name;
+      if (p.logo) { $("b-plogo").src = `/logos/${p.logo}`; $("b-plogo").alt = p.label; $("b-plogo").hidden = false; $("b-partner").classList.add("has-logo"); }
+      $("b-pline").textContent = `${p.label} and ${name} rental partners: special pricing for ${p.label} ${R.groupOf(cat) === "leisure" ? "guests" : "customers"}.`;
+      $("b-badge").textContent = "Partner rental program";
+    } else if (p && p.logo) { $("b-logo").src = `/logos/${p.logo}`; $("b-logo").hidden = false; }
 
     const words = p ? c : (site.settings.design || {});
     const head = p && p.kind === "location" ? R.categoryContent(cat).headline : p ? c.headline : words.headline;
