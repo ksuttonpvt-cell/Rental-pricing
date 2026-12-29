@@ -210,3 +210,18 @@ html.d-logos .d-head .d-name { order: 1; }
 html.d-logos .d-head .d-mark { order: 2; padding-left: 16px; border-left: 1px solid #ddd; }
 html.d-logos .d-head .d-lang { order: 3; }
 html.d-logos .d-head .d-mark { border-radius: 0; border-top: 0; border-right: 0; border-bottom: 0; }
+
+/* Partner kiosk: their logo (or name) / Corwin Toyota Boulder's logo */
+html.d-cobrand .d-mark { display: none !important; }
+html.d-cobrand .d-sub, html.d-cobrand #d-sub { display: none; }
+html.d-cobrand .d-logo { width: auto; height: 46px; max-width: 260px; border-radius: 0; object-fit: contain; }
+html.d-cobrand-logo .d-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+html.d-cobrand .d-name b { font-size: 22px; }
+.d-co-slash { width: 6px; height: 46px; background: #eb0a1e; transform: skewX(-18deg); border-radius: 1px; flex: none; margin: 0 6px; }
+.d-co-us { height: 38px; width: auto; display: block; flex: none; }
+@media (max-width: 520px) {
+  html.d-cobrand .d-logo { height: 32px; max-width: 140px; }
+  .d-co-slash { height: 32px; width: 4px; margin: 0 2px; }
+  .d-co-us { height: 24px; }
+  html.d-cobrand .d-name b { font-size: 16px; }
+}

@@ -438,6 +438,11 @@
     const logos = !p && st.look !== "classic" && /corwin/i.test(st.businessName || "");
     document.documentElement.classList.toggle("d-logos", logos);
     if (logos && !$("d-brandlogo")) $("d-name").insertAdjacentHTML("beforebegin", `<img id="d-brandlogo" class="d-brandlogo" src="/img/brand/corwin-toyota-boulder.png" alt="${R.esc(st.businessName)}">`);
+    // A partner business's kiosk: their logo (or name), a red slash, then Corwin Toyota Boulder's logo.
+    const coBrand = !!p && p.kind === "location" && st.look !== "classic" && /corwin/i.test(st.businessName || "");
+    document.documentElement.classList.toggle("d-cobrand", coBrand);
+    if (coBrand && !$("d-co-us")) $("d-name").parentElement.insertAdjacentHTML("afterend", `<span class="d-co-slash" aria-hidden="true"></span><img id="d-co-us" class="d-co-us" src="/img/brand/corwin-toyota-boulder.png" alt="${R.esc(st.businessName)}">`);
+    document.documentElement.classList.toggle("d-cobrand-logo", coBrand && !!p.logo);
     applyLook();
     // Website switched off in staff → Server: customers get a "call us" screen (staff still see the kiosk).
     if (st.visitorSiteOn === false && !PREVIEW) {
