@@ -1316,3 +1316,7 @@ h2.srv-fold-head { margin-bottom: 0; }
 .brand-slash { width: 4px; height: 34px; background: #eb0a1e; transform: skewX(-18deg); border-radius: 1px; flex: none; }
 .brand.has-logo:has(.brand-slash) { gap: 12px; }
 @media (max-width: 420px) { .brand-plogo { height: 28px; max-width: 130px; } .brand-pname { font-size: 15px; } .brand-slash { height: 26px; width: 3px; } }
+
+/* Date pricing on now (Staff → Prices → Date pricing), on the vehicle card */
+.vcard-season { display: inline-block; align-self: flex-start; margin: 0 0 8px; padding: 3px 8px; border-radius: 4px; background: #e8f6ec; color: #17652f; font-size: 12px; font-weight: 700; }
+@media (prefers-color-scheme: dark) { :root:not(.look-toyota) .vcard-season { background: rgba(74,222,128,.16); color: #86efac; } }

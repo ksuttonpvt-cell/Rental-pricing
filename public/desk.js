@@ -114,7 +114,8 @@
     const asked = Math.round((R.parseDate(s.end) - R.parseDate(s.start)) / DAY);
     const days = R.daysBetween(s.start, s.end);
     // A special on right now (Staff → Specials) applies here too.
-    return { f, days, asked, p: R.priceFor(f.item, days, settings(), undefined, "", R.promoFor(site, slug, f.item, new Date(), days)) };
+    // Date pricing (busy weeks, discounts) by the pick-up date, like the website.
+    return { f, days, asked, p: R.priceFor(f.item, days, settings(), undefined, s.start || R.daysStart(), R.promoFor(site, slug, f.item, new Date(), days)) };
   }
   function drawDates() {
     defaultDates();

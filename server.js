@@ -360,6 +360,18 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time (asked for by the owner, Dec 29 2026): the "switching rental systems" price notice comes
+// off on Jan 1: its last day is Dec 31 (unless a last day is already set).
+{
+  const marker = path.join(DATA_DIR, ".price-notice-until-1");
+  if (site && site.settings && !fs.existsSync(marker)) {
+    if (!site.settings.priceNoticeUntil) {
+      site.settings.priceNoticeUntil = "2026-12-31"; site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2)); console.log("Price notice: last day set to Dec 31, 2026.");
+    }
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time (asked for by the owner, Dec 29 2026): repair shop rate to $37.00/day too (was $34.99).
 {
   const marker = path.join(DATA_DIR, ".repairshop-37-1");
@@ -1083,7 +1095,8 @@ function cleanOptions(list, source, staff = false) {
       group = Rates.groupsOf(site.settings).find(g => g.id === String(o.groupId || "")) || null;
       if (promo && group && !site.settings.discountStack) promo = null; // one per rental: their group discount (they picked it last)
     }
-    const priced = Rates.priceFor(f.item, days, st, fees || undefined, dates ? o.start : "", [promo, Rates.groupDisc(group)].filter(Boolean));
+    // By days (no dates picked): date pricing counts from tomorrow's pick-up, as the estimate shows.
+    const priced = Rates.priceFor(f.item, days, st, fees || undefined, dates ? o.start : (staff ? "" : Rates.daysStart()), [promo, Rates.groupDisc(group)].filter(Boolean));
     return {
       itemId: f.item.id, itemName: f.item.name, section: f.section.title, model: str(o.model, 60),
       mode: dates ? "dates" : "days", start: dates ? o.start : "", end: dates ? o.end : "", days,

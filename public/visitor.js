@@ -22,7 +22,7 @@
   const est = { view: null, itemId: "", mode: "days", days: 3, start: "", end: "", clamped: false, promoSel: undefined, groupSel: "" };
   const estDays = () => est.mode === "dates" ? R.daysBetween(est.start, est.end) : R.cleanDays(est.days);
   // With dates picked, date pricing (holidays) applies from the pick-up day.
-  const estStart = () => est.mode === "dates" ? est.start : "";
+  const estStart = () => est.mode === "dates" ? est.start : R.daysStart(); // by days: from tomorrow
   const priceOf = (item, days) => R.priceFor(item, days, R.settingsOf(est.view), undefined, estStart(), chosenFor(item, days));
   /* Specials (Staff → Specials): on for a while, then gone by themselves. Visitors pick which special
      or group discount they want (one per rental unless discountStack); a package is for exactly its
@@ -105,7 +105,9 @@
     { const up = est.view ? R.upcomingSeasons(R.settingsOf(est.view)) : [];
       const fmtD = iso => R.parseDate(iso).toLocaleDateString(window.SiteLang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", timeZone: "UTC" });
       $("est-season").hidden = !(up.length && est.mode === "days");
-      $("est-season").innerHTML = up.slice(0, 2).map(s => `<span data-no-tr>${R.esc(s.name || (s.pct > 0 ? "Holiday pricing" : "Special dates"))}, ${R.esc(fmtD(s.from))}–${R.esc(fmtD(s.to))}: ${s.pct > 0 ? "+" : ""}${Number(s.pct)}%.</span> `).join("") + `<span>Pick your dates for the exact price.</span>`; }
+      const onNow = R.seasonOn(R.settingsOf(est.view));
+      $("est-season").innerHTML = up.slice(0, 2).map(s => `<span data-no-tr>${R.esc(s.name || (s.pct > 0 ? "Holiday pricing" : "Special dates"))}, ${R.esc(fmtD(s.from))}–${R.esc(fmtD(s.to))}: ${s.pct > 0 ? "+" : ""}${Number(s.pct)}%.</span> `).join("")
+        + (onNow ? `<span>Included for a pick-up tomorrow. Pick your dates for the exact price.</span>` : `<span>Pick your dates for the exact price.</span>`); }
     $("est-quick").innerHTML = QUICK.map(([n, l]) => `<button type="button" data-days="${n}" aria-pressed="${est.mode === "days" && R.cleanDays(est.days) === n}">${l}</button>`).join("");
     $("est-mode").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === est.mode)));
     $("est-days-wrap").hidden = est.mode !== "days"; $("est-dates-wrap").hidden = est.mode !== "dates";
@@ -495,8 +497,13 @@
             const r = R.rates(it, st);
             const photo = photoFor(it), booked = R.isBookedUp(st, it);
             const promo = booked ? null : promoOf(it), fits = booked ? [] : fitsFor(it);
-            const three = R.priceFor(it, 3, st, undefined, "", promosLive() ? R.promoFor(site, slug, it, new Date(), 3) : null).total;
-            const pDay = promo ? R.promoDaily(promo, r.daily) : r.daily, p7 = promosLive() ? R.promoFor(site, slug, it, new Date(), 7) : null, pWeek = p7 && r.week !== null ? R.priceFor(it, 7, st, undefined, "", p7).rental : r.week;
+            const ds = R.daysStart(), season = R.seasonOn(st);
+            const three = R.priceFor(it, 3, st, undefined, ds, promosLive() ? R.promoFor(site, slug, it, new Date(), 3) : null).total;
+            const p7 = promosLive() ? R.promoFor(site, slug, it, new Date(), 7) : null;
+            // Date pricing on now (e.g. 10% off this week) changes the day and 7-day rates shown.
+            const k = season ? 1 + Math.max(-50, Math.min(100, Number(season.pct))) / 100 : 1;
+            const pDay = R.round2((promo ? R.promoDaily(promo, r.daily) : r.daily) * k), pWeek = r.week === null ? null : (p7 || season ? R.priceFor(it, 7, st, undefined, ds, p7).rental : r.week);
+            const seasonTag = season && !promo ? `<span class="vcard-season" data-no-tr>${R.esc(season.name || (season.pct < 0 ? "Special price" : "Holiday pricing"))}: ${season.pct < 0 ? `${-season.pct}% off` : `+${season.pct}%`} through ${R.esc(R.parseDate(season.to).toLocaleDateString(isEs() ? "es-US" : "en-US", { month: "short", day: "numeric", timeZone: "UTC" }))}</span>` : "";
             const lead = fits[0];
             return `<article class="vcard${photo ? "" : " no-photo"}${booked ? " booked" : " can-price"}${lead ? " has-promo" : ""}"${booked ? "" : ` data-card-quote="${R.esc(it.id)}"`}>
               ${lead ? `<span class="vcard-promo" data-no-tr>${R.esc(promoName(lead))}: ${R.esc(R.promoDeal(lead, isEs() ? "es" : "en"))} · <span data-ends="${R.esc(lead.id)}">${R.esc(promoEnds(lead))}</span>${fits.length > 1 ? ` · ${isEs() ? `+${fits.length - 1} más` : `+${fits.length - 1} more`}` : ""}</span>` : ""}
@@ -504,8 +511,9 @@
               <div class="vcard-body">
                 <h3>${R.esc(it.name)}</h3>
                 ${it.detail ? `<p class="vcard-models">${R.esc(it.detail)}</p>` : ""}
+                ${seasonTag}
                 <div class="vcard-prices">
-                  <div>${promo ? `<s class="vcard-was money">${R.fmt(r.daily)}</s> ` : ""}<span class="vcard-day money">${R.fmt(pDay)}</span><span class="unit">/day</span></div>
+                  <div>${promo || (season && season.pct < 0) ? `<s class="vcard-was money">${R.fmt(r.daily)}</s> ` : ""}<span class="vcard-day money">${R.fmt(pDay)}</span><span class="unit">/day</span></div>
                   <div class="vcard-week">${r.week === null ? `<span class="unit">Daily rate only</span>` : `<span class="unit">7 days:</span><b class="money">${R.fmt(pWeek)}</b>`}</div>
                 </div>
                 <p class="vcard-est money">3 days: <b>${R.fmt(three)}</b> ${R.hasFees(st) ? "with taxes and fees" : ""}</p>
