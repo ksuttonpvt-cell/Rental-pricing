@@ -2,6 +2,10 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.2.0 (Dec 29, 2026)
+- Partner brochure strip made cleaner: the partner's logo (or name), a slanted Toyota-red slash,
+  then Corwin Toyota Boulder · Rent a Toyota, with a small "Rental partners" label.
+
 ## 3.1.0 (Dec 29, 2026)
 - Partner brochures show both businesses: the partner's logo (large) and name "&" Corwin Toyota
   Boulder · Rent a Toyota, with a line saying they're rental partners. Toyota red throughout.

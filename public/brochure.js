@@ -39,7 +39,7 @@
     if (isLoc) {
       $("b-pname").textContent = p.label; $("b-pus").textContent = name;
       if (p.logo) { $("b-plogo").src = `/logos/${p.logo}`; $("b-plogo").alt = p.label; $("b-plogo").hidden = false; $("b-partner").classList.add("has-logo"); }
-      $("b-pline").textContent = `${p.label} and ${name} rental partners: special pricing for ${p.label} ${R.groupOf(cat) === "leisure" ? "guests" : "customers"}.`;
+      $("b-pline").textContent = "Rental partners";
       $("b-badge").textContent = "Partner rental program";
     } else if (p && p.logo) { $("b-logo").src = `/logos/${p.logo}`; $("b-logo").hidden = false; }
 
