@@ -359,6 +359,32 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time (asked for by the owner, Dec 29 2026, from the new Service Rental Pricing flyer): service
+// rental day rates $35 / $38 / $42 / $46 / $49, weekly left blank so the 20% weekly discount applies.
+// Matched by vehicle group name; a group the service page doesn't list yet is added from the main prices.
+{
+  const marker = path.join(DATA_DIR, ".service-prices-2026-12-1");
+  if (site && Array.isArray(site.partners) && !fs.existsSync(marker)) {
+    const slug = Rates.servicePageOf(site), cat = site.partners.find(c => c.slug === slug);
+    if (cat) {
+      const RATES = [[/truck/i, 49], [/family/i, 46], [/adventure/i, 42], [/suv|crossover/i, 38], [/compact|sedan/i, 35]];
+      const rateOf = name => (RATES.find(([re]) => re.test(name)) || [])[1];
+      if (!Array.isArray(cat.sections) || !cat.sections.length) cat.sections = [{ id: "service-prices", title: "Service rental prices", kind: "regular", note: "", items: [] }];
+      const sec = cat.sections.find(s => s.kind !== "special") || cat.sections[0];
+      const have = new Set(), log = [];
+      for (const s of cat.sections) for (const it of s.items || []) { const r = rateOf(it.name); if (r) { it.daily = r; it.weekly = ""; it.noWeekly = false; have.add(r); log.push(`${it.name} $${r}`); } }
+      for (const m of (site.sections || []).flatMap(s => s.kind === "special" ? [] : s.items || [])) {
+        const r = rateOf(m.name); if (!r || have.has(r)) continue;
+        sec.items.push({ id: `svc-${String(m.id).slice(0, 30)}`, name: m.name, detail: m.detail || "", daily: r, weekly: "", noWeekly: false, tag: "", ...(m.photo !== undefined ? { photo: m.photo } : {}) });
+        have.add(r); log.push(`${m.name} $${r} (added)`);
+      }
+      site.version = (site.version || 0) + 1;
+      fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2));
+      console.log(`Service rental prices set (${cat.label}): ${log.join(", ")}.`);
+    }
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time (asked for by the owner, Dec 29 2026): body shop rate up 5%, to an even $37.00/day
 // (was $34.99). The weekly price stays blank, so the weekly discount still works it out.
 {

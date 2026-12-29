@@ -2,6 +2,10 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 2.11.0 (Dec 29, 2026)
+- Service rental prices from the new flyer: Compacts & Sedans $35, Compact SUVs & Crossovers $38,
+  Adventure $42, Family $46, Full-Size Trucks $49 a day; 7 days at 20% off ($196 to $274.40).
+
 ## 2.10.0 (Dec 29, 2026)
 - Body shop rate raised 5% to an even $37.00/day (was $34.99); the weekly price is still worked
   out by the weekly discount.
