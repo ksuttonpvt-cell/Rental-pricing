@@ -2,6 +2,12 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.5.0 (Dec 29, 2026)
+- Staff → Server is compact: an "At a glance" box with status tiles (website, version, running,
+  problems, open requests, lead alerts, backups, Dealerware, visitors) and two graphs (visits and
+  requests per day for 14 days, traffic in the last hour). Every other section folds to one line;
+  tap a title or tile to open it, and it remembers what you left open.
+
 ## 3.4.0 (Dec 29, 2026)
 - The real Corwin Toyota Boulder logo and the Rent a Toyota mark (with the owner's permission) in
   the website header, on the dealership kiosk and on brochures. Partner brochures: Rent a Toyota at
