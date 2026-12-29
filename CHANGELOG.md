@@ -2,17 +2,17 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.10.0 (Dec 29, 2026)
+- Date pricing (busy weeks, discounts) now shows without picking dates: prices by number of days
+  count from tomorrow's pick-up. Vehicle cards show the date-priced rate (a discount crossed out the
+  regular one) with a label like "10% off through Jan 18"; the kiosk and requests use it too.
+- The "switching rental systems" price notice's last day is Dec 31, so it's gone on Jan 1.
+
 ## 3.9.0 (Dec 29, 2026)
 - The website keeps each visit in order: where it came from, the pages opened, the buttons tapped, and
   whether it ended in a request. You see them in Bloom. No cookies and no names: a visit is only a random
   number, never linked to a request, deleted after 90 days. Staff browsers, kiosks and browsers that ask
   not to be tracked are left out.
-
-## 3.9.0 (Dec 29, 2026)
-- Date pricing (busy weeks, discounts) now shows without picking dates: prices by number of days
-  count from tomorrow's pick-up. Vehicle cards show the date-priced rate (a discount crossed out the
-  regular one) with a label like "10% off through Jan 18"; the kiosk and requests use it too.
-- The "switching rental systems" price notice's last day is Dec 31, so it's gone on Jan 1.
 
 ## 3.8.0 (Dec 29, 2026)
 - The Monday business report is a formatted email: the Corwin Toyota Boulder logo at the top, and
