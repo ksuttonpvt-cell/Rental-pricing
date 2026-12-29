@@ -2,6 +2,12 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.12.0 (Dec 29, 2026)
+- Busy-day pricing (Staff → Prices, starts off): when a vehicle is mostly booked on a day (from the
+  fleet calendar), its rate goes up for that day: two steps, e.g. +10% at 75% booked and +20% at 90%.
+  Shown as "High demand" in the estimate; applies with discounts; kiosk and requests use it too. Staff
+  shows which upcoming days would go up.
+
 ## 3.11.0 (Dec 29, 2026)
 - One discount per rental: date-pricing discounts (like "Sitting around discount, 10% off") don't
   combine with specials or Military / First responder discounts. The customer gets the one they

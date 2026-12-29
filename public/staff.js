@@ -101,6 +101,7 @@
     if (t.dataset.tab === "design") openDesign();
     if (t.dataset.tab === "kiosk") openKiosk();
     if (t.dataset.tab === "specials") drawSpecials();
+    if (t.dataset.tab === "prices") drawSurge();
     if (t.dataset.tab === "links") loadSignups();
   }));
 
@@ -868,6 +869,35 @@
     if (rows.some(r => r.pct > 100 || r.pct < -50)) { say($("season-out"), "Keep the percent between -50 and +100."); return; }
     try { await saveSite(Object.assign({}, site, { settings: Object.assign({}, site.settings, { seasons: rows }) })); drawSeasons(); say($("season-out"), rows.length ? `Saved. ${rows.length} date range${rows.length === 1 ? "" : "s"}.` : "Saved. No date pricing.", true); }
     catch (err) { say($("season-out"), err.message); }
+  });
+
+  /* Busy-day pricing: on/off and two steps; a preview of the days that would go up. */
+  async function drawSurge() {
+    const sg = R.settingsOf(site).surge || {}, steps = sg.steps && sg.steps.length ? sg.steps : [{ at: 75, pct: 10 }, { at: 90, pct: 20 }];
+    $("surge-on").checked = !!sg.on;
+    $("surge-at1").value = (steps[0] || {}).at || 75; $("surge-pct1").value = (steps[0] || {}).pct || 10;
+    $("surge-at2").value = (steps[1] || {}).at || ""; $("surge-pct2").value = (steps[1] || {}).pct || "";
+    let d; try { d = await api("/api/busy-days"); } catch { $("surge-preview").textContent = ""; return; }
+    const nice = iso => R.parseDate(iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+    // Runs of days in a row with the same increase, per vehicle: "Adventure Vehicle: Dec 29 – Jan 20, +20%".
+    const runs = [];
+    for (const x of [...d.days].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : a.date < b.date ? -1 : 1)) {
+      const r = runs[runs.length - 1];
+      if (r && r.name === x.name && r.pct === x.pct && R.addDaysIso(r.to, 1) === x.date) r.to = x.date; else runs.push({ name: x.name, pct: x.pct, from: x.date, to: x.date });
+    }
+    runs.sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : 0);
+    $("surge-preview").innerHTML = runs.length
+      ? `<p class="muted" style="margin:10px 0 4px">${d.on ? "Going up now" : "Would go up (it's off)"}, next 60 days:</p><ul>${runs.slice(0, 25).map(r => `<li><b>${R.esc(r.name)}</b>: ${R.esc(nice(r.from))}${r.to !== r.from ? ` – ${R.esc(nice(r.to))}` : ""} → <b>+${r.pct}%</b></li>`).join("")}</ul>${runs.length > 25 ? `<p class="muted">…and ${runs.length - 25} more.</p>` : ""}`
+      : `<p class="muted" style="margin:10px 0 0">No busy days in the next 60 days at these levels (from the fleet calendar's counts).</p>`;
+  }
+  $("surge-save").addEventListener("click", async () => {
+    const n = id => Number($(id).value) || 0;
+    const steps = [{ at: n("surge-at1"), pct: n("surge-pct1") }, { at: n("surge-at2"), pct: n("surge-pct2") }].filter(x => x.at > 0 && x.pct > 0);
+    if (!steps.length) return say($("surge-out"), "Fill in at least one step, like 75% booked → +10%.");
+    if (steps.some(x => x.at > 100 || x.pct > 100)) return say($("surge-out"), "Keep both numbers between 1 and 100.");
+    if (steps.length === 2 && steps[1].at <= steps[0].at) return say($("surge-out"), "The second step needs a higher % booked than the first.");
+    try { await saveSite(Object.assign({}, site, { settings: Object.assign({}, site.settings, { surge: { on: $("surge-on").checked, steps } }) })); say($("surge-out"), $("surge-on").checked ? "Saved. Busy-day pricing is on." : "Saved. Busy-day pricing is off.", true); drawSurge(); }
+    catch (err) { say($("surge-out"), err.message); }
   });
 
   /* Business info */

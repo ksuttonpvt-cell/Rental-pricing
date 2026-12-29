@@ -959,6 +959,9 @@ function cleanSite(input, version) {
     // Specials (Staff → Specials): timed deals on vehicles. See promosOf in public/shared.js.
     // Link to the dealership's Rent A Toyota page at the top of the website ("" hides it).
     ...(s.dealerUrl === undefined ? {} : { dealerUrl: /^https:\/\/[^\s"<>]+$/.test(str(s.dealerUrl, 300)) ? str(s.dealerUrl, 300) : "" }),
+    // Busy-day pricing (Staff → Prices): off by default.
+    surge: (x => ({ on: !!(x && x.on === true), steps: (x && Array.isArray(x.steps) ? x.steps : [{ at: 75, pct: 10 }, { at: 90, pct: 20 }]).slice(0, 3)
+      .map(st => ({ at: Math.max(1, Math.min(100, Math.round(Number(st && st.at) || 0))), pct: Math.max(0, Math.min(100, Math.round(Number(st && st.pct) || 0))) })).filter(st => st.pct > 0) }))(s.surge),
     // Price notice on the website and kiosk (e.g. "prices may not be exact while we switch systems").
     priceNotice: str(s.priceNotice, 300), priceNoticeEs: str(s.priceNoticeEs, 360), priceNoticeOff: s.priceNoticeOff === true,
     priceNoticeUntil: /^\d{4}-\d{2}-\d{2}$/.test(str(s.priceNoticeUntil, 10)) ? str(s.priceNoticeUntil, 10) : "",
@@ -1041,10 +1044,18 @@ function availNow() {
   const st = Rates.settingsOf(site);
   return st.autoFull === false ? { full: {}, last: {}, tracked: [] } : Rates.availability(requests, st, Rates.storeNow().iso, 180);
 }
+// Busy-day pricing: each counted vehicle's booked share per day for the next 180 days, only when it's on,
+// and only the days at or above the lowest step (no booking details, just the share).
+function busyNow() {
+  const st = Rates.settingsOf(site), sg = Rates.surgeOf(st); if (!sg) return undefined;
+  const all = Rates.busyShare(requests, st, Rates.storeNow().iso, 180), min = sg.steps[0].at / 100, out = {};
+  for (const [k, row] of Object.entries(all)) { const r = {}; for (const [d, v] of Object.entries(row)) if (v >= min) r[d] = v; if (Object.keys(r).length) out[k] = r; }
+  return out;
+}
 // Free cars today per counted vehicle, for specials that show "only while at least N are free".
 const freeNow = () => Rates.freeToday(requests, Rates.settingsOf(site));
 function publicSite(s, forDesk) {
-  const a = availNow(), settings = Object.assign({}, s.settings, { fullDates: a.full, lastDates: a.last, trackedFleet: a.tracked, freeNow: freeNow() });
+  const a = availNow(), settings = Object.assign({}, s.settings, { fullDates: a.full, lastDates: a.last, trackedFleet: a.tracked, freeNow: freeNow(), busyDays: busyNow() });
   settings.promos = Rates.promosOf(settings).filter(p => !["paused", "ended"].includes(Rates.promoState(p)));
   delete settings.fleetHolds; delete settings.dayMarks; // staff notes stay off the website; the result is in fullDates/lastDates
   return Object.assign({}, s, { settings, partners: (s.partners || []).filter(c => forDesk || !c.dealerOnly).map(c => Object.assign({}, c, {
@@ -1066,7 +1077,7 @@ function refSnapshot(slug) {
 // Staff quotes can use any price (main, category or location); visitors only their page's.
 function cleanOptions(list, source, staff = false) {
   const view = staff ? Rates.staffView(site) : Rates.pageView(site, source);
-  const st = Rates.settingsOf(view);
+  const st = staff ? Rates.settingsOf(view) : Object.assign({}, Rates.settingsOf(view), { busyDays: busyNow() }); // busy days, as the website showed
   return (Array.isArray(list) ? list : []).slice(0, 10).map(o => {
     // Staff quotes can use a custom price and choose which fees apply.
     const custom = staff && o.custom && typeof o.custom === "object" && Number(o.custom.daily) > 0 ? {
@@ -1627,6 +1638,17 @@ async function handle(req, res) {
       return json(res, 200, { file });
     }
     // Partner sign-ups (Staff → Links): list, approve (creates the business's page), decline, delete.
+    // Busy-day pricing preview (Staff → Prices): the days that would get an increase, next 60 days.
+    if (p === "/api/busy-days" && m === "GET") {
+      if (needUser()) return;
+      const st = Rates.settingsOf(site), steps = (st.surge && st.surge.steps && st.surge.steps.length) ? st.surge.steps : [{ at: 75, pct: 10 }, { at: 90, pct: 20 }];
+      const sg = { steps: steps.filter(x => x.pct > 0).sort((a, b) => a.at - b.at) };
+      const share = Rates.busyShare(requests, st, Rates.storeNow().iso, 60), days = [];
+      const label = {}; for (const x of Rates.allItems({ sections: site.sections || [] })) label[Rates.fleetKey(x.item.name)] = label[Rates.fleetKey(x.item.name)] || x.item.name;
+      for (const [name, row] of Object.entries(share)) for (const [d, v] of Object.entries(row)) { const pct = Rates.surgePct(sg, v); if (pct) days.push({ name: label[name] || name, date: d, share: v, pct }); }
+      days.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.name < b.name ? -1 : 1);
+      return json(res, 200, { on: !!(st.surge && st.surge.on), days: days.slice(0, 200) });
+    }
     if (p === "/api/partner-signups" && m === "GET") { if (needUser()) return; return json(res, 200, { signups, kinds: signupKinds() }); }
     const sm = p.match(/^\/api\/partner-signups\/([a-f0-9]{12})(?:\/(approve|decline|picture))?$/);
     if (sm) {

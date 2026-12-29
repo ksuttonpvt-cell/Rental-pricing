@@ -142,7 +142,8 @@
       disc.push([p.group ? `${p.name} discount (${Number(p.pct)}% off)` : `${p.name} (special${p.kind === "pct" ? `, ${Number(p.amount)}% off` : p.kind === "package" ? `, ${plural(Number(p.days), "day")} for ${fmt(Number(p.amount))}` : ""})`, off]);
       base = round2(base + off); used.push(p);
     }
-    const extra = item && item.id === "custom" ? [] : seasonLines(base, days, settings, start, used.length > 0); // staff's own prices are as typed
+    const extra = item && item.id === "custom" ? [] : seasonLines(base, days, settings, start, used.length > 0) // staff's own prices are as typed
+      .concat(surgeLines(base, days, settings, start, item)); // busy days (applies with discounts too, owner's rule)
     const rental = Math.max(0, round2(base + extra.reduce((s, l) => s + l[1], 0)));
     const f = feesFor(rental, days, settings, opt);
     const special = used.find(p => !p.group), group = used.find(p => p.group);
@@ -593,6 +594,37 @@
       const pct = Math.max(-50, Math.min(100, Number(s.pct)));
       const amt = round2(rental * pct / 100 * n / days);
       if (amt) out.push([`${s.name || (pct > 0 ? "Holiday pricing" : "Special dates")} (${pct > 0 ? "+" : ""}${pct}%${n < days ? ` on ${n} of ${days} days` : ""})`, amt]);
+    }
+    return out;
+  }
+  /* Busy-day pricing (Staff → Prices): settings.surge = { on, steps: [{ at: 75, pct: 10 }, { at: 90, pct: 20 }] }.
+     On a day when at least `at`% of a vehicle is booked (from the fleet calendar), its rate goes up `pct`%
+     for that day. settings.busyDays (worked out by the server): { vehicle: { "YYYY-MM-DD": share 0–1 } }. */
+  function surgeOf(st) {
+    const s = st && st.surge; if (!s || !s.on) return null;
+    const steps = (Array.isArray(s.steps) ? s.steps : []).filter(x => x && Number(x.at) > 0 && Number(x.at) <= 100 && Number(x.pct) > 0).map(x => ({ at: Number(x.at), pct: Number(x.pct) })).sort((a, b) => a.at - b.at);
+    return steps.length ? { steps } : null;
+  }
+  // The busy-day increase (%) for a booked share (0–1), or 0.
+  const surgePct = (sg, share) => { let p = 0; for (const s of (sg && sg.steps) || []) if (share * 100 >= s.at) p = s.pct; return p; };
+  function surgeLines(rental, days, settings, start, item) {
+    const sg = surgeOf(settings); if (!sg || !item || !start || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !(days > 0) || !rental) return [];
+    const map = ((settings.busyDays || {})[fleetKey(item.name)]) || {}, by = {};
+    for (let i = 0; i < days; i++) { const p = surgePct(sg, Number(map[addDaysIso(start, i)]) || 0); if (p) by[p] = (by[p] || 0) + 1; }
+    return Object.entries(by).map(([p, n]) => [`High demand (+${p}%${n < days ? ` on ${n} of ${days} days` : ""})`, round2(rental * Number(p) / 100 * n / days)]).filter(l => l[1]);
+  }
+  // Booked share of each counted vehicle per day (reservations, blocked-out vehicles and days set by hand).
+  function busyShare(requests, st, from, days) {
+    const fleet = fleetOf(st), marks = marksOf(st), use = fleetUse(requests, from, days, undefined, st && st.fleetHolds), out = {};
+    for (const name of Object.keys(fleet)) {
+      const own = Number(fleet[name]) || 0; if (!own) continue;
+      const m = marks[name] || {}, u = use[name] || {}, row = {};
+      for (let i = 0; i < days; i++) {
+        const d = addDaysIso(from, i), mk = m[d];
+        const share = mk === "full" ? 1 : mk === "last" ? (own - 1) / own : mk === "open" ? 0 : Math.min(1, (u[d] || []).length / own);
+        if (share > 0) row[d] = round2(share);
+      }
+      out[name] = row;
     }
     return out;
   }
@@ -1098,7 +1130,7 @@
       if (!(navigator.sendBeacon && navigator.sendBeacon("/api/usage/step", body))) fetch("/api/usage/step", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
     } catch {}
   }
-  const api = { promoForAll, daysStart, seasonOn, priceNoticeOf, dealerUrlOf, DEALER_URL, groupsOf, groupDisc, promosFit, promoApplies, promosOf, promoState, promoDaily, promoDeal, promoEnds, promosOn, promoFor, freeToday, stampOf, bannerLinkOf, bannerHtml, eventOf, dateHours, marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, trackVisit, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { surgeOf, surgePct, busyShare, promoForAll, daysStart, seasonOn, priceNoticeOf, dealerUrlOf, DEALER_URL, groupsOf, groupDisc, promosFit, promoApplies, promosOf, promoState, promoDaily, promoDeal, promoEnds, promosOn, promoFor, freeToday, stampOf, bannerLinkOf, bannerHtml, eventOf, dateHours, marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, trackVisit, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

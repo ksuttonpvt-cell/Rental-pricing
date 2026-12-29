@@ -340,6 +340,17 @@
       <div class="actions"><button type="button" class="btn small" id="season-add">Add dates</button><button type="button" class="btn small primary" id="season-save">Save date pricing</button></div>
       <span id="season-out" role="status"></span>
     </div>
+    <div class="booked-box season-box" id="surge-box">
+      <h3>Busy-day pricing (automatic)</h3>
+      <p class="muted" style="margin:0 0 8px">Raises a vehicle's rate by itself on days when most of that vehicle is booked, using the fleet calendar (reservations, blocked-out vehicles and days you set by hand). Only the busy days of a rental go up, and the estimate shows it as "High demand". It applies with discounts too. Taxes and fees follow.</p>
+      <label class="check"><input type="checkbox" id="surge-on"> <b>Turn on busy-day pricing</b></label>
+      <div class="surge-steps">
+        <label>When <input type="number" id="surge-at1" min="1" max="100" style="width:70px">% booked, add <input type="number" id="surge-pct1" min="0" max="100" style="width:70px">%</label>
+        <label>When <input type="number" id="surge-at2" min="1" max="100" style="width:70px">% booked, add <input type="number" id="surge-pct2" min="0" max="100" style="width:70px">% <span class="hint">(instead)</span></label>
+      </div>
+      <div class="actions"><button type="button" class="btn small primary" id="surge-save">Save busy-day pricing</button><span id="surge-out" role="status"></span></div>
+      <div id="surge-preview" class="surge-preview"></div>
+    </div>
     <div class="editor" id="price-editor"></div>
   </section>
 

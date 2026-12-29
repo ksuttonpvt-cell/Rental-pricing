@@ -1320,3 +1320,8 @@ h2.srv-fold-head { margin-bottom: 0; }
 /* Date pricing on now (Staff → Prices → Date pricing), on the vehicle card */
 .vcard-season { display: inline-block; align-self: flex-start; margin: 0 0 8px; padding: 3px 8px; border-radius: 4px; background: #e8f6ec; color: #17652f; font-size: 12px; font-weight: 700; }
 @media (prefers-color-scheme: dark) { :root:not(.look-toyota) .vcard-season { background: rgba(74,222,128,.16); color: #86efac; } }
+
+/* Staff → Prices → Busy-day pricing */
+.surge-steps { display: grid; gap: 8px; margin: 10px 0; }
+.surge-steps label { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 14px; }
+.surge-preview ul { margin: 0; padding-left: 18px; font-size: 14px; display: grid; gap: 2px; }
