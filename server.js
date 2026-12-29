@@ -979,7 +979,7 @@ function cleanSite(input, version) {
     })).filter(it => it.name),
   }));
   const sections = cleanSections(input.sections);
-  const reserved = new Set(["staff", "api", "vendor", "logos", "healthz", "desk", "brochure", "es", "offline", "partner"]);
+  const reserved = new Set(["staff", "api", "vendor", "logos", "healthz", "desk", "brochure", "es", "offline", "partner", "ride"]);
   const slugs = new Set();
   const slugOf = v => str(v, 40).toLowerCase().replace(/[^a-z0-9-]/g, "").replace(/^-+|-+$/g, "");
   const free = sl => sl && !reserved.has(sl) && !slugs.has(sl) && !!slugs.add(sl);
@@ -1735,6 +1735,15 @@ async function handle(req, res) {
     const ok = !dm[1] || (!!Rates.partnerOf(site, dm[1]) && (dm[2] === "desk" || !dealerOnly(dm[1]) || !!currentUser(req)));
     if (ok && m === "GET" && !url.searchParams.has("preview")) usage.view(req, dm[2] === "desk" ? "kiosk" : "brochure", dm[1] || "", { staff: staffBrowser(req) });
     return serveFile(res, path.join(PUBLIC_DIR, dm[2] + ".html"), ok ? 200 : 404);
+  }
+  // rentalsaroundtown.com/ride: a short address for printed signs that opens the shuttle's ride
+  // request page (Staff → Business → Shuttle ride link). /es/ride opens it in Spanish.
+  // With no link, or the shuttle switched off, it goes to the home page instead.
+  const ride = p.match(/^\/(es\/)?ride\/?$/i);
+  if (ride) {
+    const st = Rates.settingsOf(site), to = st.shuttleOn !== false && /^https:\/\//.test(st.shuttleUrl || "") ? st.shuttleUrl : "";
+    const target = !to ? (ride[1] ? "/es" : "/") : ride[1] ? to + (to.includes("?") ? "&" : "?") + "lang=es" : to;
+    return send(res, 302, "", { Location: target, "Cache-Control": "no-store" });
   }
   // "Partner with us": the sign-up page for businesses (/partner and /es/partner).
   if (/^\/(es\/)?partner\/?$/i.test(p)) {
