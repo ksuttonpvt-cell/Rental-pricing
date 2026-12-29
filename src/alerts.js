@@ -32,7 +32,8 @@ module.exports = function alerts(Rates, log = console) {
   const mask = a => a.replace(/^(.)(.*)(@.*)$/, (m, f, mid, d) => f + "•".repeat(Math.min(6, mid.length)) + d);
 
   // One SMTP conversation. Resolves when the server accepted the message.
-  function smtp(c, subject, text) {
+  // html (optional): a formatted version, sent alongside the plain text (email apps pick one).
+  function smtp(c, subject, text, html) {
     return new Promise((resolve, reject) => {
       const local = /^(localhost|127\.0\.0\.1|::1)$/.test(c.host);
       let sock = c.port === 465 ? tls.connect({ host: c.host, port: c.port, servername: c.host }) : net.connect({ host: c.host, port: c.port });
@@ -44,8 +45,11 @@ module.exports = function alerts(Rates, log = console) {
       const msgId = `<${crypto.randomBytes(8).toString("hex")}@${(c.from.split("@")[1] || "rentals")}>`;
       const body = [
         `From: Rental leads <${c.from}>`, `To: ${c.to.join(", ")}`, ...(subject ? [`Subject: =?UTF-8?B?${b64(subject)}?=`] : []), `Date: ${new Date().toUTCString()}`,
-        `Message-ID: ${msgId}`, "MIME-Version: 1.0", "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64", "",
-        b64(text).replace(/.{1,76}/g, "$&\r\n"),
+        `Message-ID: ${msgId}`, "MIME-Version: 1.0",
+        ...(html ? (() => { const bd = "rentals-" + crypto.randomBytes(8).toString("hex"); return [`Content-Type: multipart/alternative; boundary="${bd}"`, "",
+          `--${bd}`, "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64", "", b64(text).replace(/.{1,76}/g, "$&\r\n"),
+          `--${bd}`, "Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: base64", "", b64(html).replace(/.{1,76}/g, "$&\r\n"), `--${bd}--`]; })()
+          : ["Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64", "", b64(text).replace(/.{1,76}/g, "$&\r\n")]),
       ].join("\r\n");
       let rcpt = 0;
       const ehlo = () => { step = "ehlo"; write(`EHLO ${os.hostname().replace(/[^A-Za-z0-9.-]/g, "") || "rentals"}`); };
@@ -99,11 +103,11 @@ module.exports = function alerts(Rates, log = console) {
   }
 
   // short: the text-message version for phones (kept under 150 characters); default is the subject.
-  async function send(subject, text, short) {
+  async function send(subject, text, short, html) {
     const c = cfg();
     if (!configured()) return { ok: false, error: "Alerts aren't set up (SMTP_HOST, SMTP_USER/SMTP_FROM and ALERT_TO in .env)." };
     const jobs = [];
-    if (c.to.length) jobs.push(smtp(c, subject, text));
+    if (c.to.length) jobs.push(smtp(c, subject, text, html)); // phones (text addresses) get the short text only
     if (c.textTo.length) jobs.push(smtp(Object.assign({}, c, { to: c.textTo }), "", String(short || subject).slice(0, 150)));
     // The mail server's last answer (e.g. "250 2.0.0 OK … gsmtp") is kept so staff can see it was accepted.
     try { const replies = await Promise.all(jobs); last = { at: new Date().toISOString(), ok: true, subject, replies }; log.log && log.log(`Lead alert accepted by ${c.host}: ${replies.join(" | ")}`); return { ok: true }; }

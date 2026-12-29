@@ -2,6 +2,11 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.8.0 (Dec 29, 2026)
+- The Monday business report is a formatted email: the Corwin Toyota Boulder logo at the top, and
+  each partner's logo next to its name in "Where the requests came from". A plain-text copy is
+  still included for email apps that need it; phone texts are unchanged.
+
 ## 3.7.0 (Dec 29, 2026)
 - A partner business's website page shows their logo (or name) / Corwin Toyota Boulder's logo in
   the header, like their brochure and kiosk.
