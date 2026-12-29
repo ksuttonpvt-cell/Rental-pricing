@@ -2,6 +2,12 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.3.0 (Dec 29, 2026)
+- New short address for printed signs: rentalsaroundtown.com/ride opens the shuttle's ride
+  request page (the "Shuttle ride link" in Staff → Business). rentalsaroundtown.com/es/ride opens
+  it in Spanish. If the shuttle is switched off or has no link, it goes to the home page instead.
+  "ride" can't be taken by a partner page.
+
 ## 3.2.0 (Dec 29, 2026)
 - Partner brochure strip made cleaner: the partner's logo (or name), a slanted Toyota-red slash,
   then Corwin Toyota Boulder · Rent a Toyota, with a small "Rental partners" label.
