@@ -64,7 +64,9 @@
         <small><span data-ends="${R.esc(p.id)}">${R.esc(promoEnds(p))}</span>${ok ? "" : ` · ${es ? `solo para ${p.days} días exactos` : `only for exactly ${R.plural(Number(p.days), "day")}`}`}</small></span></label>`; };
     const gRow = g => `<label class="deal"><input type="radio" name="${stackOk() ? "est-gp" : "est-deal"}" value="g:${R.esc(g.id)}" ${curG === g.id ? "checked" : ""}>
         <span><b>${R.esc((es && g.nameEs) || g.name)}</b> · ${es ? `${g.pct}% de descuento en la tarifa` : `${g.pct}% off the rate`}${g.idNote ? `<small>${R.esc((es && g.idNoteEs) || g.idNote)}</small>` : ""}</span></label>`;
-    const none = (name, checked) => `<label class="deal"><input type="radio" name="${name}" value="" ${checked ? "checked" : ""}><span>${es ? "Ninguno" : "None"}</span></label>`;
+    // "None" = no special or group discount; when date pricing is a discount right now, that's what they get.
+    const sd = R.seasonOn(R.settingsOf(est.view), est.mode === "dates" ? est.start : R.daysStart()), sdOn = sd && Number(sd.pct) < 0;
+    const none = (name, checked) => `<label class="deal"><input type="radio" name="${name}" value="" ${checked ? "checked" : ""}><span>${sdOn ? `<b>${es ? "Solo" : "Just the"} ${R.esc(sd.name || (es ? "descuento de temporada" : "date discount"))}</b> · ${-Number(sd.pct)}% ${es ? "de descuento" : "off"}<small>${es ? "No se combina con los demás descuentos." : "Doesn't combine with the other discounts."}</small>` : (es ? "Ninguno" : "None")}</span></label>`;
     box.innerHTML = stackOk()
       ? (fits.length ? `<p class="deals-h">${es ? "Especiales" : "Specials"}</p>${fits.map(pRow).join("")}${none("est-sp", !curP)}` : "")
         + (groups.length ? `<p class="deals-h">${es ? "Descuentos" : "Discounts"}</p>${groups.map(gRow).join("")}${none("est-gp", !curG)}` : "")
@@ -347,22 +349,29 @@
     const items = R.allItems(view).map(x => x.item).filter(it => !R.isBookedUp(st, it));
     const cards = promoCards(view, st), groups = groupsLive();
     promoSig = cards.map(x => x.p.id + ":" + x.fit.map(i => i.id).join(",")).join("|");
-    bar.hidden = (!cards.length && !groups.length) || PREVIEW_PAGE;
     const es = isEs();
+    // Date pricing that's a discount right now (e.g. "Sitting around discount, 10% off"): its own card.
+    const sd = R.seasonOn(st), sdCard = sd && Number(sd.pct) < 0 && R.allItems(view).length ? `<article class="promo-card">
+        <div class="promo-top"><span class="promo-tag">${es ? "Especial" : "Special"}</span><span class="promo-ends">${es ? "Hasta el" : "Through"} ${R.esc(R.parseDate(sd.to).toLocaleDateString(es ? "es-US" : "en-US", { month: "short", day: "numeric", timeZone: "UTC" }))}</span></div>
+        <h3>${R.esc(sd.name || (es ? "Precio especial" : "Special price"))}</h3>
+        <p class="promo-deal"><b>${-Number(sd.pct)}% ${es ? "de descuento" : "off"}</b> · ${es ? "todos los vehículos" : "all vehicles"}</p>
+        <p class="promo-fine">${es ? "Ya incluido en los precios de abajo. No se combina con otros descuentos." : "Already in the prices below. Doesn't combine with other discounts."}</p>
+        <button class="btn primary price-btn" type="button" data-promo-prices>${es ? "Ver precios" : "See prices"}</button></article>` : "";
+    bar.hidden = (!cards.length && !groups.length && !sdCard) || PREVIEW_PAGE;
     const groupCard = groups.length ? `<article class="promo-card promo-groups">
         <div class="promo-top"><span class="promo-tag">${es ? "Descuentos" : "Discounts"}</span></div>
         <h3>${R.esc(groups.map(g => (es && g.nameEs) || g.name).join(" · "))}</h3>
         <p class="promo-deal">${groups.map(g => `${R.esc((es && g.nameEs) || g.name)}: <b>${g.pct}%</b>`).join(" · ")} ${es ? "de descuento en la tarifa" : "off the rate"}</p>
         <p>${es ? "Elíjalo en el cálculo de abajo. Muestre su identificación al recoger." : "Pick it in the estimate below. Show your ID at pickup."}</p>
         <button class="btn primary price-btn" type="button" data-promo-groups>${es ? "Usar mi descuento" : "Use my discount"}</button></article>` : "";
-    bar.innerHTML = cards.length || groups.length ? `<div class="wrap promo-wrap">${cards.map(({ p, fit }) => {
+    bar.innerHTML = cards.length || groups.length || sdCard ? `<div class="wrap promo-wrap">${sdCard}${cards.map(({ p, fit }) => {
       const one = fit.length === 1 ? fit[0] : null, was = one ? R.rates(one, st).daily : 0;
       if (p.kind === "package") { const n = Number(p.days), norm = one ? R.priceFor(one, n, st).rental : 0;
         return `<article class="promo-card">
         <div class="promo-top"><span class="promo-tag">${es ? "Especial" : "Special"}</span><span class="promo-ends" data-ends="${R.esc(p.id)}">${R.esc(promoEnds(p))}</span></div>
         <h3>${R.esc(promoName(p))}</h3>
         ${promoText(p) ? `<p>${R.esc(promoText(p))}</p>` : ""}
-        <p class="promo-deal"><b>${R.esc(R.promoDeal(p, es ? "es" : "en"))}</b> · ${R.esc(fit.map(i => i.name).join(", "))}${one && norm > Number(p.amount) ? ` <s>${R.fmt(norm)}</s>` : ""}</p>
+        <p class="promo-deal"><b>${R.esc(R.promoDeal(p, es ? "es" : "en"))}</b> · ${R.promoForAll(site, p) ? (es ? "todos los vehículos" : "all vehicles") : R.esc(fit.map(i => i.name).join(", "))}${one && norm > Number(p.amount) ? ` <s>${R.fmt(norm)}</s>` : ""}</p>
         <p class="promo-fine">${es ? "Tarifa por exactamente esa duración, más impuestos y cargos." : "Rate for exactly that length, plus taxes and fees."}</p>
         <button class="btn primary price-btn" type="button" data-promo-quote="${R.esc(fit[0].id)}" data-promo-id="${R.esc(p.id)}">${es ? "Ver este precio" : "Get this price"}</button>
       </article>`; }
@@ -370,19 +379,21 @@
         <div class="promo-top"><span class="promo-tag">${isEs() ? "Especial" : "Special"}</span><span class="promo-ends" data-ends="${R.esc(p.id)}">${R.esc(promoEnds(p))}</span></div>
         <h3>${R.esc(promoName(p))}</h3>
         ${promoText(p) ? `<p>${R.esc(promoText(p))}</p>` : ""}
-        <p class="promo-deal">${one ? `${R.esc(one.name)}: <s>${R.fmt(was)}</s> <b>${R.fmt(R.promoDaily(p, was))}</b>${isEs() ? "/día" : "/day"}` : `<b>${R.esc(R.promoDeal(p, isEs() ? "es" : "en"))}</b> · ${R.esc(fit.map(i => i.name).join(", "))}`}</p>
+        <p class="promo-deal">${one && !R.promoForAll(site, p) ? `${R.esc(one.name)}: <s>${R.fmt(was)}</s> <b>${R.fmt(R.promoDaily(p, was))}</b>${isEs() ? "/día" : "/day"}` : `<b>${R.esc(R.promoDeal(p, isEs() ? "es" : "en"))}</b> · ${R.promoForAll(site, p) ? (isEs() ? "todos los vehículos" : "all vehicles") : R.esc(fit.map(i => i.name).join(", "))}`}</p>
         <button class="btn primary price-btn" type="button" data-promo-quote="${R.esc(fit[0].id)}" data-promo-id="${R.esc(p.id)}">${isEs() ? "Ver este precio" : "Get this price"}</button>
       </article>`; }).join("")}${groupCard}</div>` : "";
     const go = () => $("estimate").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     bar.querySelectorAll("[data-promo-quote]").forEach(b => b.addEventListener("click", () => {
       est.itemId = b.dataset.promoQuote; pickDeal("p:" + b.dataset.promoId, stackOk() ? "est-sp" : "est-deal"); go();
     }));
+    bar.querySelectorAll("[data-promo-prices]").forEach(b => b.addEventListener("click", () => $("sections").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })));
     bar.querySelectorAll("[data-promo-groups]").forEach(b => b.addEventListener("click", () => { go(); setTimeout(() => { const el = $("est-deals"); if (el && !el.hidden) el.querySelector('input[value^="g:"]')?.focus(); }, 500); }));
   }
   // Each special on now, with the vehicles on this page it's for.
   function promoCards(view, st) {
     const items = R.allItems(view).map(x => x.item).filter(it => !R.isBookedUp(st, it));
-    return R.promosOn(site, slug).map(p => ({ p, fit: items.filter(it => fitsFor(it).some(x => x.id === p.id)) })).filter(x => x.fit.length);
+    const ds = R.daysStart(), beats = (p, it) => p.kind === "package" || R.priceFor(it, 1, st, undefined, ds, p).rental < R.priceFor(it, 1, st, undefined, ds).rental;
+    return R.promosOn(site, slug).map(p => ({ p, fit: items.filter(it => fitsFor(it).some(x => x.id === p.id) && beats(p, it)) })).filter(x => x.fit.length);
   }
   // Every 20 seconds: update countdowns; redraw when a special starts or ends.
   let promoSig = "";
@@ -502,11 +513,14 @@
             const p7 = promosLive() ? R.promoFor(site, slug, it, new Date(), 7) : null;
             // Date pricing on now (e.g. 10% off this week) changes the day and 7-day rates shown.
             const k = season ? 1 + Math.max(-50, Math.min(100, Number(season.pct))) / 100 : 1;
-            const pDay = R.round2((promo ? R.promoDaily(promo, r.daily) : r.daily) * k), pWeek = r.week === null ? null : (p7 || season ? R.priceFor(it, 7, st, undefined, ds, p7).rental : r.week);
-            const seasonTag = season && !promo ? `<span class="vcard-season" data-no-tr>${R.esc(season.name || (season.pct < 0 ? "Special price" : "Holiday pricing"))}: ${season.pct < 0 ? `${-season.pct}% off` : `+${season.pct}%`} through ${R.esc(R.parseDate(season.to).toLocaleDateString(isEs() ? "es-US" : "en-US", { month: "short", day: "numeric", timeZone: "UTC" }))}</span>` : "";
-            const lead = fits[0];
+            // One discount per rental: a special replaces the date discount (it only shows when it's cheaper).
+            const pDay = promo ? R.promoDaily(promo, r.daily) : R.round2(r.daily * (season && season.pct > 0 ? k : season ? k : 1)), pWeek = r.week === null ? null : (p7 || season ? R.priceFor(it, 7, st, undefined, ds, p7).rental : r.week);
+            const seasonTag = season && !promo ? `<span class="vcard-season" data-no-tr>${R.esc(season.name || (season.pct < 0 ? "Special price" : "Holiday pricing"))}: ${season.pct < 0 ? `${-season.pct}% off all vehicles` : `+${season.pct}%`} through ${R.esc(R.parseDate(season.to).toLocaleDateString(isEs() ? "es-US" : "en-US", { month: "short", day: "numeric", timeZone: "UTC" }))}</span>` : "";
+            // Only label specials that actually set the price (a weaker one than the date discount isn't used).
+            const beats = p => p.kind === "package" || R.priceFor(it, 1, st, undefined, ds, p).rental < R.priceFor(it, 1, st, undefined, ds).rental;
+            const shown = fits.filter(beats), lead = promo && shown.includes(promo) ? promo : shown[0];
             return `<article class="vcard${photo ? "" : " no-photo"}${booked ? " booked" : " can-price"}${lead ? " has-promo" : ""}"${booked ? "" : ` data-card-quote="${R.esc(it.id)}"`}>
-              ${lead ? `<span class="vcard-promo" data-no-tr>${R.esc(promoName(lead))}: ${R.esc(R.promoDeal(lead, isEs() ? "es" : "en"))} · <span data-ends="${R.esc(lead.id)}">${R.esc(promoEnds(lead))}</span>${fits.length > 1 ? ` · ${isEs() ? `+${fits.length - 1} más` : `+${fits.length - 1} more`}` : ""}</span>` : ""}
+              ${lead ? `<span class="vcard-promo" data-no-tr>${R.promoForAll(site, lead) ? `${R.esc(R.promoDeal(lead, isEs() ? "es" : "en"))} ${isEs() ? "en todos los vehículos" : "all vehicles"}` : `${R.esc(promoName(lead))}: ${R.esc(R.promoDeal(lead, isEs() ? "es" : "en"))}`} · <span data-ends="${R.esc(lead.id)}">${R.esc(promoEnds(lead))}</span>${shown.length > 1 ? ` · ${isEs() ? `+${shown.length - 1} más` : `+${shown.length - 1} more`}` : ""}</span>` : ""}
               ${photo ? `<img class="vcard-photo" src="${R.esc(photo)}" alt="${R.esc(it.name)}" loading="lazy">` : ""}
               <div class="vcard-body">
                 <h3>${R.esc(it.name)}</h3>

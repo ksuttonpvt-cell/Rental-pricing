@@ -142,7 +142,7 @@
       disc.push([p.group ? `${p.name} discount (${Number(p.pct)}% off)` : `${p.name} (special${p.kind === "pct" ? `, ${Number(p.amount)}% off` : p.kind === "package" ? `, ${plural(Number(p.days), "day")} for ${fmt(Number(p.amount))}` : ""})`, off]);
       base = round2(base + off); used.push(p);
     }
-    const extra = item && item.id === "custom" ? [] : seasonLines(base, days, settings, start); // staff's own prices are as typed
+    const extra = item && item.id === "custom" ? [] : seasonLines(base, days, settings, start, used.length > 0); // staff's own prices are as typed
     const rental = Math.max(0, round2(base + extra.reduce((s, l) => s + l[1], 0)));
     const f = feesFor(rental, days, settings, opt);
     const special = used.find(p => !p.group), group = used.find(p => p.group);
@@ -217,12 +217,17 @@
   // Does a special apply to this many days? (A package is for exactly its length.)
   const promoApplies = (p, days) => !!p && (p.kind !== "package" || Number(days) === Number(p.days));
   // The best special for this rental length, or null (used when nobody picked, like the kiosk).
+  // Specials don't combine with date-pricing discounts, so a special only wins if it's cheaper than the
+  // date discount alone (for a pick-up tomorrow).
   function promoFor(site, slug, item, d = new Date(), days) {
     const st = (site && site.settings) || {};
     const fits = promosFit(site, slug, item, d).filter(p => days === undefined ? p.kind !== "package" : promoApplies(p, days));
-    const n = days === undefined ? 1 : days;
-    return fits.map(p => ({ p, v: priceFor(item, n, st, undefined, "", p).rental })).sort((a, b) => a.v - b.v)[0]?.p || null;
+    const n = days === undefined ? 1 : days, start = daysStart();
+    const best = fits.map(p => ({ p, v: priceFor(item, n, st, undefined, start, p).rental })).sort((a, b) => a.v - b.v)[0];
+    return best && best.v < priceFor(item, n, st, undefined, start).rental ? best.p : null;
   }
+  // Does a special cover every vehicle on the main prices? (Then it's shown as "all vehicles".)
+  const promoForAll = (site, p) => !(Array.isArray(p.items) && p.items.length) || allItems({ sections: (site && site.sections) || [] }).every(x => p.items.includes(x.item.id));
   // Free cars today for each counted vehicle (fleet count minus reservations, or a hand-set mark).
   function freeToday(requests, st, today = storeNow().iso) {
     const fleet = fleetOf(st), marks = marksOf(st), use = fleetUse(requests, today, 1, today, st && st.fleetHolds), out = {};
@@ -576,10 +581,13 @@
   const seasonsOf = settings => (Array.isArray(settings && settings.seasons) ? settings.seasons : [])
     .filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.from) && /^\d{4}-\d{2}-\d{2}$/.test(x.to) && x.to >= x.from && Number(x.pct));
   const addDaysIso = (iso, n) => new Date(parseDate(iso).getTime() + n * 86400e3).toISOString().slice(0, 10); // parseDate is UTC midnight
-  function seasonLines(rental, days, settings, start) {
+  // noDiscounts: a special or group discount is used, so date-pricing discounts (−%) don't also apply
+  // (owner's rule: one discount per rental). Busy-week increases (+%) still do.
+  function seasonLines(rental, days, settings, start, noDiscounts) {
     if (!start || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !(days > 0) || !rental) return [];
     const out = [];
     for (const s of seasonsOf(settings)) {
+      if (noDiscounts && Number(s.pct) < 0) continue;
       let n = 0; for (let i = 0; i < days; i++) { const d = addDaysIso(start, i); if (d >= s.from && d <= s.to) n++; }
       if (!n) continue;
       const pct = Math.max(-50, Math.min(100, Number(s.pct)));
@@ -1090,7 +1098,7 @@
       if (!(navigator.sendBeacon && navigator.sendBeacon("/api/usage/step", body))) fetch("/api/usage/step", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
     } catch {}
   }
-  const api = { daysStart, seasonOn, priceNoticeOf, dealerUrlOf, DEALER_URL, groupsOf, groupDisc, promosFit, promoApplies, promosOf, promoState, promoDaily, promoDeal, promoEnds, promosOn, promoFor, freeToday, stampOf, bannerLinkOf, bannerHtml, eventOf, dateHours, marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, trackVisit, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { promoForAll, daysStart, seasonOn, priceNoticeOf, dealerUrlOf, DEALER_URL, groupsOf, groupDisc, promosFit, promoApplies, promosOf, promoState, promoDaily, promoDeal, promoEnds, promosOn, promoFor, freeToday, stampOf, bannerLinkOf, bannerHtml, eventOf, dateHours, marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, trackVisit, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

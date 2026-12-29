@@ -2,6 +2,14 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.11.0 (Dec 29, 2026)
+- One discount per rental: date-pricing discounts (like "Sitting around discount, 10% off") don't
+  combine with specials or Military / First responder discounts. The customer gets the one they
+  pick; with no pick, whichever is cheaper. Busy-week increases (+%) still apply.
+- Deals for every vehicle say "all vehicles" instead of listing vehicles; the date discount has its
+  own card in the specials strip; a special weaker than the date discount isn't shown.
+- In the estimate, "None" reads "Just the Sitting around discount · 10% off" while one is on.
+
 ## 3.10.0 (Dec 29, 2026)
 - Date pricing (busy weeks, discounts) now shows without picking dates: prices by number of days
   count from tomorrow's pick-up. Vehicle cards show the date-priced rate (a discount crossed out the
