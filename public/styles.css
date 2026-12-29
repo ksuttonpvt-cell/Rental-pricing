@@ -1092,6 +1092,10 @@ html.look-toyota footer a { color: #fff; }
   body.staff .cq-day.last { background: rgba(250,204,21,.22); color: #fde68a; }
   body.staff .cq-day.full { background: rgba(248,113,113,.25); color: #fca5a5; }
   body.staff .cq-day.closed { background: repeating-linear-gradient(135deg, #1c2229 0 6px, #232a33 6px 12px); }
+  body.staff .cq-day.over { background: #c8102e; color: #fff; }
+  body.staff .cq-day.open { background: rgba(74,222,128,.16); } body.staff .cq-day.last { background: rgba(250,204,21,.20); } body.staff .cq-day.full { background: rgba(248,113,113,.24); }
+  body.staff .cq-day.today { outline-color: #eb0a1e; }
+  body.staff .cq { background: var(--surface); border-color: var(--line); }
   /* Full calendar grid (dark theme): no white or pale cells */
   body.staff .cal-wrap { border-color: var(--line); background: var(--surface); }
   body.staff .cal th, body.staff .cal td { border-bottom-color: var(--line); color: var(--ink); }

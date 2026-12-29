@@ -2,6 +2,10 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.5.2 (Dec 29, 2026)
+- Fix: in the dark Staff theme, the calendar's quick view showed overbooked days in grey instead of
+  red. They're red again, today has a red outline, and the colours match the full calendar.
+
 ## 3.5.1 (Dec 29, 2026)
 - Fix: the full fleet calendar in the dark Staff theme had white and pale cells with light text.
   It now uses dark colours (green / yellow / red still mean available / 1 left / booked).
