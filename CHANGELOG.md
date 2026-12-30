@@ -2,6 +2,12 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.14.0 (Dec 30, 2026)
+- Campaign and post tracking for social media (added by the owner's social media helper):
+  links like rentalsaroundtown.com/?src=facebook&campaign=newyear&post=reel1 are counted in
+  Staff → Server → Website visitors → "Campaigns and posts": visits, forms opened, requests sent and
+  visits that called or texted, per post. Anonymous; the tags are removed from the address bar.
+
 ## 3.13.0 (Dec 30, 2026)
 - Request form is easier to send: the pick-up date is optional ("leave it blank if you're not sure
   yet"), a line says only a name and a phone number or email are needed, and what's typed is kept
