@@ -50,7 +50,7 @@
       // Shown in the estimator with links to other rental companies. Blank turns price matching off.
       priceMatchNote: "Found a lower price at another rental company? Send it to us and we'll match it.",
       // Shuttle ride to come pick up the rental.
-      shuttleUrl: "https://corwinshuttleservice.com/request", shuttleMiles: 15,
+      shuttleUrl: "https://turaslubtha.com/shuttle/request", shuttleMiles: 15,
       // Taxes and fees, worked out like page 1 of the rental agreement.
       dailyRentalFee: 5.57, taxRate: 9.195, servicesFeeRate: 3.95, dealerFeeRate: 0,
       rentalTerms: DEFAULT_TERMS,

@@ -2,6 +2,11 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.12.2 (Dec 30, 2026)
+- The built-in shuttle link (used only when none is saved in Business info) is now
+  turaslubtha.com/shuttle/request instead of the old corwinshuttleservice.com address.
+  Your saved link already uses turaslubtha.com, so nothing changes on the live site.
+
 ## 3.12.1 (Dec 30, 2026)
 - Fix: opening "Partner with us" from another page of the site was counted as a visit from another
   website. It isn't a new arrival, so it no longer counts as one. Tagged links to it (?src=) now count too.
