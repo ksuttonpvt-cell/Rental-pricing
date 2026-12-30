@@ -6,6 +6,8 @@ Newest first. First number: big updates · second: small updates · last: bug fi
 - The built-in shuttle link (used only when none is saved in Business info) is now
   turaslubtha.com/shuttle/request instead of the old corwinshuttleservice.com address.
   Your saved link already uses turaslubtha.com, so nothing changes on the live site.
+- Fix: opening "Partner with us" from another page of the site was counted as a visit from another
+  website. It isn't a new arrival, so it no longer counts as one. Tagged links to it (?src=) now count too.
 
 ## 3.12.0 (Dec 29, 2026)
 - Busy-day pricing (Staff → Prices, starts off): when a vehicle is mostly booked on a day (from the
