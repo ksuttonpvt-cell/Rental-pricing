@@ -2,6 +2,11 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.12.1 (Dec 30, 2026)
+- The built-in shuttle link (used only when none is saved in Business info) is now
+  turaslubtha.com/shuttle/request instead of the old corwinshuttleservice.com address.
+  Your saved link already uses turaslubtha.com, so nothing changes on the live site.
+
 ## 3.12.0 (Dec 29, 2026)
 - Busy-day pricing (Staff → Prices, starts off): when a vehicle is mostly booked on a day (from the
   fleet calendar), its rate goes up for that day: two steps, e.g. +10% at 75% booked and +20% at 90%.
