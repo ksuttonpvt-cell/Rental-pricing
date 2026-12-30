@@ -1325,3 +1325,5 @@ h2.srv-fold-head { margin-bottom: 0; }
 .surge-steps { display: grid; gap: 8px; margin: 10px 0; }
 .surge-steps label { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 14px; }
 .surge-preview ul { margin: 0; padding-left: 18px; font-size: 14px; display: grid; gap: 2px; }
+
+.r-need { font-size: 13px; margin: 4px 0 8px; }

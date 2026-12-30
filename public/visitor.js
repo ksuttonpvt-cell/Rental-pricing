@@ -639,7 +639,8 @@
   // (and date pricing applies) on the first call.
   function needDate() {
     const rows = builder.rows(), need = !!rows.length && rows.every(r => r.mode !== "dates");
-    $("r-date-wrap").hidden = !need; $("r-date").required = need; $("r-date").min = todayIso();
+    // Optional (owner: people who don't know their date yet were leaving without sending).
+    $("r-date-wrap").hidden = !need; $("r-date").required = false; $("r-date").min = todayIso();
     return need;
   }
   function closedMsg(d) { return `We're closed on ${R.closedOn(R.settingsOf(site), d)}. Please pick another pick-up date.`; }
@@ -789,6 +790,17 @@
       </ol>${tel ? `<p class="muted">Can't wait? <a href="${R.esc(telHref(tel))}">Call ${R.esc(tel)}</a></p>` : ""}`;
     $("r-next").hidden = false;
   }
+  // What they've typed is kept in this tab (sessionStorage: gone when the tab closes), so leaving the
+  // page and coming back doesn't lose it. Cleared once the request is sent.
+  const DRAFT_KEY = "reqDraft", DRAFT_FIELDS = ["r-name", "r-phone", "r-email", "r-msg", "r-date"];
+  try {
+    const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null");
+    if (d) DRAFT_FIELDS.forEach(id => { if (d[id] && $(id) && !$(id).value) $(id).value = d[id]; });
+  } catch {}
+  $("req-form").addEventListener("input", e => {
+    if (!DRAFT_FIELDS.includes(e.target.id)) return;
+    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(Object.fromEntries(DRAFT_FIELDS.map(id => [id, $(id).value])))); } catch {}
+  });
   $("req-form").addEventListener("submit", async e => {
     e.preventDefault();
     $("r-next").hidden = true;
@@ -803,7 +815,7 @@
     const rows = builder.rows();
     if (!rows.length) { out.className = "note-err"; out.textContent = "Pick at least one vehicle first."; $("r-send").disabled = false; return; }
     const pick = needDate() ? $("r-date").value : "";
-    if (needDate() && (!pick || pick < todayIso())) { out.className = "note-err"; out.textContent = "Please pick the date you need it."; $("r-date").focus(); $("r-send").disabled = false; return; }
+    if (pick && pick < todayIso()) { out.className = "note-err"; out.textContent = "That pick-up date has passed. Pick another, or leave it blank."; $("r-date").focus(); $("r-send").disabled = false; return; }
     // Not on a day the store is closed (Sundays, holidays...).
     const closedPick = [pick, ...rows.filter(r => r.mode === "dates").map(r => r.start)].find(d => d && R.closedOn(R.settingsOf(site), d));
     if (closedPick) { out.className = "note-err"; out.textContent = closedMsg(closedPick); (pick ? $("r-date") : $("est-start") || $("r-send")).focus(); $("r-send").disabled = false; return; }
@@ -835,6 +847,7 @@
       if (!on.open && on.when) { const sp = document.createElement("span"); sp.setAttribute("data-no-tr", ""); sp.textContent = window.SiteLang === "es" ? ` Ahora estamos cerrados. Le contactaremos cuando abramos, ${on.whenEs}.` : ` We're closed right now. We'll get back to you after we open, at ${on.when}.`; out.append(sp); }
       showNext();
       $("req-form").reset(); $("pm-fields").open = false; $("pm-other-wrap").hidden = true; setKind();
+      try { sessionStorage.removeItem(DRAFT_KEY); } catch {}
     } catch (err) {
       out.className = "note-err";
       out.textContent = err.message === "rate_limited" ? "Too many requests. Please call us instead."
