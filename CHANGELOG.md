@@ -2,6 +2,13 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.15.0 (Dec 30, 2026)
+- Dealerware connection shows each webhook (Booked, Started, Finished, Updated, Canceled) on its own
+  line: working, wrong password, no password sent, or never heard from, with counts and times.
+- Each Dealerware message now shows what the site understood from it (vehicle group, model, unit,
+  out and back dates, contract number), as the step before it updates the fleet calendar. Reads
+  model names, descriptions and unit-number codes. Still no calendar changes and no customer details.
+
 ## 3.14.0 (Dec 30, 2026)
 - Campaign and post tracking for social media (added by the owner's social media helper):
   links like rentalsaroundtown.com/?src=facebook&campaign=newyear&post=reel1 are counted in

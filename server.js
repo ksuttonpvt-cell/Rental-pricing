@@ -607,7 +607,26 @@ const weekly = require("./src/weekly")({ Rates, alerts: leadAlerts, usage, log: 
 // Passcode for the dealership kiosk (see src/kioskpass.js).
 const kioskPass = require("./src/kioskpass")(DATA_DIR);
 // Dealerware webhooks (see src/dealerware.js): learns the message format; keeps no customer details.
-const dealerware = require("./src/dealerware").createDealerware({ dataDir: DATA_DIR });
+// Which of the site's vehicle groups a Dealerware vehicle belongs to (by the models listed under each
+// group, like "Tacoma, 4Runner"; longest name first, so "Corolla Cross" isn't taken for "Corolla").
+const MODEL_HINTS = [["corolla cross", /suv|crossover/i], ["grand highlander", /family/i], ["land cruiser", /adventure/i], ["sequoia", /adventure|family/i], ["venza", /suv|crossover/i],
+  ["prius", /compact|sedan/i], ["crown", /compact|sedan/i], ["camry", /compact|sedan/i], ["corolla", /compact|sedan/i], ["rav4", /suv|crossover/i], ["c-hr", /suv|crossover/i], ["bz4x", /suv|crossover/i],
+  ["tacoma", /adventure/i], ["4runner", /adventure/i], ["highlander", /family/i], ["sienna", /family/i], ["tundra", /truck/i]];
+function vehicleGroupOf(text) {
+  const t = String(text || "").toLowerCase(); if (!t) return "";
+  const items = Rates.allItems({ sections: site.sections || [] }).filter(x => x.section.kind !== "special").map(x => x.item);
+  // 1. A known Toyota model (most specific first): the group that lists it, else the group of its kind.
+  const h = MODEL_HINTS.find(x => t.includes(x[0]));
+  if (h) {
+    const lists = items.find(it => String(it.detail || "").toLowerCase().split(/,|\/|&/).map(w => w.trim()).includes(h[0]));
+    const kind = items.find(it => h[1].test(it.name));
+    return (lists || kind || {}).name || "";
+  }
+  // 2. Any model the owner listed under a group ("Tacoma, 4Runner"), longest first.
+  const listed = items.flatMap(it => String(it.detail || "").split(/,|\/|&/).map(w => [w.trim().toLowerCase(), it.name])).filter(([w]) => w.length > 2).sort((x, y) => y[0].length - x[0].length);
+  const hit = listed.find(([w]) => t.includes(w)); return hit ? hit[1] : "";
+}
+const dealerware = require("./src/dealerware").createDealerware({ dataDir: DATA_DIR, groupOf: vehicleGroupOf });
 // Search engine tags, sitemap and robots.txt (see src/seo.js).
 const seo = require("./src/seo")(Rates);
 // Staff price checks: competitor quotes typed in by staff, compared with our own total.

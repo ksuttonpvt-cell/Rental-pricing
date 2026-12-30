@@ -1327,3 +1327,11 @@ h2.srv-fold-head { margin-bottom: 0; }
 .surge-preview ul { margin: 0; padding-left: 18px; font-size: 14px; display: grid; gap: 2px; }
 
 .r-need { font-size: 13px; margin: 4px 0 8px; }
+
+/* Staff → Server → Dealerware: each webhook's status */
+.dw-st { width: 100%; border-collapse: collapse; font-size: 14px; margin: 6px 0 12px; }
+.dw-st th, .dw-st td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.dw-st th { font-size: 12px; color: var(--muted); font-weight: 600; }
+.dw-ok { color: #1f9d55; font-weight: 700; } .dw-bad { color: #e5484d; font-weight: 700; }
+.dw-und { font-size: 14px; margin: 6px 0; }
+@media (max-width: 600px) { .dw-st th:nth-child(4), .dw-st td:nth-child(4) { display: none; } }

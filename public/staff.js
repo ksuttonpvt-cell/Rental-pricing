@@ -2111,7 +2111,19 @@
     const states = Object.entries(dw.byState || {}).map(([k, n]) => `${DW_STATES[k] || k} ${n}`).join(" · ");
     $("dw-count").textContent = (dw.received ? `${dw.received} message${dw.received === 1 ? "" : "s"}${states ? ` (${states})` : ""}.` : "None yet.")
       + (dw.rejected ? ` ${dw.rejected} turned away for a wrong or missing password, last ${ago(dw.lastRejectedAt)} ago.` : "");
-    $("dw-samples").innerHTML = (dw.samples || []).slice(0, 10).map(s => `<details class="dw-sample"><summary>${R.esc(DW_STATES[s.state] || s.state)} · ${R.esc(when(s.at))}</summary><pre>${R.esc(Object.entries(s.shape).map(([k, v]) => `${k}: ${v}`).join("\n"))}</pre></details>`).join("");
+    // Each webhook on its own line: working, wrong password, or never heard from.
+    const ps = dw.perState || {};
+    $("dw-states").innerHTML = `<table class="dw-st"><thead><tr><th>Webhook</th><th>Status</th><th>Messages</th><th>Turned away</th></tr></thead><tbody>${Object.entries(DW_STATES).map(([k, l]) => {
+      const s = ps[k] || {}, badRecent = s.lastBad && (!s.lastOk || s.lastBad > s.lastOk);
+      const st = badRecent ? `<span class="dw-bad">✕ ${R.esc(s.badWhy || "wrong password")}</span>` : s.ok ? `<span class="dw-ok">✓ working</span>` : s.tests ? `<span class="dw-ok">✓ test reached us</span>` : `<span class="muted">· never heard from</span>`;
+      return `<tr><td><b>${l}</b></td><td>${st}</td><td>${s.ok || 0}${s.lastOk ? ` <span class="muted">(last ${R.esc(ago(s.lastOk))} ago)</span>` : ""}</td><td>${s.bad || 0}${s.lastBad ? ` <span class="muted">(last ${R.esc(ago(s.lastBad))} ago)</span>` : ""}</td></tr>`;
+    }).join("")}</tbody></table>${ps.unknown ? `<p class="muted" style="font-size:12px">${ps.unknown.ok + ps.unknown.bad} message(s) came without a <code>?state=</code> in the address: check that each webhook's URL ends with its state.</p>` : ""}`;
+    const nice = iso => iso ? R.niceDate(iso) : "?";
+    const understood = u => !u ? "" : `<div class="dw-und">Understood as: ${[u.group ? `<b>${R.esc(u.group)}</b>` : `<span class="dw-bad">vehicle group not found</span>`,
+      [u.year, u.make, u.model].filter(Boolean).length ? R.esc([u.year, u.make, u.model].filter(Boolean).join(" ")) : "",
+      u.unit ? `unit ${R.esc(u.unit)}` : "", (u.start || u.end) ? `${R.esc(nice(u.start))} → ${R.esc(nice(u.end))}` : `<span class="dw-bad">dates not found</span>`,
+      u.id ? `contract ${R.esc(u.id)}` : "", u.status ? `status "${R.esc(u.status)}"` : ""].filter(Boolean).join(" · ")} <span class="muted">(nothing changed on the calendar yet)</span></div>`;
+    $("dw-samples").innerHTML = (dw.samples || []).slice(0, 10).map(s => `<details class="dw-sample"><summary>${R.esc(DW_STATES[s.state] || s.state)} · ${R.esc(when(s.at))}</summary>${understood(s.understood)}<pre>${R.esc(Object.entries(s.shape).map(([k, v]) => `${k}: ${v}`).join("\n"))}</pre></details>`).join("");
     $("dw-copylog").disabled = $("dw-clear").disabled = !(dw.samples || []).length;
   }
   async function loadDealerware() { try { dw = await api("/api/server/dealerware"); drawDealerware(); } catch { /* not an admin */ } }
@@ -2129,7 +2141,7 @@
     try { await navigator.clipboard.writeText(v); const t = b.textContent; b.textContent = "Copied"; setTimeout(() => { b.textContent = t; }, 1500); } catch { prompt("Copy this:", v); }
   });
   $("dw-copylog").addEventListener("click", async () => {
-    const text = (dw.samples || []).map(s => `${s.state} · ${s.at}\n` + Object.entries(s.shape).map(([k, v]) => `  ${k}: ${v}`).join("\n")).join("\n\n");
+    const text = (dw.samples || []).map(s => `${s.state} · ${s.at}\n` + (s.understood ? `  [understood: ${JSON.stringify(s.understood)}]\n` : "") + Object.entries(s.shape).map(([k, v]) => `  ${k}: ${v}`).join("\n")).join("\n\n");
     try { await navigator.clipboard.writeText(text); say($("dw-out"), "Copied. Paste it to Claude (it holds no customer details).", true); } catch { prompt("Copy this:", text); }
   });
 
