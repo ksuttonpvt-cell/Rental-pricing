@@ -712,7 +712,10 @@ function traffic() {
   return out;
 }
 
-function isHttps(req) { return TRUST_PROXY ? (req.headers["x-forwarded-proto"] || "").includes("https") : !!req.socket.encrypted; }
+// Cloudflare says how the visitor connected (CF-Visitor): their login cookie is marked secure even
+// if TRUST_PROXY was left out of .env. A faked header only changes the faker's own cookie.
+const cfScheme = (req) => (String(req.headers["cf-visitor"] || "").match(/"scheme"\s*:\s*"(https?)"/) || [])[1] || "";
+function isHttps(req) { return cfScheme(req) === "https" || (TRUST_PROXY ? (req.headers["x-forwarded-proto"] || "").includes("https") : !!req.socket.encrypted); }
 // Browsers that have logged into the staff side are left out of the visit counts (staff checking
 // the site aren't customers). The mark stays after logging out.
 /* New-device alert: each browser that logs in gets its own random id (a cookie). A login from a
@@ -1868,6 +1871,14 @@ async function handle(req, res) {
 }
 
 const server = http.createServer((req, res) => {
+  // Came through Cloudflare on plain http (typed http://, an old link): move to https first, so the
+  // staff login (and the password typed into it) is never sent unencrypted. Visitors who have been
+  // on https once always come back on https (Strict-Transport-Security).
+  const scheme = cfScheme(req);
+  if (scheme === "http" && (req.method === "GET" || req.method === "HEAD") && req.headers.host) {
+    res.writeHead(301, { Location: `https://${req.headers.host}${req.url}` }); return res.end();
+  }
+  if (scheme === "https") res.setHeader("Strict-Transport-Security", "max-age=31536000");
   const t0 = process.hrtime.bigint();
   res.on("finish", () => { if (req.url !== "/healthz") track(res.statusCode, Number(process.hrtime.bigint() - t0) / 1e6); });
   handle(req, res).catch(err => {

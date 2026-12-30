@@ -2,6 +2,12 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.12.3 (Dec 30, 2026)
+- Security: a visit on plain http:// (typed, or an old link) now moves to https first, so the staff
+  login is never sent unencrypted. Browsers that have been on https stay on https.
+- Login cookies are marked secure whenever Cloudflare says the visit was https, even if TRUST_PROXY
+  was left out of .env.
+
 ## 3.12.2 (Dec 30, 2026)
 - The built-in shuttle link (used only when none is saved in Business info) is now
   turaslubtha.com/shuttle/request instead of the old corwinshuttleservice.com address.
