@@ -2,6 +2,11 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.13.0 (Dec 30, 2026)
+- Request form is easier to send: the pick-up date is optional ("leave it blank if you're not sure
+  yet"), a line says only a name and a phone number or email are needed, and what's typed is kept
+  if the visitor leaves the page and comes back (until the tab is closed; cleared once sent).
+
 ## 3.12.3 (Dec 30, 2026)
 - Security: a visit on plain http:// (typed, or an old link) now moves to https first, so the staff
   login is never sent unencrypted. Browsers that have been on https stay on https.
@@ -16,11 +21,6 @@ Newest first. First number: big updates · second: small updates · last: bug fi
 ## 3.12.1 (Dec 30, 2026)
 - Fix: opening "Partner with us" from another page of the site was counted as a visit from another
   website. It isn't a new arrival, so it no longer counts as one. Tagged links to it (?src=) now count too.
-
-## 3.13.0 (Dec 30, 2026)
-- Request form is easier to send: the pick-up date is optional ("leave it blank if you're not sure
-  yet"), a line says only a name and a phone number or email are needed, and what's typed is kept
-  if the visitor leaves the page and comes back (until the tab is closed; cleared once sent).
 
 ## 3.12.0 (Dec 29, 2026)
 - Busy-day pricing (Staff → Prices, starts off): when a vehicle is mostly booked on a day (from the
