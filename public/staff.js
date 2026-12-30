@@ -1922,6 +1922,9 @@
       ${funnelHtml(s.funnel)}
       <h3 class="vis-h">Where visitors came from</h3>
       ${s.arrivals && s.arrivals.total ? bars(s.arrivals.list, r => r.source, r => r.visits) : `<p class="muted">Counting started Dec 22, 2026. Check back in a few days.</p>`}
+      <h3 class="vis-h">Campaigns and posts</h3>
+      <p class="muted">Anonymous visits from tagged links, with form and contact activity. A sent request is not a confirmed booking. Up to 90 days.</p>
+      ${s.marketing && s.marketing.rows.length ? `<ul style="list-style:none;padding:0;margin:0">${s.marketing.rows.map(r => `<li style="padding:8px 0;border-bottom:1px solid var(--line,#aaa);overflow-wrap:anywhere"><b>${R.esc(r.source)} · ${R.esc(r.campaign || "No campaign")} · ${R.esc(r.post || "No post")}</b><br><span class="muted">${Number(r.visits)} visits · ${Number(r.formsOpened)} forms opened · ${Number(r.requestsSent)} requests sent · ${Number(r.contactVisits)} contact visits</span></li>`).join("")}</ul>` : `<p class="muted">No tagged campaign visits yet. Use ?src=instagram&amp;campaign=sundance-2027&amp;post=2027-01-08-tickets (public labels only).</p>`}
       <h3 class="vis-h">Most-visited pages</h3>
       ${bars(s.views.pages.slice(0, 8), r => r.page.replace(/^Website page: /, ""), r => r.views)}
       <h3 class="vis-h">Buttons tapped</h3>

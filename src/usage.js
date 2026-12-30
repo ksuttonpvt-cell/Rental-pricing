@@ -105,6 +105,10 @@ module.exports = function usage(dataDir, Rates) {
       if (n >= VISITS_A_DAY) return false;
       const ref = /^[a-z0-9.-]{1,100}$/i.test(String(b.ref || "")) ? `https://${b.ref}/` : "";
       v = { id: b.v, at: now, last: now, source: sourceOf({ headers: { referer: ref } }, b.src, opt.host) || "Direct (typed, bookmark or app)", device: /iPad|Tablet/i.test(ua) ? "tablet" : /Mobi|Android|iPhone/i.test(ua) ? "phone" : "computer", lang: b.lang === "es" ? "es" : "en", steps: [] };
+      // Store only public creative labels, never a visitor/customer identifier from a link.
+      const campaign = Rates.marketingTag(b.campaign), post = Rates.marketingTag(b.post);
+      if (campaign) v.campaign = campaign;
+      if (post) v.post = post;
       visits.set(b.v, v);
     }
     v.last = now;
@@ -206,7 +210,26 @@ module.exports = function usage(dataDir, Rates) {
     }).sort((a, b) => b.taps - a.taps);
     const stepCount = Object.fromEntries(STEPS.map(s => [s, 0])); let stepDays = 0;
     for (const day of list) { const st = (data.days[day] || {}).steps; if (st) stepDays++; for (const [k, n] of Object.entries(st || {})) { const s = k.split("|")[1]; if (s in stepCount) stepCount[s] += n; } }
+    // Campaign results use the first page of each anonymous visit. A sent step means the
+    // request form reported success, not a confirmed rental. Never join visits to customer records.
+    const marketing = new Map();
+    const visitCutoff = new Date(Date.now() - VISIT_DAYS * 86400e3).toISOString();
+    for (const visit of visits.values()) {
+      if (visit.at < visitCutoff || dayOf(visit.at) < from || dayOf(visit.at) > to) continue;
+      const campaign = Rates.marketingTag(visit.campaign), post = Rates.marketingTag(visit.post);
+      if (!campaign && !post) continue;
+      const source = visit.source || "Unknown", key = JSON.stringify([source, campaign, post]);
+      if (!marketing.has(key)) marketing.set(key, { source, campaign, post, visits: 0, formsOpened: 0, requestsSent: 0, contactVisits: 0 });
+      const row = marketing.get(key), steps = Array.isArray(visit.steps) ? visit.steps : [];
+      const saw = name => steps.some(s => s[1] === "step" && s[2] === name);
+      row.visits++;
+      if (saw("form")) row.formsOpened++;
+      if (saw("sent")) row.requestsSent++;
+      if (saw("contact") || steps.some(s => s[1] === "tap" && s[2] === "call")) row.contactVisits++;
+    }
+    const marketingRows = [...marketing.values()].sort((a, b) => b.visits - a.visits || b.requestsSent - a.requestsSent || a.post.localeCompare(b.post));
     return {
+      marketing: { note: "Anonymous first-arrival attribution, up to 90 days. Requests sent and contact taps are recorded visit actions, not confirmed rentals.", rows: marketingRows },
       funnel: { note: "Each visit counts once per step (counted from Dec 23, 2026).", days: stepDays, steps: stepCount },
       about: "Anonymous counts only. Page views skip bots, automated browsers and staff browsers (from Dec 22, 2026). Requests carry no customer details.",
       arrivals: { note: "Where website visits came from (counted from Dec 22, 2026). Moving between pages of the site isn't counted again.", total: Object.values(sources).reduce((s, n) => s + n, 0),

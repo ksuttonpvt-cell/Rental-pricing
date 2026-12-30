@@ -4,10 +4,13 @@
   let site = null;
   // (Spanish pages live under /es: /es/hotels is the hotels page in Spanish.)
   const slug = location.pathname.replace(/^\/es(?=\/|$)/i, "").replace(/^\/+|\/+$/g, "").toLowerCase();
-  // A link tag (?src=qr, ?src=gbp...) has done its job once the page is counted: take it out of the
-  // address bar so it isn't copied along when someone shares the page.
-  let cameFrom = ""; // the ?src= tag of the link that brought them (qr, flyer...)
-  try { const u = new URL(location.href); if (u.searchParams.has("src")) { cameFrom = u.searchParams.get("src") || ""; u.searchParams.delete("src"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); } } catch {}
+  // Keep the anonymous marketing labels for this arrival, then remove them from the address bar
+  // so a link copied from the page doesn't accidentally inherit its original attribution.
+  let arrival = { src: "", campaign: "", post: "" };
+  try {
+    arrival = R.arrivalTags(location.href);
+    if (arrival.changed) history.replaceState(history.state, "", arrival.cleanPath);
+  } catch {}
 
   const PREVIEW_PAGE = new URLSearchParams(location.search).get("preview") === "1";
   /* Estimate: one vehicle and one rental length. The vehicle button opens a window comparing every
@@ -866,7 +869,7 @@
   /* Where visitors drop off (anonymous, once per visit): landed → saw prices → priced a vehicle →
      opened the request form → sent it; "contact" = tapped call or text instead. */
   function step(name) { R.trackStep(`page:${slug || "main"}`, name); }
-  R.trackVisit(`page:${slug || "main"}`, /^\/es(\/|$)/.test(location.pathname) ? "es" : "en", cameFrom);
+  R.trackVisit(`page:${slug || "main"}`, /^\/es(\/|$)/.test(location.pathname) ? "es" : "en", arrival.src, arrival.campaign, arrival.post);
   step("landed");
   document.addEventListener("click", e => {
     const el = e.target.closest && e.target.closest("a, button, select, input"); if (!el) return;
