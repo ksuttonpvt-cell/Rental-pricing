@@ -1822,7 +1822,7 @@ async function handle(req, res) {
   }
   // "Partner with us": the sign-up page for businesses (/partner and /es/partner).
   if (/^\/(es\/)?partner\/?$/i.test(p)) {
-    if (m === "GET" && !url.searchParams.has("preview")) usage.view(req, "page", "partner", { staff: staffBrowser(req) });
+    if (m === "GET" && !url.searchParams.has("preview")) usage.view(req, "page", "partner", { staff: staffBrowser(req), src: url.searchParams.get("src"), host: req.headers.host });
     return serveFile(res, path.join(PUBLIC_DIR, "partner.html"));
   }
   if (p === "/robots.txt") return send(res, 200, seo.robots(), { "Content-Type": "text/plain; charset=utf-8" });

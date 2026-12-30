@@ -2,6 +2,10 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.12.1 (Dec 30, 2026)
+- Fix: opening "Partner with us" from another page of the site was counted as a visit from another
+  website. It isn't a new arrival, so it no longer counts as one. Tagged links to it (?src=) now count too.
+
 ## 3.12.0 (Dec 29, 2026)
 - Busy-day pricing (Staff → Prices, starts off): when a vehicle is mostly booked on a day (from the
   fleet calendar), its rate goes up for that day: two steps, e.g. +10% at 75% booked and +20% at 90%.

@@ -896,7 +896,7 @@
     { name: "National", url: "https://www.nationalcar.com" },
   ];
 
-  /* A random number for this visit, so its pages and taps stay in order. It says nothing about who the
+  /* A random number for each visit, so its pages and taps stay in order. It says nothing about who the
      visitor is, the browser forgets it when the tab closes, and there is none if the browser asks not
      to be tracked. Website pages only: a kiosk is one tablet for everybody. */
   function visitId(page) {
