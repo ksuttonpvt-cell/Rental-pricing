@@ -795,7 +795,10 @@
   }
   // What they've typed is kept in this tab (sessionStorage: gone when the tab closes), so leaving the
   // page and coming back doesn't lose it. Cleared once the request is sent.
-  const DRAFT_KEY = "reqDraft", DRAFT_FIELDS = ["r-name", "r-phone", "r-email", "r-msg", "r-date"];
+  // "How did you hear about us?" choices (optional), in the page's language.
+  $("r-heard").innerHTML = `<option value="">${window.SiteLang === "es" ? "Elija una opción" : "Pick one"}</option>` + R.HEARD.map(([k, en, es]) => `<option value="${k}">${R.esc(window.SiteLang === "es" ? es : en)}</option>`).join("");
+  $("r-heard").setAttribute("data-no-tr", "");
+  const DRAFT_KEY = "reqDraft", DRAFT_FIELDS = ["r-name", "r-phone", "r-email", "r-msg", "r-date", "r-heard"];
   try {
     const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null");
     if (d) DRAFT_FIELDS.forEach(id => { if (d[id] && $(id) && !$(id).value) $(id).value = d[id]; });
@@ -835,7 +838,7 @@
       const res = await fetch("/api/requests", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name, phone, email, message: $("r-msg").value.trim(), company: $("r-company").value, lang: window.SiteLang === "es" ? "es" : "en",
+          name, phone, email, message: $("r-msg").value.trim(), company: $("r-company").value, lang: window.SiteLang === "es" ? "es" : "en", heard: $("r-heard").value,
           ready: $("r-ready").checked, shuttle: !$("r-shuttle-wrap").hidden && $("r-shuttle").checked, ...(match ? { match } : {}),
           source: slug || "", combined: false,
           options: rows.map(r => Object.assign(pick ? { itemId: r.item.id, model: r.model, mode: "dates", start: pick, end: R.addDaysIso(pick, r.days) } : { itemId: r.item.id, model: r.model, mode: r.mode, days: r.days, start: r.start, end: r.end }, { promoId: r.p.promo || "", groupId: r.p.group || "" }))

@@ -1398,6 +1398,7 @@ async function handle(req, res) {
       requests.unshift({
         id: crypto.randomBytes(6).toString("hex"), createdAt: now, status: "new",
         name, phone, email, message: str(b.message, 1000), source,
+        ...(Rates.heardLabel(str(b.heard, 20)) ? { heard: str(b.heard, 20) } : {}), // "How did you hear about us?" (optional)
         ready: b.ready === true, ...(match ? { match } : {}),
         ...(callback ? { callback: true, bestTime: ["morning", "afternoon", "evening"].includes(b.bestTime) ? b.bestTime : "anytime" } : {}),
         ...(!desk && b.lang === "es" ? { lang: "es" } : {}), // sent from the Spanish website: call back in Spanish

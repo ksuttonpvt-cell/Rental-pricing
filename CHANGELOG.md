@@ -2,6 +2,12 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 3.16.0 (Dec 30, 2026)
+- "How did you hear about us?" on the request form (optional dropdown: Google search, Google Maps,
+  Facebook, Instagram, TikTok, a friend, hotel, body or repair shop, Corwin Toyota, flyer, Sundance,
+  drove by, rented before, something else). Shown on each request in Staff and counted in the
+  Monday report under "How people heard about you". In Spanish too.
+
 ## 3.15.0 (Dec 30, 2026)
 - Dealerware connection shows each webhook (Booked, Started, Finished, Updated, Canceled) on its own
   line: working, wrong password, no password sent, or never heard from, with counts and times.

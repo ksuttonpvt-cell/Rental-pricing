@@ -47,6 +47,10 @@ module.exports = function weekly({ Rates, alerts, usage, log = console }) {
     const logoBy = {}; for (const r of a.created.filter(r => r.origin !== "staff")) { const ref = Rates.requestRef(site, r); if (!ref.slug) continue; const pt = Rates.partnerOf(site, ref.slug); if (pt && pt.logo) logoBy[ref.name] = pt.logo; }
     const srcList = Object.entries(src).sort((x, y) => y[1] - x[1]).slice(0, 6);
     if (srcList.length) L.push("", "WHERE THE REQUESTS CAME FROM", ...srcList.map(([k, n]) => `• ${k}: ${n}`));
+    // "How did you hear about us?" answers on last week's requests.
+    const heard = {}; for (const r of a.created) if (r.heard) { const k = Rates.heardLabel(r.heard); if (k) heard[k] = (heard[k] || 0) + 1; }
+    const heardList = Object.entries(heard).sort((x, y) => y[1] - x[1]);
+    if (heardList.length) L.push("", "HOW PEOPLE HEARD ABOUT YOU", ...heardList.map(([k, n]) => `• ${k}: ${n}`));
     // Website visits and the drop-off steps (anonymous counts).
     let u = null; try { u = usage.summary(site, requests, 7); } catch {}
     if (u) {

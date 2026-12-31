@@ -633,6 +633,7 @@
         ${r.match ? matchHtml(r) : ""}
         ${r.claim ? `<p><b>Insurance claim:</b> ${[r.claim.insurer, r.claim.number ? "claim #" + r.claim.number : ""].filter(Boolean).map(R.esc).join(" · ")}</p>` : ""}
         ${r.message ? `<p class="muted">“${R.esc(r.message)}”</p>` : ""}
+        ${r.heard ? `<p class="muted">Heard about us: <b>${R.esc(R.heardLabel(r.heard))}</b></p>` : ""}
         ${trackHtml(r)}
         <div class="actions">
           <button class="btn small" data-act="quote">Open in quote builder</button>

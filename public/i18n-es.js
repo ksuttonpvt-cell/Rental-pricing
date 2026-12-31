@@ -111,6 +111,7 @@
     "Our rental prices page is being updated. Please call us for a quote.": "Estamos actualizando nuestros precios. Llámenos para una cotización.",
     "What's included in the price?": "¿Qué incluye el precio?", "How do weekly and longer rentals work?": "¿Cómo funcionan las rentas semanales y más largas?",
     "Is there a fuel charge?": "¿Hay cargo por combustible?", "What do I need to rent?": "¿Qué necesito para rentar?", "How old do I have to be?": "¿Qué edad tengo que tener?", "Is there a deposit?": "¿Hay un depósito?", "Where can I drive it?": "¿Por dónde puedo manejarlo?", "How do I book?": "¿Cómo reservo?",
+    "How did you hear about us?": "¿Cómo supo de nosotros?",
     "We only need your name and a phone number or email.": "Solo necesitamos su nombre y un teléfono o correo electrónico.",
     "(optional: leave it blank if you're not sure yet)": "(opcional: déjelo en blanco si aún no está seguro)",
     "That pick-up date has passed. Pick another, or leave it blank.": "Esa fecha ya pasó. Elija otra o déjela en blanco.",
