@@ -2,6 +2,10 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 4.1.3 (Dec 31, 2026)
+- Fix: on the body shop and repair shop pages the request pop-up's "Which vehicle?" step was empty
+  (their one "any vehicle" rate wasn't listed). Pages with one rate now skip that step and use it.
+
 ## 4.1.2 (Dec 31, 2026)
 - Fix: Staff → Fleet calendar → "How many you own" was squeezed into narrow columns, so the model
   boxes overlapped. Each group now has its own full-width box with column names.

@@ -26,7 +26,10 @@
     $("flow-main").addEventListener("click", onClick);
     $("flow-main").addEventListener("change", onChange);
   }
-  const skip = s => (s === "deals" && !hasDeals()) || (s === "model" && !models().length);
+  const skip = s => (s === "vehicle" && vehList().length === 1) || (s === "deals" && !hasDeals()) || (s === "model" && !models().length);
+  // Vehicles to pick from: the regular ones, or (a body shop or repair shop page, whose price is one
+  // "any vehicle" rate) whatever that page lists.
+  function vehList() { const E = F().est, all = R.allItems(E.view || {}), reg = all.filter(x => x.section.kind !== "special"); return reg.length ? reg : all; }
   function models() { const it = item(); return it ? R.modelsOf(R.settingsOf(F().est.view), it.name, it.detail || "") : []; }
   const next = s => { let i = STEPS.indexOf(s) + 1; while (i < STEPS.length - 1 && skip(STEPS[i])) i++; return STEPS[Math.min(i, STEPS.length - 1)]; };
   const prev = s => { let i = STEPS.indexOf(s) - 1; while (i > 0 && skip(STEPS[i])) i--; return STEPS[Math.max(i, 0)]; };
@@ -91,7 +94,7 @@
     } else if (cur === "vehicle") {
       H(t("Which vehicle?", "¿Qué vehículo?"), t(`Prices for ${R.lenName(F().days())}, taxes and fees included. You can change the length next.`, `Precios por ${F().days()} días, con impuestos y cargos. Puede cambiar los días en el siguiente paso.`));
       const st = R.settingsOf(E.view), from = F().start();
-      main.innerHTML = `<div class="flow-veh">${R.allItems(E.view).filter(x => x.section.kind !== "special").map(({ item: it }) => {
+      main.innerHTML = `<div class="flow-veh">${vehList().map(({ item: it }) => {
         const full = R.isBookedUp(st, it, from), d = F().days(), p = F().priceOf(it, d), photo = F().photo(it);
         return `<button type="button" class="fveh${it.id === E.itemId ? " on" : ""}" data-veh="${R.esc(it.id)}"${full ? " disabled" : ""}>
           ${photo ? `<img src="${R.esc(photo)}" alt="" loading="lazy">` : `<span class="fveh-ph" aria-hidden="true">🚙</span>`}
@@ -162,7 +165,7 @@
     const b = e.target.closest("[data-pick]");
     if (b) {
       const k = b.dataset.pick;
-      if (k === "ready" || k === "quote") { ready = k === "ready"; go("vehicle"); return; }
+      if (k === "ready" || k === "quote") { ready = k === "ready"; const vl = vehList(); if (vl.length === 1) { F().est.itemId = vl[0].item.id; F().render(); } go(next("start")); return; }
       if (k === "look") { close(); F().openPrices("sections"); const s = $("sections"); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
       if (k === "compare") { close(); F().openPrices("estimate"); setTimeout(() => { const v = $("est-veh"); if (v) v.click(); }, 350); return; }
       if (k === "dates") { if (E.mode !== "dates") { E.mode = "dates"; if (!E.start || E.start < F().todayIso()) E.start = F().addIso(F().todayIso(), 1); E.end = F().addIso(E.start, R.cleanDays(E.days)); F().fixDates(); } F().render(); draw(); return; }
