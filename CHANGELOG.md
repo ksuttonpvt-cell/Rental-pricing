@@ -2,6 +2,21 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 4.0.0 (Dec 30, 2026)
+- New front page: "What are you here for?" with two sides and a wall with arrows between them:
+  "I'm here to rent a Toyota" (trip, hotel, ski trips, Sundance) and "I'm here for something else"
+  (car in the shop, service at Corwin, travel agents). Big boxes instead of small bubbles.
+- Requests now go step by step in a pop-up: Ready to rent? → Vehicle → When → Deals → Good to know
+  (full price breakdown, nothing added at the counter, no mileage fee, shuttle, what to bring) →
+  Your details. Same prices, discounts and sending as before.
+- Seasonal decorations on the website and kiosk: Christmas lights and snow, New Year's confetti,
+  Valentine's hearts, St. Patrick's, 4th of July, Halloween, fall leaves. Staff → Business info →
+  Page decorations: Automatic or Off, and "Snowy day". Visitors can hide them (not on the kiosk).
+- Live Boulder weather (National Weather Service, every 10 minutes): rain, snow, or letters and
+  leaves blowing when it's windy, on the website and kiosk. Switch in the same Staff box.
+- Optional pick-up and return times (half hours while open) when picking dates, on the website and
+  kiosk; shown on requests in Staff and in the alerts.
+
 ## 3.16.0 (Dec 30, 2026)
 - "How did you hear about us?" on the request form (optional dropdown: Google search, Google Maps,
   Facebook, Instagram, TikTok, a friend, hotel, body or repair shop, Corwin Toyota, flyer, Sundance,
