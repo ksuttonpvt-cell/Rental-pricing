@@ -16,7 +16,7 @@
   const t = (k, vars) => { let s = K.words[lang][k] || T[lang][k] || K.words.en[k] || T.en[k] || k; if (typeof s === "string" && vars) for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b); return s; };
 
   let site = null, st = null;
-  const fresh = () => ({ mode: "price", reason: "", advisor: "", item: null, start: "", end: "", stime: "", etime: "", ride: "", pickup: "", match: null, matchOn: false, want: "rent", proof: "" });
+  const fresh = () => ({ mode: "price", reason: "", advisor: "", item: null, model: "", start: "", end: "", stime: "", etime: "", ride: "", pickup: "", match: null, matchOn: false, want: "rent", proof: "" });
   let s = fresh();
   let history = [];
 
@@ -90,7 +90,7 @@
       return `<button type="button" class="d-car ${s.item === it.id ? "on" : ""}" data-item="${R.esc(it.id)}">
         ${photo ? `<img src="${R.esc(photo)}" alt="" loading="lazy">` : `<span class="d-car-blank" aria-hidden="true">🚗</span>`}
         ${sec.kind === "special" ? `<em>${R.esc(t("special"))}</em>` : ""}
-        <b>${R.esc(it.name)}</b><span>${R.fmt(R.rates(it, set).daily)}${t("perDay")}</span></button>`;
+        <b>${R.esc(it.name)}</b>${R.modelsOf(set, it.name).length ? `<small class="d-car-models">${R.esc(R.modelsOf(set, it.name).map(m => m.name).join(" · "))}</small>` : ""}<span>${R.fmt(R.rates(it, set).daily)}${t("perDay")}</span></button>`;
     })).join("");
   }
   $("d-pricefor").addEventListener("click", e => {
@@ -99,7 +99,7 @@
     document.querySelectorAll("[data-reason]").forEach(x => x.setAttribute("aria-pressed", x.dataset.reason === s.reason));
     drawCars();
   });
-  $("d-cars").addEventListener("click", e => { const b = e.target.closest("[data-item]"); if (!b) return; s.item = b.dataset.item; show("dates"); });
+  $("d-cars").addEventListener("click", e => { const b = e.target.closest("[data-item]"); if (!b) return; if (s.item !== b.dataset.item) s.model = ""; s.item = b.dataset.item; show("dates"); });
 
   /* ---------- dates ---------- */
   const DAY = 86400000;
@@ -126,6 +126,15 @@
       $(id).innerHTML = `<option value="">${t(slots.length ? "anyTime" : "closedDay")}</option>` + slots.map(x => `<option value="${x}"${x === s[key] ? " selected" : ""}>${R.timeName(x)}</option>`).join("");
     });
     const q = priced(); if (!q) return;
+    // Models in this group: what you get and how many are free for these dates; tap one to ask for it.
+    { const list = R.modelsOf(settings(), q.f.item.name), show = settings().autoFull !== false;
+      if (s.model && !list.some(m => m.name === s.model)) s.model = "";
+      $("d-models").hidden = !list.length;
+      $("d-models").innerHTML = !list.length ? "" : `<h3>${R.esc(t("modelTitle"))}</h3><div class="d-mgrid">${list.map(m => {
+        const left = show ? R.modelFree(settings(), q.f.item.name, m.name, s.start, q.days) : null;
+        const spec = [m.seats ? `${m.seats} ${t("seats")}` : "", m.drive, m.fuel, m.note].filter(Boolean).join(" · ");
+        return `<button type="button" class="d-model${s.model === m.name ? " on" : ""}" data-model="${R.esc(m.name)}"><b>${R.esc(m.name)}</b><small>${R.esc(spec)}</small>${left === null ? "" : `<span class="d-av ${left > 0 ? "ok" : "none"}">${R.esc(left > 0 ? t("nAvail", { n: left }) : t("noneAvail"))}</span>`}</button>`;
+      }).join("")}<button type="button" class="d-model${s.model ? "" : " on"}" data-model=""><b>${R.esc(t("noPref"))}</b></button></div><p class="d-avnote">${R.esc(t("availNote"))}</p>`; }
     $("d-total-what").textContent = `${q.f.item.name} · ${DAYS[lang](q.days)}`;
     $("d-total").textContent = R.fmt(q.p.total);
     { const n = R.priceNoticeOf(settings(), lang); $("d-notice").hidden = !n; $("d-notice").textContent = n; }
@@ -133,6 +142,7 @@
     $("d-total-more").textContent = q.asked > R.MAX_DAYS || s.clamped ? t("maxDays", { max: R.MAX_DAYS })
       : promo ? (lang === "es" ? `Incluye el especial ${promo.nameEs || promo.name}: ahorra ${R.fmt(q.p.saved)}` : `Includes the ${promo.name} special: you save ${R.fmt(q.p.saved)}`) : "";
   }
+  $("d-models").addEventListener("click", e => { const b = e.target.closest("[data-model]"); if (!b) return; s.model = b.dataset.model; drawDates(); });
   $("d-stime").addEventListener("change", () => { s.stime = $("d-stime").value; });
   $("d-etime").addEventListener("change", () => { s.etime = $("d-etime").value; });
   ["d-start", "d-end"].forEach(id => $(id).addEventListener("change", () => {
@@ -252,7 +262,7 @@
         info: s.mode === "question", ready: s.mode === "price" && s.want === "rent",
         reason: s.reason, helper, helperRole: s.reason === "service" ? "advisor" : "staff",
         ride: s.ride, pickup: s.pickup,
-        options: q ? [{ itemId: q.f.item.id, mode: "dates", start: s.start, end: s.end, startTime: s.stime, endTime: s.etime }] : [],
+        options: q ? [{ itemId: q.f.item.id, model: s.model, mode: "dates", start: s.start, end: s.end, startTime: s.stime, endTime: s.etime }] : [],
         ...(s.match ? { match: s.match } : {}),
       }) });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "failed");

@@ -249,3 +249,14 @@ html.d-cobrand .d-name b { font-size: 22px; }
 @keyframes wind-ch { 0%, 100% { transform: none; } 30% { transform: translateX(3px) rotate(4deg); } 55% { transform: translateX(-1px) rotate(-2deg); } }
 html.decor-windy .decor-hang span { animation-duration: 1.4s; }
 @media (prefers-reduced-motion: reduce) { .wind-ch { animation: none; } }
+
+/* Models on the kiosk dates screen */
+.d-car-models { display: block; font-size: 14px; color: var(--d-muted, #666); margin: 2px 0; }
+.d-models h3 { font-size: 22px; margin: 18px 0 10px; }
+.d-mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.d-model { display: grid; gap: 4px; text-align: left; padding: 14px 16px; min-height: 64px; border-radius: 14px; border: 2px solid var(--d-line); background: var(--d-card); color: inherit; font: inherit; cursor: pointer; }
+.d-model b { font-size: 19px; } .d-model small { font-size: 14px; opacity: .75; }
+.d-model.on { border-color: var(--d-brand); box-shadow: 0 0 0 3px rgba(235,10,30,.15); }
+.d-av { justify-self: start; font-size: 13px; font-weight: 800; border-radius: 999px; padding: 3px 10px; }
+.d-av.ok { background: #e6f6ec; color: #13703b; } .d-av.none { background: #fde8e8; color: #b42318; }
+.d-avnote { font-size: 14px; opacity: .75; margin: 8px 0 14px; }
