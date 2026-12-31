@@ -56,9 +56,9 @@
     return left <= 0 ? `<span class="m-av none">${isEs() ? "Sin disponibilidad" : "None available"}</span>` : `<span class="m-av ok">${left} ${isEs() ? (left === 1 ? "disponible" : "disponibles") : "available"}</span>`;
   }
   function modelsHtml(st, it) {
-    const list = R.modelsOf(st, it.name); if (!list.length) return "";
+    const list = R.modelsOf(st, it.name, it.detail || ""); if (!list.length) return "";
     const today = R.storeNow().iso, show = !PREVIEW_PAGE && st.autoFull !== false;
-    return `<div class="vcard-mlist"><p class="vcard-mh">${isEs() ? "Modelos en este grupo (hoy)" : "Models in this group (today)"}</p>${list.map(m => {
+    return `<div class="vcard-mlist"><p class="vcard-mh">${list.some(m => Number(m.n) > 0) ? (isEs() ? "Modelos en este grupo (hoy)" : "Models in this group (today)") : (isEs() ? "Modelos en este grupo" : "Models in this group")}</p>${list.map(m => {
       const left = show ? R.modelFree(st, it.name, m.name, today, 1) : null;
       return `<button type="button" class="m-chip" data-item="${R.esc(it.id)}" data-model-pick="${R.esc(m.name)}" data-no-tr><b>${R.esc(m.name)}</b><small>${R.esc(specLine(m))}${m.note ? ` · ${R.esc(m.note)}` : ""}</small>${availWord(left)}</button>`;
     }).join("")}</div>`;
@@ -67,7 +67,7 @@
     if (!est.view) return [];
     const f = R.findItem(est.view, est.itemId); if (!f) return [];
     const days = estDays();
-    const ml = R.modelsOf(R.settingsOf(est.view), f.item.name), model = ml.some(m => m.name === est.model) ? est.model : "";
+    const ml = R.modelsOf(R.settingsOf(est.view), f.item.name, f.item.detail || ""), model = ml.some(m => m.name === est.model) ? est.model : "";
     return [{ n: 1, id: "est", item: f.item, section: f.section, model, days, mode: est.mode, start: est.start, end: est.end, ...(est.mode === "dates" ? { startTime: est.startTime, endTime: est.endTime } : {}), p: priceOf(f.item, days) }];
   }
   /* "Specials and discounts" in the estimate: the visitor picks one (or a special plus a group discount
@@ -572,7 +572,7 @@
               </div>
               ${booked ? `<div class="vcard-booked">${bookedHtml(st, "btn", it)}</div>` : `<button class="btn primary price-btn" data-quote="${R.esc(it.id)}">Price this</button>`}
             </article>`;
-          }).join("")}</div>${items.some(it => R.modelsOf(st, it.name).length) ? `<p class="fleet-avnote">ⓘ ${R.esc(AVAIL_NOTE())}</p>` : ""}${items.some(it => !R.isBookedUp(st, it) && R.dayStatus(st, it, R.storeNow().iso)) ? availKey() : ""}`;
+          }).join("")}</div>${items.some(it => R.modelsOf(st, it.name, it.detail || "").some(m => Number(m.n) > 0)) ? `<p class="fleet-avnote">ⓘ ${R.esc(AVAIL_NOTE())}</p>` : ""}${items.some(it => !R.isBookedUp(st, it) && R.dayStatus(st, it, R.storeNow().iso)) ? availKey() : ""}`;
       }
       const heading = content && content.pricingTitle && sec === sections.find(x => (x.items || []).length) ? content.pricingTitle : sec.title;
       el.innerHTML = `<div class="section-head"><h2>${R.esc(heading)}</h2>${sec.note ? `<p>${R.esc(String(sec.note).split("{discount}").join(String(Number(st.weeklyDiscount) || 0)))}</p>` : ""}</div>${body}`;

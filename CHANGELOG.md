@@ -2,6 +2,10 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 4.1.1 (Dec 30, 2026)
+- Fix: models didn't show anywhere until counts were saved in Staff. They now show right away from
+  the price list (e.g. "Highlander, Sienna") with the usual specs; counts appear once entered.
+
 ## 4.1.0 (Dec 30, 2026)
 - Models in each vehicle group: Staff → Fleet calendar → "How many you own" lists each group's
   models with how many you own, seats, drive, fuel and a "good to know" note (Toyota specs fill in

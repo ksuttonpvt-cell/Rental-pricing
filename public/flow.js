@@ -27,7 +27,7 @@
     $("flow-main").addEventListener("change", onChange);
   }
   const skip = s => (s === "deals" && !hasDeals()) || (s === "model" && !models().length);
-  function models() { const it = item(); return it ? R.modelsOf(R.settingsOf(F().est.view), it.name) : []; }
+  function models() { const it = item(); return it ? R.modelsOf(R.settingsOf(F().est.view), it.name, it.detail || "") : []; }
   const next = s => { let i = STEPS.indexOf(s) + 1; while (i < STEPS.length - 1 && skip(STEPS[i])) i++; return STEPS[Math.min(i, STEPS.length - 1)]; };
   const prev = s => { let i = STEPS.indexOf(s) - 1; while (i > 0 && skip(STEPS[i])) i--; return STEPS[Math.max(i, 0)]; };
   function hasDeals() { F().render(); return !$("est-deals").hidden && !!$("est-deals").textContent.trim(); }

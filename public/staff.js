@@ -519,10 +519,7 @@
     setTimeout(() => { const c = document.querySelector(`#req-list [data-id="${CSS.escape(b.dataset.openReq)}"]`); if (c) { c.scrollIntoView({ block: "start", behavior: "smooth" }); c.classList.add("flash"); } }, 400);
   });
   // Usual specs for Toyota models (filled in when a model is added; change them to match your cars).
-  const MODEL_SPECS = { corolla: { seats: 5, drive: "FWD", fuel: "Gas" }, camry: { seats: 5, drive: "FWD", fuel: "Hybrid" }, prius: { seats: 5, drive: "FWD", fuel: "Hybrid" },
-    "corolla cross": { seats: 5, drive: "AWD", fuel: "Gas" }, rav4: { seats: 5, drive: "AWD", fuel: "Gas" }, "c-hr": { seats: 5, drive: "FWD", fuel: "Gas" }, bz4x: { seats: 5, drive: "AWD", fuel: "Electric" },
-    tacoma: { seats: 5, drive: "4x4", fuel: "Gas" }, "4runner": { seats: 5, drive: "4x4", fuel: "Gas" }, highlander: { seats: 8, drive: "AWD", fuel: "Gas" }, "grand highlander": { seats: 8, drive: "AWD", fuel: "Gas" },
-    sienna: { seats: 8, drive: "AWD", fuel: "Hybrid" }, sequoia: { seats: 7, drive: "4x4", fuel: "Hybrid" }, tundra: { seats: 5, drive: "4x4", fuel: "Gas" } };
+  const MODEL_SPECS = R.MODEL_SPECS;
   const modelRow = m => `<div class="fm-row"><input class="fm-name" maxlength="40" placeholder="Model, e.g. Highlander" value="${R.esc(m.name || "")}" aria-label="Model">
     <input class="fm-n" type="number" min="0" max="99" inputmode="numeric" placeholder="How many" value="${Number(m.n) || ""}" aria-label="How many you own">
     <input class="fm-seats" type="number" min="0" max="15" inputmode="numeric" placeholder="Seats" value="${Number(m.seats) || ""}" aria-label="Seats">

@@ -989,7 +989,19 @@
   /* Models in each vehicle group (Staff → Fleet → "How many you own"): settings.models =
      { "<group fleetKey>": [{ name: "Highlander", n: 3, seats: 8, drive: "AWD", fuel: "Hybrid", note: "" }] }. */
   const modelKey = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
-  const modelsOf = (st, groupName) => ((st && st.models) || {})[fleetKey(groupName)] || [];
+  // Usual specs for Toyota models (used until the owner fills in their own in Staff).
+  const MODEL_SPECS = { corolla: { seats: 5, drive: "FWD", fuel: "Gas" }, camry: { seats: 5, drive: "FWD", fuel: "Hybrid" }, prius: { seats: 5, drive: "FWD", fuel: "Hybrid" },
+    "corolla cross": { seats: 5, drive: "AWD", fuel: "Gas" }, rav4: { seats: 5, drive: "AWD", fuel: "Gas" }, "c-hr": { seats: 5, drive: "FWD", fuel: "Gas" }, bz4x: { seats: 5, drive: "AWD", fuel: "Electric" },
+    tacoma: { seats: 5, drive: "4x4", fuel: "Gas" }, "4runner": { seats: 5, drive: "4x4", fuel: "Gas" }, highlander: { seats: 8, drive: "AWD", fuel: "Gas" }, "grand highlander": { seats: 8, drive: "AWD", fuel: "Gas" },
+    sienna: { seats: 8, drive: "AWD", fuel: "Hybrid" }, sequoia: { seats: 7, drive: "4x4", fuel: "Hybrid" }, tundra: { seats: 5, drive: "4x4", fuel: "Gas" } };
+  // A group's models: the ones saved in Staff, or else the models named on the price list
+  // ("Highlander, Sienna") with the usual specs and no count yet.
+  const modelsOf = (st, groupName, detail) => {
+    const saved = ((st && st.models) || {})[fleetKey(groupName)]; if (saved && saved.length) return saved;
+    const it = detail !== undefined ? { detail } : allItems({ sections: (st && st._sections) || [] }).find(x => x.item.name === groupName);
+    const text = it ? (it.detail !== undefined ? it.detail : it.item.detail) : "";
+    return String(text || "").split(/,|\/|&| and /i).map(w => w.trim()).filter(w => MODEL_SPECS[w.toLowerCase()]).map(name => Object.assign({ name, n: 0 }, MODEL_SPECS[name.toLowerCase()]));
+  };
   // Which model a reservation or block-out holds ("" = not chosen: it counts against the group only).
   const modelOfUse = (x, list) => { const m = modelKey(x.hold ? x.model : (x.resModel || (((x.options || [])[0] || {}).model) || "")); const hit = m && list.find(e => modelKey(e.name) === m || m.includes(modelKey(e.name))); return hit ? hit.name : ""; };
   /* Cars left of each model, per day: the model's own count minus what's booked for that model, but
@@ -1193,7 +1205,7 @@
       if (!(navigator.sendBeacon && navigator.sendBeacon("/api/usage/step", body))) fetch("/api/usage/step", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
     } catch {}
   }
-  const api = { modelKey, modelsOf, modelLeft, modelFree, timeName, timeSlots, whenOf, HEARD, heardLabel, surgeOf, surgePct, busyShare, promoForAll, daysStart, seasonOn, priceNoticeOf, dealerUrlOf, DEALER_URL, groupsOf, groupDisc, promosFit, promoApplies, promosOf, promoState, promoDaily, promoDeal, promoEnds, promosOn, promoFor, freeToday, stampOf, bannerLinkOf, bannerHtml, eventOf, dateHours, marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, trackVisit, arrivalTags, marketingTag, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { MODEL_SPECS, modelKey, modelsOf, modelLeft, modelFree, timeName, timeSlots, whenOf, HEARD, heardLabel, surgeOf, surgePct, busyShare, promoForAll, daysStart, seasonOn, priceNoticeOf, dealerUrlOf, DEALER_URL, groupsOf, groupDisc, promosFit, promoApplies, promosOf, promoState, promoDaily, promoDeal, promoEnds, promosOn, promoFor, freeToday, stampOf, bannerLinkOf, bannerHtml, eventOf, dateHours, marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, trackVisit, arrivalTags, marketingTag, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

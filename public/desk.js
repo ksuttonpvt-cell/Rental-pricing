@@ -90,7 +90,7 @@
       return `<button type="button" class="d-car ${s.item === it.id ? "on" : ""}" data-item="${R.esc(it.id)}">
         ${photo ? `<img src="${R.esc(photo)}" alt="" loading="lazy">` : `<span class="d-car-blank" aria-hidden="true">🚗</span>`}
         ${sec.kind === "special" ? `<em>${R.esc(t("special"))}</em>` : ""}
-        <b>${R.esc(it.name)}</b>${R.modelsOf(set, it.name).length ? `<small class="d-car-models">${R.esc(R.modelsOf(set, it.name).map(m => m.name).join(" · "))}</small>` : ""}<span>${R.fmt(R.rates(it, set).daily)}${t("perDay")}</span></button>`;
+        <b>${R.esc(it.name)}</b>${R.modelsOf(set, it.name, it.detail || "").length ? `<small class="d-car-models">${R.esc(R.modelsOf(set, it.name, it.detail || "").map(m => m.name).join(" · "))}</small>` : ""}<span>${R.fmt(R.rates(it, set).daily)}${t("perDay")}</span></button>`;
     })).join("");
   }
   $("d-pricefor").addEventListener("click", e => {
@@ -127,7 +127,7 @@
     });
     const q = priced(); if (!q) return;
     // Models in this group: what you get and how many are free for these dates; tap one to ask for it.
-    { const list = R.modelsOf(settings(), q.f.item.name), show = settings().autoFull !== false;
+    { const list = R.modelsOf(settings(), q.f.item.name, q.f.item.detail || ""), show = settings().autoFull !== false;
       if (s.model && !list.some(m => m.name === s.model)) s.model = "";
       $("d-models").hidden = !list.length;
       $("d-models").innerHTML = !list.length ? "" : `<h3>${R.esc(t("modelTitle"))}</h3><div class="d-mgrid">${list.map(m => {
