@@ -239,7 +239,12 @@
 
   <!-- Vehicle codes: a client-side tool for staff rental tags. -->
   <section data-panel="vehiclecodes" class="panel" hidden>
-    <h2>Vehicle code generator</h2>
+    <h2>Vehicle codes</h2>
+    <div class="seg" role="group" aria-label="Vehicle code tool" style="margin:12px 0 18px">
+      <button type="button" id="vc-view-generate" aria-pressed="true" aria-controls="vc-generator">Generate</button>
+      <button type="button" id="vc-view-decode" aria-pressed="false" aria-controls="vc-decoder">Decode</button>
+    </div>
+    <div id="vc-generator">
     <p class="intro">Build a rental tag with the model, exterior color, model year and last 4 VIN digits. Use the original last-8 format for existing tags. This tool does not change fleet inventory or save VINs.</p>
     <form id="vc-form" class="quote" autocomplete="off" novalidate>
       <div>
@@ -342,6 +347,39 @@
         <p id="vc-short-note" class="muted">Short tags can repeat. If another vehicle already has the same code, use the original format.</p>
       </div>
     </form>
+    </div>
+
+    <div id="vc-decoder" hidden>
+      <p class="intro">Paste a rental tag to read its model, exterior color, model year and VIN ending. A tag cannot recover the full VIN.</p>
+      <form id="vc-decode-form" class="quote" autocomplete="off" novalidate>
+        <div>
+          <div class="field">
+            <label for="vc-decode-tag">Rental tag</label>
+            <input id="vc-decode-tag" maxlength="40" autocapitalize="characters" spellcheck="false" placeholder="e.g. LCRHBGS271417">
+          </div>
+          <div class="field">
+            <label for="vc-decode-format">Code format</label>
+            <select id="vc-decode-format">
+              <option value="auto">Auto — try both formats</option>
+              <option value="short">Short — year + last 4</option>
+              <option value="original">Original — last 8</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="vc-decode-model">Model code <span class="hint">(optional, for custom or ambiguous tags)</span></label>
+            <input id="vc-decode-model" maxlength="8" autocapitalize="characters" spellcheck="false" placeholder="e.g. LCR">
+          </div>
+          <div class="actions">
+            <button class="btn ghost" type="button" id="vc-decode-reset">Clear fields</button>
+          </div>
+        </div>
+        <div class="result">
+          <p id="vc-decode-status" role="status" aria-live="polite"></p>
+          <div id="vc-decode-results" style="display:grid;gap:16px"></div>
+          <p class="muted" id="vc-decode-note" hidden>Original-format year codes repeat every 30 years; the decoder assumes the current 2010–2039 cycle. A rental tag alone is not a unique vehicle identifier.</p>
+        </div>
+      </form>
+    </div>
   </section>
 
   <section data-panel="pricecheck" hidden>
@@ -887,7 +925,7 @@ DAILY_SUMMARY_AT=07:30</pre>
 <script src="/vendor/qrcode.js"></script>
 <script src="/shared.js"></script>
 <script src="/quote-builder.js"></script>
-<script src="/vehicle-codes.js"></script>
+<script src="/vehicle-codes.js?v=5.1.0"></script>
 <script src="/staff.js"></script>
 </body>
 </html>

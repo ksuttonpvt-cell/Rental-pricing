@@ -2,6 +2,11 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 5.1.0 (Dec 31, 2026)
+- Staff → Vehicle codes → Decode: read the model, exterior color, year and VIN ending from
+  short and original rental tags. Shows multiple interpretations instead of guessing when a
+  tag is ambiguous, and supports custom tags when the model prefix is supplied.
+
 ## 5.0.0 (Dec 31, 2026)
 - Staff → Vehicle codes: generate rental tags using the preferred short format (model + color
   + 2-digit model year + last 4 VIN digits) or the original last-8 VIN format. Includes Corwin

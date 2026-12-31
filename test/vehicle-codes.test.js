@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { makeVehicleCode, vinSuffix, modelYear } = require("../public/vehicle-codes.js");
+const { makeVehicleCode, vinSuffix, modelYear, decodeVehicleCode } = require("../public/vehicle-codes.js");
 
 test("original format matches established Tacoma and 4Runner tag examples", () => {
   assert.equal(makeVehicleCode("TAC", "HB", "3TMLB5JN5TM275119", "original").code, "TACHBTM275119");
@@ -35,4 +35,58 @@ test("rejects malformed codes, invalid VIN lengths, forbidden letters and check 
   assert.throws(() => vinSuffix("VK09I417"), /without I/);
   assert.throws(() => vinSuffix("JTEABFAJ3VK091417"), /check digit/);
   assert.throws(() => makeVehicleCode("LCR", "HBGS", "VK091A17"), /ending digits/);
+});
+
+/* Use the actual code catalog shown in Staff, so decoder tests check the live select options. */
+const { readFileSync } = require("node:fs");
+const { join } = require("node:path");
+const staffHtml = readFileSync(join(__dirname, "../public/staff.html"), "utf8");
+function catalogFromSelect(id) {
+  const start = staffHtml.indexOf('<select id="' + id + '">');
+  assert.notEqual(start, -1);
+  const body = staffHtml.slice(start, staffHtml.indexOf("</select>", start));
+  return Object.fromEntries(Array.from(body.matchAll(/<option value="([A-Z0-9]{1,8})">([^<]+) — [A-Z0-9]+<\/option>/g))
+    .map(m => [m[1], m[2]]));
+}
+const catalog = { models: catalogFromSelect("vc-model"), colors: catalogFromSelect("vc-color") };
+
+test("decodes the preferred Land Cruiser code and discloses its legitimate ambiguity", () => {
+  const matches = decodeVehicleCode("LCRHBGS271417", catalog);
+  assert.equal(matches.length, 2);
+  assert.deepEqual(matches[0], {
+    format: "short", model: "LCR", modelName: "Land Cruiser", color: "HBGS",
+    colorName: "Heritage Blue / Grayscape", year: 2027, vinEnding: "1417"
+  });
+  assert.equal(matches[1].format, "original");
+  assert.equal(matches[1].vinEnding, "GS271417");
+  assert.deepEqual(decodeVehicleCode("LCRHBGS271417", { ...catalog, format: "short" }), [matches[0]]);
+});
+
+test("decodes existing tags, including standard and hybrid Tacomas", () => {
+  const tac = decodeVehicleCode("TACHBTM275119", catalog);
+  assert.equal(tac.length, 1);
+  assert.deepEqual(tac[0], {
+    format: "original", model: "TAC", modelName: "Tacoma", color: "HB",
+    colorName: "Heritage Blue", year: 2026, vinEnding: "TM275119"
+  });
+  const hybrid = decodeVehicleCode("TACHHBTT074510", catalog)[0];
+  assert.equal(hybrid.modelName, "Tacoma Hybrid");
+  assert.equal(hybrid.vinEnding, "TT074510");
+  assert.equal(decodeVehicleCode("LCRHBGSVK091417", catalog)[0].vinEnding, "VK091417");
+  assert.equal(decodeVehicleCode("tachb-26-5119", catalog)[0].year, 2026);
+});
+
+test("supports custom model/color tags with a supplied model prefix", () => {
+  assert.throws(() => decodeVehicleCode("CUSTX1271417", catalog), /custom tag/);
+  const custom = decodeVehicleCode("CUSTX1271417", { ...catalog, format: "short", modelHint: "CUST" })[0];
+  assert.equal(custom.modelName, "Custom model");
+  assert.equal(custom.color, "X1");
+  assert.equal(custom.vinEnding, "1417");
+  assert.equal(custom.year, 2027);
+});
+
+test("decoder refuses malformed or unknown tags", () => {
+  assert.throws(() => decodeVehicleCode("<not-a-tag>", catalog), /complete rental tag/);
+  assert.throws(() => decodeVehicleCode("LCRHBGS271417", { ...catalog, modelHint: "_LCR" }), /valid model code/);
+  assert.throws(() => decodeVehicleCode("UNKNOWN123456", catalog), /No matching/);
 });
