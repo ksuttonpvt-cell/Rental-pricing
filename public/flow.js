@@ -54,7 +54,6 @@
     ready = !!opt.ready;
     cur = opt.at && STEPS.includes(opt.at) ? opt.at : "start";
     if (!dlg.open) { dlg.showModal(); document.documentElement.classList.add("flow-on"); }
-    F().step("form"); // started a request (counted once per visit, as the form used to be)
     draw();
   }
   function close() {
@@ -163,7 +162,7 @@
     }
   }
   function bigBox(id, ico, title, sub, on) {
-    return `<button type="button" class="fbox${on ? " on" : ""}" data-pick="${id}"><span class="fbox-ico" aria-hidden="true">${ico}</span><span class="fbox-txt"><b>${R.esc(title)}</b>${sub ? `<small>${R.esc(sub)}</small>` : ""}</span><span class="fbox-go" aria-hidden="true">→</span></button>`;
+    return `<button type="button" class="fbox${on ? " on" : ""}" data-fpick="${id}"><span class="fbox-ico" aria-hidden="true">${ico}</span><span class="fbox-txt"><b>${R.esc(title)}</b>${sub ? `<small>${R.esc(sub)}</small>` : ""}</span><span class="fbox-go" aria-hidden="true">→</span></button>`;
   }
   function closedNote() {
     const el = $("f-closed"); if (!el) return;
@@ -173,9 +172,9 @@
   function onClick(e) {
     const E = F().est;
     const g = e.target.closest("[data-go]"); if (g) { go(g.dataset.go); return; }
-    const b = e.target.closest("[data-pick]");
+    const b = e.target.closest("[data-fpick]");
     if (b) {
-      const k = b.dataset.pick;
+      const k = b.dataset.fpick;
       if (k === "ready" || k === "quote") { ready = k === "ready"; const vl = vehList(); if (vl.length === 1) { F().est.itemId = vl[0].item.id; F().render(); } go(next("start")); return; }
       if (k === "look") { close(); F().openPrices("sections"); const s = $("sections"); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
       if (k === "compare") { close(); F().openPrices("estimate"); setTimeout(() => { const v = $("est-veh"); if (v) v.click(); }, 350); return; }

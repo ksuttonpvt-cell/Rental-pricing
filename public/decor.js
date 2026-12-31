@@ -24,7 +24,8 @@
     wind: { hang: null, fall: "leaf" },
   };
   const OFF_KEY = "decorOff";
-  const localIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  // The store's date (Boulder), so "Snowy day" and the holidays follow the store, not the visitor's time zone.
+  const localIso = () => { try { if (window.Rates && window.Rates.storeNow) return window.Rates.storeNow().iso; } catch {} const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   function themeFor(st, forced) {
     if (forced && THEMES[forced]) return forced;
     if (!st || st.decor === "off") return "";
@@ -36,7 +37,7 @@
   }
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  let canvas, raf = 0, parts = [], theme = null, layer, sizeFn = null;
+  let canvas, raf = 0, parts = [], theme = null, layer, sizeFn = null, visFn = null;
   function start(st, opt = {}) {
     let forced = ""; try { forced = new URLSearchParams(location.search).get("decor") || ""; } catch {}
     let off = false; try { off = !opt.kiosk && localStorage.getItem(OFF_KEY) === "1"; } catch {}
@@ -48,7 +49,7 @@
     if (!holiday && !wxFall && !(wx && wx.windy)) return;
     const name = holiday || (wx.kind || "wind");
     theme = Object.assign({}, THEMES[holiday] || { hang: null, fall: null }, wxFall ? { fall: wxFall, heavy: wx.kind === "snow" } : {}, { windy: !!(wx && wx.windy) });
-    if (theme.windy) { document.documentElement.classList.add("decor-windy"); if (!still()) blowLetters(); }
+    if (theme.windy) { document.documentElement.classList.add("decor-windy"); if (!still()) setTimeout(blowLetters, 900); } // after the Spanish translation has run
     document.documentElement.classList.add("decor-" + name);
     layer = document.createElement("div"); layer.className = "decor"; layer.setAttribute("aria-hidden", "true");
     if (theme.lights) layer.innerHTML = `<div class="decor-lights">${Array.from({ length: 28 }, (_, i) => `<i style="--d:${(i % 4) * 0.4}s"></i>`).join("")}</div>`;
@@ -73,7 +74,8 @@
   }
   function stop() {
     document.documentElement.classList.remove("decor-windy");
-    cancelAnimationFrame(raf); raf = 0; removeEventListener("resize", sizeFn || (() => {}));
+    cancelAnimationFrame(raf); raf = 0; removeEventListener("resize", sizeFn || (() => {})); if (visFn) document.removeEventListener("visibilitychange", visFn); visFn = null;
+    const off = document.querySelector(".decor-off"); if (off) off.remove();
     if (canvas) canvas.remove(); if (layer) layer.remove();
     document.documentElement.className = document.documentElement.className.replace(/\bdecor-\w+/g, "").trim();
   }
@@ -105,7 +107,8 @@
       }
       raf = requestAnimationFrame(frame);
     }
-    document.addEventListener("visibilitychange", () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else if (canvas.isConnected && !raf) raf = requestAnimationFrame(frame); });
+    visFn = () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else if (canvas.isConnected && !raf) raf = requestAnimationFrame(frame); };
+    document.addEventListener("visibilitychange", visFn);
     raf = requestAnimationFrame(frame);
   }
   function heart(ctx, x, y, s) {

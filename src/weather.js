@@ -12,6 +12,7 @@ function get(url) {
       let body = ""; res.setEncoding("utf8");
       res.on("data", c => { body += c; if (body.length > 2e6) req.destroy(); });
       res.on("end", () => { try { resolve(res.statusCode === 200 ? JSON.parse(body) : null); } catch { resolve(null); } });
+      res.on("error", () => resolve(null)); res.on("close", () => resolve(null));
     });
     req.on("timeout", () => req.destroy()); req.on("error", () => resolve(null));
   });
@@ -37,9 +38,11 @@ function createWeather({ log = console.log } = {}) {
     const obs = await Promise.all(STATIONS.map(s => get(`https://api.weather.gov/stations/${s}/observations/latest`).then(j => j && j.properties)));
     const w = classify(obs);
     if (w) { if (!now || now.kind !== w.kind) log(`Boulder weather: ${w.text || "clear"}${w.kind ? ` (website shows ${w.kind})` : ""}.`); now = w; }
+    else now = null; // no fresh reading: show no weather rather than an old one
   }
   function start() { if (timer) return; check(); timer = setInterval(check, EVERY); timer.unref(); }
-  return { start, current: () => now, check };
+  const current = () => (now && Date.now() - Date.parse(now.at) < STALE ? now : null);
+  return { start, current, check };
 }
 
 module.exports = { createWeather, classify };

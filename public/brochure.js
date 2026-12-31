@@ -68,12 +68,12 @@
       return `<div class="b-car ${special ? "special" : ""}">
         ${ph ? `<div class="b-car-ph" style="background-image:url('${R.esc(ph)}')"></div>` : ""}
         <div class="b-car-tx"><b>${R.esc(it.name)}</b>${it.detail ? `<span>${R.esc(it.detail)}</span>` : ""}</div>
-        <div class="b-price"><span><strong>${R.fmt(r.daily)}</strong>/day</span>${r.week != null ? `<span><strong>${R.fmt(r.week)}</strong>/week</span>` : ""}</div></div>`;
+        ${R.reserveOnly(site, slug) ? "" : `<div class="b-price"><span><strong>${R.fmt(r.daily)}</strong>/day</span>${r.week != null ? `<span><strong>${R.fmt(r.week)}</strong>/week</span>` : ""}</div>`}</div>`;
     }).join("");
     $("b-grid").style.setProperty("--cols", items.length <= 6 ? items.length || 1 : Math.ceil(items.length / 2));
     $("sheet").classList.toggle("many", items.length > 5);
     $("b-grid").classList.toggle("few", items.length <= 2);
-    const low = items.length ? Math.min(...items.map(x => R.rates(x.it, set).daily)) : 0;
+    const low = items.length && !R.reserveOnly(site, slug) ? Math.min(...items.map(x => R.rates(x.it, set).daily)) : 0; // reservation-only page: no prices
     $("b-from").innerHTML = low ? `<span>From</span> <b>${R.fmt(low)}</b><span>/day</span>` : "";
     $("b-from").hidden = !low;
     const disc = Number(set.weeklyDiscount) || 0;

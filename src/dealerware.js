@@ -81,7 +81,7 @@ function createDealerware({ dataDir, log = console.log, groupOf = () => "" }) {
   try { book = { ...book, ...JSON.parse(fs.readFileSync(logFile, "utf8")) }; } catch { /* none yet */ }
   if (!book.perState || typeof book.perState !== "object") book.perState = {};
   // Each webhook (by the ?state= in its address): messages taken, turned away, and tests.
-  const stateOf = url => String(url.searchParams.get("state") || "").toLowerCase().replace(/[^a-z]/g, "").slice(0, 20) || "unknown";
+  const stateOf = url => { const s = String(url.searchParams.get("state") || "").toLowerCase().replace(/[^a-z]/g, ""); return STATES.includes(s) ? s : "unknown"; };
   const slot = st => (book.perState[st] = book.perState[st] || { ok: 0, lastOk: null, bad: 0, lastBad: null, badWhy: "", tests: 0, lastTest: null });
   const save = () => { try { fs.writeFileSync(logFile, JSON.stringify(book, null, 2)); } catch (e) { log("Could not save Dealerware log: " + e.message); } };
 

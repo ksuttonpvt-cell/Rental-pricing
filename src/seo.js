@@ -21,6 +21,7 @@ module.exports = function seo(Rates) {
     return !!p && p.kind !== "location" && Rates.groupOf(p) === "leisure";
   }
   function lowPrice(site, slug) {
+    if (Rates.reserveOnly(site, slug)) return null; // reservation-only page: no prices in its search text
     const v = Rates.pageView(site, slug), set = Rates.settingsOf(v);
     const d = (v.sections || []).flatMap(s => s.items || []).map(it => Rates.rates(it, set).daily).filter(n => n > 0);
     return d.length ? { low: Math.min(...d), high: Math.max(...d) } : null;

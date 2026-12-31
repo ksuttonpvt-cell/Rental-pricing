@@ -2,6 +2,21 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 4.3.1 (Dec 31, 2026)
+Bug fixes from a full review of today's updates:
+- Pick-up/return times said "Closed that day" everywhere if the store hours couldn't be read.
+- Model counts could count a Grand Highlander as a Highlander; they also ignored "1 left" day marks.
+- Live weather could keep showing rain or snow forever if the weather service stopped answering.
+- Dealerware status could be filled with junk entries by anyone sending made-up webhook names.
+- Staff → Fleet: unsaved model edits were wiped when tapping the calendar; words like "or similar"
+  could be saved as models.
+- Spanish site showed the title in English on windy days.
+- Kiosk restarted its decorations every time the wind speed changed and could freeze the animation;
+  "Snowy day" didn't stop by itself on the kiosk and followed the visitor's time zone.
+- Reservation-only pages still showed prices on their brochure, in search results text and on their
+  kiosk's price-compare screen.
+- The visitor drop-off counts overcounted "opened the form" and "priced a vehicle" from the pop-up.
+
 ## 4.3.0 (Dec 31, 2026)
 - The $250 is now called a hold on the card, not a charge (released after the vehicle is returned),
   instead of a "refundable deposit": next to every total, in what to bring, in the rental rules

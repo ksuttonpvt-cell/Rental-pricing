@@ -645,8 +645,9 @@
   // Pick-up and return times ("16:30" → "4:30 PM"); half-hour choices while the store is open that day.
   const timeName = t => { const m = /^(\d{2}):(\d{2})$/.exec(String(t || "")); if (!m) return ""; const h = Number(m[1]); return `${h % 12 || 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`; };
   function timeSlots(st, iso) {
-    const h = iso ? dateHours(st, iso) : null; const open = h ? h.open : "08:00", close = h ? h.close : "17:00";
-    if (iso && !h) return [];
+    let h = iso ? dateHours(st, iso) : null;
+    if (iso && !h) { if (hoursSpec(st).length || closedOn(st, iso)) return []; h = null; } // no hours we can read: don't guess "closed"
+    const open = h ? h.open : "08:00", close = h ? h.close : "17:00";
     const mins = t => { const [a, b] = String(t).split(":").map(Number); return a * 60 + (b || 0); };
     const out = []; for (let m = Math.ceil(mins(open) / 30) * 30; m <= mins(close) - 30; m += 30) out.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
     return out;
@@ -1005,7 +1006,7 @@
     return String(text || "").split(/,|\/|&| and /i).map(w => w.trim()).filter(w => MODEL_SPECS[w.toLowerCase()]).map(name => Object.assign({ name, n: 0 }, MODEL_SPECS[name.toLowerCase()]));
   };
   // Which model a reservation or block-out holds ("" = not chosen: it counts against the group only).
-  const modelOfUse = (x, list) => { const m = modelKey(x.hold ? x.model : (x.resModel || (((x.options || [])[0] || {}).model) || "")); const hit = m && list.find(e => modelKey(e.name) === m || m.includes(modelKey(e.name))); return hit ? hit.name : ""; };
+  const modelOfUse = (x, list) => { const m = modelKey(x.hold ? x.model : (x.resModel || (((x.options || [])[0] || {}).model) || "")); if (!m) return ""; const byLen = [...list].sort((a, b) => modelKey(b.name).length - modelKey(a.name).length); const hit = list.find(e => modelKey(e.name) === m) || byLen.find(e => m.includes(modelKey(e.name))); return hit ? hit.name : ""; };
   /* Cars left of each model, per day: the model's own count minus what's booked for that model, but
      never more than the whole group has left. Only days with fewer than all of them free are listed. */
   function modelLeft(requests, st, from, days, today = storeNow().iso) {
@@ -1015,7 +1016,7 @@
       const own = Number(fleet[group]) || list.reduce((s, m) => s + (Number(m.n) || 0), 0), row = {};
       for (let i = 0, d = from; i < days; i++, d = addDaysIso(d, 1)) {
         const booked = (use[group] || {})[d] || [], mark = (marks[group] || {})[d];
-        const groupLeft = mark === "full" ? 0 : Math.max(0, own - booked.length);
+        const groupLeft = mark === "full" ? 0 : mark === "last" ? 1 : Math.max(0, own - booked.length);
         for (const m of list) {
           const n = Number(m.n) || 0; if (!n) continue;
           const left = Math.max(0, Math.min(n - booked.filter(x => modelOfUse(x, list) === m.name).length, groupLeft));

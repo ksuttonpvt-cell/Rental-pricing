@@ -24,8 +24,8 @@
   const askReason = () => atDealer && K.showReason;
   const FLOW = () => s.mode === "question"
     ? [...(askReason() ? ["reason"] : []), "contact"]
-    : [...(askReason() ? ["reason"] : []), "car", "dates", ...(K.showRide ? ["ride"] : []), ...(st.priceMatchNote && K.showMatch ? ["match"] : []), "contact"];
-  let current = "welcome";
+    : [...(askReason() ? ["reason"] : []), "car", "dates", ...(K.showRide ? ["ride"] : []), ...(st.priceMatchNote && K.showMatch && !R.reserveOnly(site, slug) ? ["match"] : []), "contact"];
+  let current = "welcome", decorSig = "";
   function show(name, back) {
     if (!back && current !== name) history.push(current);
     current = name;
@@ -310,8 +310,8 @@
     try {
       const fresh = await (await fetch("/api/site?for=desk", { cache: "no-store" })).json();
       // Boulder weather changed (rain, snow, wind)? Redo the decorations.
-      const wk = x => JSON.stringify((x && x.settings && x.settings.weatherNow) || null);
-      if (window.Decor && fresh && wk(fresh) !== wk(site)) { site.settings.weatherNow = fresh.settings.weatherNow; window.Decor.stop(); window.Decor.start(R.settingsOf(fresh), { kiosk: true }); }
+      const wk = x => { const st2 = R.settingsOf(x || {}), w = st2.weatherNow || {}; return [window.Decor ? window.Decor.themeFor(st2) : "", w.kind || "", !!w.windy].join("|"); };
+      if (window.Decor && fresh && wk(fresh) !== decorSig) { decorSig = wk(fresh); site.settings.weatherNow = fresh.settings.weatherNow; window.Decor.stop(); window.Decor.start(R.settingsOf(fresh), { kiosk: true }); }
       if (fresh && fresh.version !== site.version && (current === "welcome" || current === "offline") && Date.now() - idleAt >= 60000) location.reload();
     } catch {}
   }, 5 * 60000);
@@ -449,7 +449,7 @@
   fetch("/api/site?for=desk").then(r => r.json()).then(data => {
     site = data; st = R.settingsOf(site);
     document.documentElement.classList.toggle("reserve-only", R.reserveOnly(site, slug)); // no prices on this page's kiosk
-    if (window.Decor && !PREVIEW) window.Decor.start(st, { kiosk: true }); // holiday decorations and live weather (no "hide" button on the kiosk)
+    if (window.Decor && !PREVIEW) { window.Decor.start(st, { kiosk: true }); const w = st.weatherNow || {}; decorSig = [window.Decor.themeFor(st), w.kind || "", !!w.windy].join("|"); } // holiday decorations and live weather (no "hide" button on the kiosk)
     if (PREVIEW) { const k = readDraft(); if (k) site.settings.kiosk = k; }
     K = R.kioskOf(site);
     const p = R.partnerOf(site, slug);

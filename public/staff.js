@@ -282,17 +282,18 @@
     $("imp-last").textContent = imp.length ? `Last upload: ${imp.length} reservation${imp.length === 1 ? "" : "s"} counted (${imp[0].note || "uploaded file"}).` : "";
     // Fleet counts
     // Each group, and the models in it: how many of each and what you get (seats, drive, fuel).
+    // (Not redrawn while there are unsaved changes, so tapping the calendar doesn't wipe them.)
     const items = R.allItems(R.pageView(site, "")).map(x => x.item);
-    $("fleet-form").innerHTML = names.map(n => {
+    if (!fleetDirty) $("fleet-form").innerHTML = names.map(n => {
       const key = R.fleetKey(n), saved = (st.models || {})[key];
-      const it = items.find(i => i.name === n), listed = String((it && it.detail) || "").split(/,|\/|&| and /i).map(w => w.trim()).filter(w => w.length > 1 && w.length < 40);
+      const it = items.find(i => i.name === n), listed = String((it && it.detail) || "").split(/,|\/|&| and /i).map(w => w.trim()).filter(w => MODEL_SPECS[w.toLowerCase()]);
       const list = saved && saved.length ? saved : listed.map(name => Object.assign({ name, n: "" }, MODEL_SPECS[name.toLowerCase()] || {}));
       return `<div class="fleet-grp"><label class="fleet-row"><span>${R.esc(n)}</span><input type="number" min="0" max="999" step="1" inputmode="numeric" data-fleet="${R.esc(key)}" value="${Number(fleet[key]) || ""}" placeholder="—"></label>
         <div class="fm-head" aria-hidden="true"><span>Model</span><span>How many</span><span>Seats</span><span>Drive</span><span>Fuel</span><span>Good to know (optional)</span><span></span></div>
         <div class="fm-list" data-models="${R.esc(key)}">${list.map(modelRow).join("")}</div>
         <button type="button" class="btn small ghost" data-add-model="${R.esc(key)}">+ Add a model</button></div>`;
     }).join("");
-    sumModels();
+    if (!fleetDirty) sumModels();
     $("fleet-auto").checked = st.autoFull !== false;
     // Block-out form and list
     const keep = $("hold-name").value;
@@ -535,15 +536,16 @@
       if (sum > 0) { inp.value = String(sum); inp.readOnly = true; inp.title = "Added up from the models below"; } else { inp.readOnly = false; inp.title = ""; }
     });
   }
-  $("fleet-form").addEventListener("input", e => { if (e.target.closest(".fm-row")) sumModels(); });
+  let fleetDirty = false;
+  $("fleet-form").addEventListener("input", e => { fleetDirty = true; if (e.target.closest(".fm-row")) sumModels(); });
   $("fleet-form").addEventListener("change", e => {
     const nm = e.target.closest(".fm-name"); if (!nm) return;
     const row = nm.closest(".fm-row"), sp = MODEL_SPECS[nm.value.trim().toLowerCase()]; if (!sp) return;
     [["fm-seats", sp.seats], ["fm-drive", sp.drive], ["fm-fuel", sp.fuel]].forEach(([c, v]) => { const i = row.querySelector("." + c); if (!i.value) i.value = v; });
   });
   $("fleet-form").addEventListener("click", e => {
-    const add = e.target.closest("[data-add-model]"); if (add) { add.previousElementSibling.insertAdjacentHTML("beforeend", modelRow({})); add.previousElementSibling.lastElementChild.querySelector(".fm-name").focus(); return; }
-    const x = e.target.closest(".fm-x"); if (x) { x.closest(".fm-row").remove(); sumModels(); }
+    const add = e.target.closest("[data-add-model]"); if (add) { fleetDirty = true; add.previousElementSibling.insertAdjacentHTML("beforeend", modelRow({})); add.previousElementSibling.lastElementChild.querySelector(".fm-name").focus(); return; }
+    const x = e.target.closest(".fm-x"); if (x) { fleetDirty = true; x.closest(".fm-row").remove(); sumModels(); }
   });
   $("fleet-save").addEventListener("click", async () => {
     sumModels();
@@ -553,7 +555,7 @@
       if (list.length) models[l.dataset.models] = list;
     });
     const fleet = {}; $("fleet-form").querySelectorAll("[data-fleet]").forEach(i => { const n = Math.round(Number(i.value)); if (n > 0) fleet[i.dataset.fleet] = n; });
-    try { await saveSite(Object.assign({}, site, { settings: Object.assign({}, site.settings, { fleet, models, autoFull: $("fleet-auto").checked }) })); say($("fleet-out"), "Saved.", true); drawCalendar(); }
+    try { await saveSite(Object.assign({}, site, { settings: Object.assign({}, site.settings, { fleet, models, autoFull: $("fleet-auto").checked }) })); fleetDirty = false; say($("fleet-out"), "Saved.", true); drawCalendar(); }
     catch (err) { say($("fleet-out"), err.message); }
   });
   // Which vehicle a reservation holds (for the Calendar): the main price list's vehicles.
