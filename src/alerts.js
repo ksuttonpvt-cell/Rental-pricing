@@ -157,7 +157,7 @@ module.exports = function alerts(Rates, log = console) {
       ...list.slice(0, 40).flatMap((r, i) => [
         `${i + 1}. ${r.name}${r.lang === "es" ? " (Spanish)" : ""} · waiting ${age(r)}`,
         `   ${[kindOf(r), r.phone, r.email].filter(Boolean).join(" · ")}`,
-        ...(r.options || []).map(o => `   ${o.itemName}, ${Rates.lenName(o.days)}${o.start ? ` (${o.start} to ${o.end})` : ""}: ${Rates.fmt(o.total)}`),
+        ...(r.options || []).map(o => `   ${o.itemName}, ${Rates.lenName(o.days)}${o.start ? ` (${Rates.whenOf(o.start, o.startTime)} to ${Rates.whenOf(o.end, o.endTime)})` : ""}: ${Rates.fmt(o.total)}`),
         r.claim ? `   Insurance claim: ${[r.claim.insurer, r.claim.number ? "claim #" + r.claim.number : ""].filter(Boolean).join(", ")}` : "",
         `   From: ${fromOf(r, site)}`,
       ].filter(Boolean).concat("")),
@@ -234,7 +234,7 @@ module.exports = function alerts(Rates, log = console) {
     const lines = [
       `${due.length === 1 ? "This customer got a quote" : `These ${due.length} customers got a quote`} but ${due.length === 1 ? "hasn't" : "haven't"} reserved yet. One more quick call or text often books them:`, "",
       ...due.flatMap(r => [`• ${r.name}${r.lang === "es" ? " (Spanish)" : ""} · quote sent ${ago(r)}`, `  ${[r.phone, r.email].filter(Boolean).join(" · ")}`.trimEnd() || null,
-        ...(r.options || []).slice(0, 2).map(o => `  ${o.itemName}, ${Rates.lenName(o.days)}${o.start ? ` (${o.start} to ${o.end})` : ""}: ${Rates.fmt(o.total)}`), ""].filter(x => x !== null)),
+        ...(r.options || []).slice(0, 2).map(o => `  ${o.itemName}, ${Rates.lenName(o.days)}${o.start ? ` (${Rates.whenOf(o.start, o.startTime)} to ${Rates.whenOf(o.end, o.endTime)})` : ""}: ${Rates.fmt(o.total)}`), ""].filter(x => x !== null)),
       "If they book, tap \"Reserved\". If they don't, tap \"Didn't rent\" and pick why.",
       env("PUBLIC_URL") ? `Open: ${env("PUBLIC_URL").replace(/\/+$/, "")}/staff` : "",
     ];
@@ -246,7 +246,7 @@ module.exports = function alerts(Rates, log = console) {
   // The alert for a new request: who, how to reach them, what they want, and where they came from.
   function newRequest(r, site, earlier = []) {
     if (!configured()) return;
-    const what = (r.options || []).map(o => `${o.itemName}, ${Rates.lenName(o.days)}${o.start ? ` (${o.start} to ${o.end})` : ""}: ${Rates.fmt(o.total)}`);
+    const what = (r.options || []).map(o => `${o.itemName}, ${Rates.lenName(o.days)}${o.start ? ` (${Rates.whenOf(o.start, o.startTime)} to ${Rates.whenOf(o.end, o.endTime)})` : ""}: ${Rates.fmt(o.total)}`);
     const kind = kindOf(r), from = fromOf(r, site);
     const lines = [
       `${kind}${r.origin === "desk" ? " from a kiosk" : ""}: ${r.name}${r.lang === "es" ? " (Spanish)" : ""}`,

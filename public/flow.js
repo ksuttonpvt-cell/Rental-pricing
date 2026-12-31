@@ -64,7 +64,8 @@
   function totalLine() {
     const it = item(); if (!it) return "";
     const d = F().days(), p = F().priceOf(it, d);
-    return `${R.esc(it.name)} · ${R.esc(R.lenName(d))} · <b>${fmt(p.total)}</b>`;
+    const E = F().est, when = E.mode === "dates" && E.start ? ` · ${R.esc(R.whenOf(E.start, E.startTime))} → ${R.esc(R.whenOf(E.end, E.endTime))}` : "";
+    return `${R.esc(it.name)} · ${R.esc(R.lenName(d))}${when} · <b>${fmt(p.total)}</b>`;
   }
 
   function draw() {
@@ -104,9 +105,12 @@
           ${bigBox("days", "🤷", t("Not sure yet", "Aún no sé"), t("Just pick about how many days", "Solo elija cuántos días"), !byDates)}
         </div>
         ${byDates ? `<div class="two flow-dates"><div class="field"><label for="f-start">${t("Pick-up", "Recoger")}</label><input type="date" id="f-start" min="${F().todayIso()}" value="${R.esc(E.start)}"></div>
-          <div class="field"><label for="f-end">${t("Return", "Devolver")}</label><input type="date" id="f-end" min="${R.esc(E.start)}" value="${R.esc(E.end)}"></div></div>
+          <div class="field"><label for="f-end">${t("Return", "Devolver")}</label><input type="date" id="f-end" min="${R.esc(E.start)}" value="${R.esc(E.end)}"></div>
+          <div class="field"><label for="f-stime">${t("Pick-up time", "Hora de recoger")}</label><select id="f-stime"></select></div>
+          <div class="field"><label for="f-etime">${t("Return time", "Hora de devolver")}</label><select id="f-etime"></select></div></div>
           <p class="note-err" id="f-closed" role="status" hidden></p>`
         : `<div class="flow-len">${[[1, t("1 day", "1 día")], [3, t("3 days", "3 días")], [5, t("5 days", "5 días")], [7, t("1 week", "1 semana")], [14, t("2 weeks", "2 semanas")], [28, t("4 weeks", "4 semanas")]].map(([n, l]) => `<button type="button" class="flow-chip${R.cleanDays(E.days) === n ? " on" : ""}" data-len="${n}">${l}</button>`).join("")}</div>`}`;
+      if (byDates) { F().fillTimes($("f-stime"), E.start, "startTime"); F().fillTimes($("f-etime"), E.end, "endTime"); }
       closedNote();
     } else if (cur === "deals") {
       H(t("Any discounts?", "¿Algún descuento?"), t("Pick the one that saves you the most. Discounts don't combine.", "Elija el que más le ahorre. Los descuentos no se combinan."));
@@ -157,6 +161,8 @@
   }
   function onChange(e) {
     const E = F().est;
+    if (e.target.id === "f-stime") { E.startTime = e.target.value; $("flow-total").innerHTML = totalLine(); return; }
+    if (e.target.id === "f-etime") { E.endTime = e.target.value; $("flow-total").innerHTML = totalLine(); return; }
     if (e.target.id === "f-start" || e.target.id === "f-end") {
       E.mode = "dates"; E.start = $("f-start").value || E.start; E.end = $("f-end").value || E.end;
       F().fixDates(); F().render(); draw();

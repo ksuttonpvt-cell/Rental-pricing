@@ -1445,3 +1445,13 @@ html.gate .starter-q { font-family: var(--font-display); font-size: clamp(28px, 
   .decor-hang span { font-size: 18px; }
   .starter-opt.sbox { font-size: 16px; min-height: 68px; }
 }
+
+/* Windy in Boulder: the title's letters get blown a little */
+.wind-word { display: inline-block; white-space: nowrap; }
+.wind-ch { display: inline-block; animation: wind-ch 2.8s ease-in-out infinite; animation-delay: calc(var(--i) * 0.07s); transform-origin: bottom center; }
+@keyframes wind-ch { 0%, 100% { transform: none; } 30% { transform: translateX(3px) rotate(4deg); } 55% { transform: translateX(-1px) rotate(-2deg); } }
+html.decor-windy .decor-hang span { animation-duration: 1.4s; }
+@media (prefers-reduced-motion: reduce) { .wind-ch { animation: none; } }
+
+/* Pick-up and return times under the dates */
+#est-dates-wrap, .flow-dates { grid-template-columns: 1fr 1fr; }

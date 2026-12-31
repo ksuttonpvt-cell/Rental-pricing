@@ -113,6 +113,8 @@
     "Is there a fuel charge?": "¿Hay cargo por combustible?", "What do I need to rent?": "¿Qué necesito para rentar?", "How old do I have to be?": "¿Qué edad tengo que tener?", "Is there a deposit?": "¿Hay un depósito?", "Where can I drive it?": "¿Por dónde puedo manejarlo?", "How do I book?": "¿Cómo reservo?",
     "How did you hear about us?": "¿Cómo supo de nosotros?",
     "What are you here for?": "¿A qué viene?",
+    "Pick-up time": "Hora de recoger",
+    "Return time": "Hora de devolver",
     "I'm here to rent a Toyota": "Vengo a rentar un Toyota",
     "I'm here for something else": "Vengo por otra cosa",
     "Explore Colorado: cars, SUVs, trucks": "Explore Colorado: autos, SUVs, camionetas",

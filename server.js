@@ -986,7 +986,7 @@ function cleanSite(input, version) {
       .map(st => ({ at: Math.max(1, Math.min(100, Math.round(Number(st && st.at) || 0))), pct: Math.max(0, Math.min(100, Math.round(Number(st && st.pct) || 0))) })).filter(st => st.pct > 0) }))(s.surge),
     // Price notice on the website and kiosk (e.g. "prices may not be exact while we switch systems").
     priceNotice: str(s.priceNotice, 300), priceNoticeEs: str(s.priceNoticeEs, 360), priceNoticeOff: s.priceNoticeOff === true,
-    decor: s.decor === "off" ? "off" : "auto", snowDay: /^\d{4}-\d{2}-\d{2}$/.test(String(s.snowDay || "")) ? s.snowDay : "",
+    decor: s.decor === "off" ? "off" : "auto", liveWeather: s.liveWeather !== false, snowDay: /^\d{4}-\d{2}-\d{2}$/.test(String(s.snowDay || "")) ? s.snowDay : "",
     priceNoticeUntil: /^\d{4}-\d{2}-\d{2}$/.test(str(s.priceNoticeUntil, 10)) ? str(s.priceNoticeUntil, 10) : "",
     promos: (Array.isArray(s.promos) ? s.promos : []).slice(0, 200).map(cleanPromo).filter(Boolean),
     groups: (Array.isArray(s.groups) ? s.groups : []).slice(0, 30).map(cleanGroup).filter(Boolean),
@@ -1077,8 +1077,12 @@ function busyNow() {
 }
 // Free cars today per counted vehicle, for specials that show "only while at least N are free".
 const freeNow = () => Rates.freeToday(requests, Rates.settingsOf(site));
+// Live Boulder weather for the website's decorations (Staff → Business info → Page decorations).
+const weather = require("./src/weather").createWeather();
+if (process.env.WEATHER !== "0") weather.start();
 function publicSite(s, forDesk) {
   const a = availNow(), settings = Object.assign({}, s.settings, { fullDates: a.full, lastDates: a.last, trackedFleet: a.tracked, freeNow: freeNow(), busyDays: busyNow() });
+  { const w = weather.current(); if (w && settings.decor !== "off" && settings.liveWeather !== false) settings.weatherNow = { kind: w.kind, windy: w.windy, mph: w.mph }; }
   settings.promos = Rates.promosOf(settings).filter(p => !["paused", "ended"].includes(Rates.promoState(p)));
   delete settings.fleetHolds; delete settings.dayMarks; // staff notes stay off the website; the result is in fullDates/lastDates
   return Object.assign({}, s, { settings, partners: (s.partners || []).filter(c => forDesk || !c.dealerOnly).map(c => Object.assign({}, c, {
@@ -1134,6 +1138,7 @@ function cleanOptions(list, source, staff = false) {
     return {
       itemId: f.item.id, itemName: f.item.name, section: f.section.title, model: str(o.model, 60),
       mode: dates ? "dates" : "days", start: dates ? o.start : "", end: dates ? o.end : "", days,
+      ...(dates && /^\d{2}:\d{2}$/.test(o.startTime || "") ? { startTime: o.startTime } : {}), ...(dates && /^\d{2}:\d{2}$/.test(o.endTime || "") ? { endTime: o.endTime } : {}),
       total: priced.total,
       ...(priced.promo ? { promo: { id: promo.id, name: promo.name, deal: Rates.promoDeal(promo) } } : {}),
       ...(priced.group ? { group: { id: group.id, name: group.name, pct: group.pct, idNote: group.idNote } } : {}),

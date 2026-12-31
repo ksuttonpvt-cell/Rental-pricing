@@ -606,7 +606,7 @@
     const nice = iso => R.parseDate(iso).toLocaleDateString(es ? "es-US" : "en-US", { month: "short", day: "numeric", timeZone: "UTC" });
     const what = o ? (es
       ? `${o.itemName}, ${o.days} ${o.days === 1 ? "día" : "días"}${o.start ? ` (${nice(o.start)} al ${nice(o.end)})` : ""}: ${R.fmt(o.total)} con impuestos y cargos`
-      : `${o.itemName}, ${R.lenName(o.days)}${o.start ? ` (${nice(o.start)} to ${nice(o.end)})` : ""}: ${R.fmt(o.total)} with taxes and fees`) : "";
+      : `${o.itemName}, ${R.lenName(o.days)}${o.start ? ` (${R.whenOf(o.start, o.startTime)} to ${R.whenOf(o.end, o.endTime)})` : ""}: ${R.fmt(o.total)} with taxes and fees`) : "";
     return es
       ? `Hola ${first}, le escribe ${biz} sobre su solicitud de renta${what ? `: ${what}` : ""}. ¿Cuándo le queda bien una llamada rápida para confirmar? Puede responder aquí${tel ? ` o llamarnos al ${tel}` : ""}.`
       : `Hi ${first}, this is ${biz} about your rental request${what ? `: ${what}` : ""}. When is a good time for a quick call to confirm? You can reply here${tel ? ` or call us at ${tel}` : ""}.`;
@@ -627,7 +627,7 @@
         <div class="req-head"><h3>${R.esc(r.name)}${r.ready ? `<span class="rtag ready">Ready to rent</span>` : ""}${r.match ? `<span class="rtag match">Price match</span>` : ""}${r.info ? `<span class="rtag">Question</span>` : ""}${r.origin === "desk" ? `<span class="rtag desk">Kiosk</span>` : ""}${r.lang === "es" && r.origin !== "desk" ? `<span class="rtag">Spanish</span>` : ""}${returningTag(r)}${wantsReview(r) ? `<span class="rtag">Ask for a review</span>` : ""}${R.stageOf(r) === "reserved" && r.pickUpDate ? `<span class="rtag ready">Pick-up ${R.esc(R.niceDate(r.pickUpDate))}</span>` : ""}${r.claim ? `<span class="rtag">Insurance</span>` : ""}${r.callback ? `<span class="rtag ready">Call me back${r.bestTime && r.bestTime !== "anytime" ? ` · ${R.esc(r.bestTime)}` : ""}</span>` : ""}</h3><span class="muted">${new Date(r.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} · ${R.esc(src)}</span></div>
         <p>${[r.phone, r.email].filter(Boolean).map(R.esc).join(" · ")}</p>
         ${r.phone ? `<div class="req-quick"><a class="btn small" data-act="call" href="tel:${R.esc(r.phone.replace(/[^\d+]/g, ""))}">Call</a>${r.phone.replace(/\D/g, "").length >= 10 ? `<a class="btn small" data-act="text" href="${R.esc(replySms(r))}">Text ${r.lang === "es" ? "them (Spanish)" : "them"}</a>` : ""}${r.email ? `<a class="btn small ghost" href="mailto:${R.esc(r.email)}">Email</a>` : ""}</div>` : ""}
-        <ul class="money">${(r.options || []).map((o, i) => `<li>Option ${i + 1}: ${R.esc(o.model ? o.model + " · " : "")}${R.esc(o.itemName)}, ${R.esc(R.lenName(o.days))}${o.mode === "dates" && o.start ? ` (${R.esc(R.niceDate(o.start))} to ${R.esc(R.niceDate(o.end))})` : ""}: <b>${R.fmt(o.total)}</b>${o.promo ? ` <span class="req-promo">Special: ${R.esc(o.promo.name)} (${R.esc(o.promo.deal)})</span>` : ""}${o.group ? ` <span class="req-promo">${R.esc(o.group.name)} discount ${o.group.pct}%: check ID at pickup</span>` : ""}${o.saved ? ` <span class="req-promo">saves ${R.fmt(o.saved)}</span>` : ""}</li>`).join("")}
+        <ul class="money">${(r.options || []).map((o, i) => `<li>Option ${i + 1}: ${R.esc(o.model ? o.model + " · " : "")}${R.esc(o.itemName)}, ${R.esc(R.lenName(o.days))}${o.mode === "dates" && o.start ? ` (${R.esc(R.whenOf(o.start, o.startTime))} to ${R.esc(R.whenOf(o.end, o.endTime))})` : ""}: <b>${R.fmt(o.total)}</b>${o.promo ? ` <span class="req-promo">Special: ${R.esc(o.promo.name)} (${R.esc(o.promo.deal)})</span>` : ""}${o.group ? ` <span class="req-promo">${R.esc(o.group.name)} discount ${o.group.pct}%: check ID at pickup</span>` : ""}${o.saved ? ` <span class="req-promo">saves ${R.fmt(o.saved)}</span>` : ""}</li>`).join("")}
           ${r.combined ? `<li>Renting all together: <b>${R.fmt((r.options || []).reduce((s, o) => s + o.total, 0))}</b></li>` : ""}</ul>
         ${r.origin === "desk" ? deskHtml(r) : ""}
         ${r.match ? matchHtml(r) : ""}
@@ -907,6 +907,7 @@
     document.querySelectorAll("#biz-form [data-s]").forEach(el => el.value = el.dataset.s === "dealerUrl" ? R.dealerUrlOf(st) : st[el.dataset.s] ?? "");
     $("b-priceNoticeOn").checked = !st.priceNoticeOff;
     $("b-decor").value = st.decor === "off" ? "off" : "auto";
+    $("b-liveWeather").checked = st.liveWeather !== false;
     $("b-snowToday").checked = !!st.snowDay && st.snowDay === R.storeNow().iso;
     $("cf-list").innerHTML = ""; (Array.isArray(st.customFees) ? st.customFees : []).forEach(cfRow);
   }
@@ -946,6 +947,7 @@
     settings.customFees = cfRead();
     settings.priceNoticeOff = !$("b-priceNoticeOn").checked;
     settings.snowDay = $("b-snowToday").checked ? R.storeNow().iso : "";
+    settings.liveWeather = $("b-liveWeather").checked;
     try {
       await saveSite(Object.assign({}, site, { settings }));
       // The Google code box: say so if what was pasted wasn't recognised (the site keeps only the code).

@@ -22,7 +22,7 @@
   const QUICK = [[1, "1 day"], [2, "2 days"], [3, "3 days"], [7, "1 week"], [14, "2 weeks"], [21, "3 weeks"]];
   // promoSel: the special the visitor picked (undefined = the best one for their days, "" = none);
   // groupSel: their group discount (military, students...), "" = none.
-  const est = { view: null, itemId: "", mode: "days", days: 3, start: "", end: "", clamped: false, promoSel: undefined, groupSel: "" };
+  const est = { view: null, itemId: "", mode: "days", days: 3, start: "", end: "", startTime: "", endTime: "", clamped: false, promoSel: undefined, groupSel: "" };
   const estDays = () => est.mode === "dates" ? R.daysBetween(est.start, est.end) : R.cleanDays(est.days);
   // With dates picked, date pricing (holidays) applies from the pick-up day.
   const estStart = () => est.mode === "dates" ? est.start : R.daysStart(); // by days: from tomorrow
@@ -52,7 +52,7 @@
     if (!est.view) return [];
     const f = R.findItem(est.view, est.itemId); if (!f) return [];
     const days = estDays();
-    return [{ n: 1, id: "est", item: f.item, section: f.section, model: "", days, mode: est.mode, start: est.start, end: est.end, p: priceOf(f.item, days) }];
+    return [{ n: 1, id: "est", item: f.item, section: f.section, model: "", days, mode: est.mode, start: est.start, end: est.end, ...(est.mode === "dates" ? { startTime: est.startTime, endTime: est.endTime } : {}), p: priceOf(f.item, days) }];
   }
   /* "Specials and discounts" in the estimate: the visitor picks one (or a special plus a group discount
      when Staff allows both). Picking a package sets the rental to its length. */
@@ -118,6 +118,7 @@
     $("est-days-wrap").hidden = est.mode !== "days"; $("est-dates-wrap").hidden = est.mode !== "dates";
     if (document.activeElement !== $("est-days")) $("est-days").value = String(R.cleanDays(est.days));
     $("est-start").value = est.start; $("est-end").value = est.end; $("est-start").min = todayIso();
+    fillTimes($("est-stime"), est.start, "startTime"); fillTimes($("est-etime"), est.end, "endTime");
     const asked = est.mode === "dates" ? Math.round((R.parseDate(est.end) - R.parseDate(est.start)) / DAY) : Math.round(Number(est.days));
     $("est-note").hidden = !(asked > R.MAX_DAYS || est.clamped);
     $("est-note").textContent = est.clamped ? `Rentals are ${R.MAX_DAYS} days at most, so we moved the return date to fit.` : `Rentals must be shorter than 30 days, so this is priced for ${R.MAX_DAYS}.`;
@@ -166,6 +167,15 @@
     // (daysBetween already caps at MAX_DAYS, so count the raw days here.)
     if (Math.round((R.parseDate(est.end) - R.parseDate(est.start)) / DAY) > R.MAX_DAYS) { est.end = addIso(est.start, R.MAX_DAYS); est.clamped = true; }
   }
+  // Pick-up / return time: optional, half hours while we're open that day ("Any time" = not sure yet).
+  function fillTimes(sel, iso, key) {
+    if (!sel || !est.view) return;
+    const slots = R.timeSlots(R.settingsOf(est.view), iso);
+    if (est[key] && !slots.includes(est[key])) est[key] = "";
+    const es = window.SiteLang === "es";
+    sel.innerHTML = `<option value="">${slots.length ? (es ? "Cualquier hora" : "Any time") : (es ? "Cerrado ese día" : "Closed that day")}</option>` + slots.map(t => `<option value="${t}"${t === est[key] ? " selected" : ""}>${R.timeName(t)}</option>`).join("");
+  }
+  [["est-stime", "startTime"], ["est-etime", "endTime"]].forEach(([id, key]) => $(id).addEventListener("change", () => { est[key] = $(id).value; }));
   ["est-start", "est-end"].forEach(id => $(id).addEventListener("change", () => {
     if ($("est-start").value === est.start && $("est-end").value === est.end) return; // nothing changed (keeps the note)
     est.start = $("est-start").value || est.start; est.end = $("est-end").value || est.end;
@@ -759,7 +769,7 @@
       const rows = builder.rows();
       const res = await fetch("/api/requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
         callback: true, name, phone, bestTime: $("cb-time").value, source: slug || "", company: $("cb-company").value, lang: window.SiteLang === "es" ? "es" : "en",
-        options: rows.map(r => ({ itemId: r.item.id, mode: r.mode, days: r.days, start: r.start, end: r.end, promoId: r.p.promo || "", groupId: r.p.group || "" })),
+        options: rows.map(r => ({ itemId: r.item.id, mode: r.mode, days: r.days, start: r.start, end: r.end, startTime: r.startTime || "", endTime: r.endTime || "", promoId: r.p.promo || "", groupId: r.p.group || "" })),
       }) });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "failed");
       out.className = "note-ok"; out.textContent = `Thanks, ${name.split(" ")[0]}! We'll call you${$("cb-time").value !== "anytime" ? " in the " + $("cb-time").value : " soon"}.`;
@@ -850,7 +860,7 @@
           name, phone, email, message: $("r-msg").value.trim(), company: $("r-company").value, lang: window.SiteLang === "es" ? "es" : "en", heard: $("r-heard").value,
           ready: $("r-ready").checked, shuttle: !$("r-shuttle-wrap").hidden && $("r-shuttle").checked, ...(match ? { match } : {}),
           source: slug || "", combined: false,
-          options: rows.map(r => Object.assign(pick ? { itemId: r.item.id, model: r.model, mode: "dates", start: pick, end: R.addDaysIso(pick, r.days) } : { itemId: r.item.id, model: r.model, mode: r.mode, days: r.days, start: r.start, end: r.end }, { promoId: r.p.promo || "", groupId: r.p.group || "" }))
+          options: rows.map(r => Object.assign(pick ? { itemId: r.item.id, model: r.model, mode: "dates", start: pick, end: R.addDaysIso(pick, r.days) } : { itemId: r.item.id, model: r.model, mode: r.mode, days: r.days, start: r.start, end: r.end, startTime: r.startTime || "", endTime: r.endTime || "" }, { promoId: r.p.promo || "", groupId: r.p.group || "" }))
         })
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "failed");
@@ -906,7 +916,7 @@
   // For the step-by-step request pop-up (flow.js) and the decorations (decor.js).
   window.RentFlow = {
     get site() { return site; }, est, slug, render: estRender, rows: estRows, days: estDays, start: estStart, priceOf, photo: it => photoFor(it),
-    fixDates, todayIso, addIso, step, svg, setKind, needDate, openPrices,
+    fixDates, todayIso, addIso, fillTimes, step, svg, setKind, needDate, openPrices,
     prepForm(ready) { $("req-form").hidden = false; needDate(); step("form"); if (ready) $("r-ready").checked = true; else $("req-form").querySelector('input[value="quote"]').checked = true; setKind(); },
   };
   // The prices usually come inside the page (see server.js); otherwise ask the server for them.
