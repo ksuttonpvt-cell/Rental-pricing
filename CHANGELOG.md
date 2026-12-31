@@ -2,6 +2,15 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 4.2.0 (Dec 31, 2026)
+- "Reservation only: no prices" switch for any partner page (Staff → Partners → the page). The page
+  shows vehicles, models and availability but no prices, totals or discounts; the button says
+  "Request a reservation", and customers are told it isn't confirmed until staff reach out by
+  phone, text or email. Requests from it are tagged "Reservation (no price shown)" in Staff. The
+  page's kiosk hides prices too. Off for every page until it's ticked.
+- Availability note now also says a vehicle can show as available but already be out before the
+  list catches up.
+
 ## 4.1.3 (Dec 31, 2026)
 - Fix: on the body shop and repair shop pages the request pop-up's "Which vehicle?" step was empty
   (their one "any vehicle" rate wasn't listed). Pages with one rate now skip that step and use it.
