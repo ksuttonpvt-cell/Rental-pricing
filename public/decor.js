@@ -36,10 +36,10 @@
   }
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  let canvas, raf = 0, parts = [], theme = null, layer;
-  function start(st) {
+  let canvas, raf = 0, parts = [], theme = null, layer, sizeFn = null;
+  function start(st, opt = {}) {
     let forced = ""; try { forced = new URLSearchParams(location.search).get("decor") || ""; } catch {}
-    let off = false; try { off = localStorage.getItem(OFF_KEY) === "1"; } catch {}
+    let off = false; try { off = !opt.kiosk && localStorage.getItem(OFF_KEY) === "1"; } catch {}
     if (off && !forced) return;
     // Live Boulder weather (server.js → weatherNow) beats the calendar for what falls; ?decor=rain/wind/snow tries it.
     const wx = ["rain", "wind", "snow"].includes(forced) ? { kind: forced, windy: forced === "wind" } : (st && st.decor !== "off" && st.weatherNow) || null;
@@ -61,7 +61,7 @@
     const btn = document.createElement("button");
     btn.type = "button"; btn.className = "decor-off"; btn.setAttribute("aria-label", window.SiteLang === "es" ? "Quitar decoración" : "Hide decorations"); btn.textContent = window.SiteLang === "es" ? "Quitar decoración ✕" : "Hide decorations ✕";
     btn.addEventListener("click", () => { try { localStorage.setItem(OFF_KEY, "1"); } catch {} stop(); btn.remove(); });
-    document.body.appendChild(btn);
+    if (!opt.kiosk) document.body.appendChild(btn);
     if (theme.fall && !still()) fall(theme);
   }
   // Windy: the big title's letters sway a little, like they're being blown.
@@ -73,7 +73,7 @@
   }
   function stop() {
     document.documentElement.classList.remove("decor-windy");
-    cancelAnimationFrame(raf); raf = 0;
+    cancelAnimationFrame(raf); raf = 0; removeEventListener("resize", sizeFn || (() => {}));
     if (canvas) canvas.remove(); if (layer) layer.remove();
     document.documentElement.className = document.documentElement.className.replace(/\bdecor-\w+/g, "").trim();
   }
@@ -83,7 +83,7 @@
     const ctx = canvas.getContext("2d");
     let W = 0, H = 0, dpr = Math.min(2, devicePixelRatio || 1);
     const size = () => { W = innerWidth; H = innerHeight; canvas.width = W * dpr; canvas.height = H * dpr; canvas.style.width = W + "px"; canvas.style.height = H + "px"; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
-    size(); addEventListener("resize", size);
+    size(); sizeFn = size; addEventListener("resize", size);
     const count = Math.round((W < 700 ? 34 : 64) * (th.heavy ? 1.8 : th.fall === "snow" ? 1 : th.fall === "rain" ? 1.6 : 0.6));
     const drift = th.windy ? 2.6 : 0; // windy: everything blows sideways
     const make = top => ({ x: Math.random() * W, y: top ? -20 : Math.random() * H, r: th.fall === "snow" ? 1.2 + Math.random() * 2.6 : 5 + Math.random() * 5,
@@ -98,7 +98,7 @@
         if (p.x > W + 20) p.x = -20;
         if (p.y > H + 20) Object.assign(p, make(true));
         if (th.fall === "rain") { ctx.strokeStyle = "rgba(170,200,230,.55)"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - drift * 4, p.y - 14); ctx.stroke(); }
-        else if (th.fall === "snow") { ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.shadowColor = "rgba(0,40,80,.35)"; ctx.shadowBlur = 2; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.29); ctx.fill(); ctx.shadowBlur = 0; }
+        else if (th.fall === "snow") { ctx.fillStyle = "rgba(255,255,255,.95)"; ctx.shadowColor = "rgba(40,80,130,.6)"; ctx.shadowBlur = 3; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.29); ctx.fill(); ctx.shadowBlur = 0; }
         else if (th.fall === "heart") { ctx.fillStyle = "rgba(229,72,107,.75)"; heart(ctx, p.x, p.y, p.r); }
         else if (th.fall === "leaf") { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.spin); ctx.fillStyle = leafC[Math.floor(p.r) % 4]; ctx.beginPath(); ctx.ellipse(0, 0, p.r, p.r / 2, 0, 0, 6.29); ctx.fill(); ctx.restore(); }
         else { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.spin); ctx.fillStyle = p.c; ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); ctx.restore(); }

@@ -16,7 +16,7 @@
   const t = (k, vars) => { let s = K.words[lang][k] || T[lang][k] || K.words.en[k] || T.en[k] || k; if (typeof s === "string" && vars) for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b); return s; };
 
   let site = null, st = null;
-  const fresh = () => ({ mode: "price", reason: "", advisor: "", item: null, start: "", end: "", ride: "", pickup: "", match: null, matchOn: false, want: "rent", proof: "" });
+  const fresh = () => ({ mode: "price", reason: "", advisor: "", item: null, start: "", end: "", stime: "", etime: "", ride: "", pickup: "", match: null, matchOn: false, want: "rent", proof: "" });
   let s = fresh();
   let history = [];
 
@@ -120,6 +120,11 @@
   function drawDates() {
     defaultDates();
     $("d-start").value = s.start; $("d-end").value = s.end;
+    // Pick-up / return time (optional): half hours while we're open that day.
+    [["d-stime", "stime", s.start], ["d-etime", "etime", s.end]].forEach(([id, key, iso]) => {
+      const slots = R.timeSlots(settings(), iso); if (s[key] && !slots.includes(s[key])) s[key] = "";
+      $(id).innerHTML = `<option value="">${t(slots.length ? "anyTime" : "closedDay")}</option>` + slots.map(x => `<option value="${x}"${x === s[key] ? " selected" : ""}>${R.timeName(x)}</option>`).join("");
+    });
     const q = priced(); if (!q) return;
     $("d-total-what").textContent = `${q.f.item.name} · ${DAYS[lang](q.days)}`;
     $("d-total").textContent = R.fmt(q.p.total);
@@ -128,6 +133,8 @@
     $("d-total-more").textContent = q.asked > R.MAX_DAYS || s.clamped ? t("maxDays", { max: R.MAX_DAYS })
       : promo ? (lang === "es" ? `Incluye el especial ${promo.nameEs || promo.name}: ahorra ${R.fmt(q.p.saved)}` : `Includes the ${promo.name} special: you save ${R.fmt(q.p.saved)}`) : "";
   }
+  $("d-stime").addEventListener("change", () => { s.stime = $("d-stime").value; });
+  $("d-etime").addEventListener("change", () => { s.etime = $("d-etime").value; });
   ["d-start", "d-end"].forEach(id => $(id).addEventListener("change", () => {
     if ($("d-start").value === s.start && $("d-end").value === s.end) return; // nothing changed (keeps the note)
     s.start = $("d-start").value || s.start; s.end = $("d-end").value || s.end;
@@ -245,7 +252,7 @@
         info: s.mode === "question", ready: s.mode === "price" && s.want === "rent",
         reason: s.reason, helper, helperRole: s.reason === "service" ? "advisor" : "staff",
         ride: s.ride, pickup: s.pickup,
-        options: q ? [{ itemId: q.f.item.id, mode: "dates", start: s.start, end: s.end }] : [],
+        options: q ? [{ itemId: q.f.item.id, mode: "dates", start: s.start, end: s.end, startTime: s.stime, endTime: s.etime }] : [],
         ...(s.match ? { match: s.match } : {}),
       }) });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "failed");
@@ -292,6 +299,9 @@
     if (PREVIEW || !site || (current !== "welcome" && current !== "offline") || Date.now() - idleAt < 60000) return;
     try {
       const fresh = await (await fetch("/api/site?for=desk", { cache: "no-store" })).json();
+      // Boulder weather changed (rain, snow, wind)? Redo the decorations.
+      const wk = x => JSON.stringify((x && x.settings && x.settings.weatherNow) || null);
+      if (window.Decor && fresh && wk(fresh) !== wk(site)) { site.settings.weatherNow = fresh.settings.weatherNow; window.Decor.stop(); window.Decor.start(R.settingsOf(fresh), { kiosk: true }); }
       if (fresh && fresh.version !== site.version && (current === "welcome" || current === "offline") && Date.now() - idleAt >= 60000) location.reload();
     } catch {}
   }, 5 * 60000);
@@ -428,6 +438,7 @@
   /* ---------- start ---------- */
   fetch("/api/site?for=desk").then(r => r.json()).then(data => {
     site = data; st = R.settingsOf(site);
+    if (window.Decor && !PREVIEW) window.Decor.start(st, { kiosk: true }); // holiday decorations and live weather (no "hide" button on the kiosk)
     if (PREVIEW) { const k = readDraft(); if (k) site.settings.kiosk = k; }
     K = R.kioskOf(site);
     const p = R.partnerOf(site, slug);
