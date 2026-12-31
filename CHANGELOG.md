@@ -2,6 +2,10 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 4.1.2 (Dec 31, 2026)
+- Fix: Staff → Fleet calendar → "How many you own" was squeezed into narrow columns, so the model
+  boxes overlapped. Each group now has its own full-width box with column names.
+
 ## 4.1.1 (Dec 30, 2026)
 - Fix: models didn't show anywhere until counts were saved in Staff. They now show right away from
   the price list (e.g. "Highlander, Sienna") with the usual specs; counts appear once entered.

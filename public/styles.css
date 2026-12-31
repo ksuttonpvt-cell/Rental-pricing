@@ -1459,10 +1459,13 @@ html.decor-windy .decor-hang span { animation-duration: 1.4s; }
 /* Staff → Fleet: models in each group */
 .fleet-grp { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
 .fm-list { display: grid; gap: 6px; margin: 8px 0; }
-.fm-row { display: grid; grid-template-columns: minmax(140px, 1.4fr) 90px 70px 100px 100px minmax(160px, 2fr) auto; gap: 6px; align-items: center; }
+.fleet-form:has(.fleet-grp) { display: block; }
+.fleet-grp .fleet-row { justify-content: flex-start; font-weight: 700; font-size: 16px; }
+.fm-row, .fm-head { display: grid; grid-template-columns: minmax(130px, 1.3fr) 90px 70px 100px 100px minmax(150px, 2fr) 40px; gap: 6px; align-items: center; }
+.fm-head { margin-top: 8px; font-size: 12px; font-weight: 700; color: var(--muted); }
 .fm-row input { min-width: 0; }
 .fleet-row input[readonly] { background: var(--line); }
-@media (max-width: 900px) { .fm-row { grid-template-columns: 1fr 1fr 1fr; } .fm-note { grid-column: 1 / -2; } }
+@media (max-width: 900px) { .fm-head { display: none; } .fm-row { grid-template-columns: 1fr 1fr 1fr; padding-bottom: 8px; border-bottom: 1px solid var(--line); } .fm-note { grid-column: 1 / -2; } .fm-n::placeholder { color: transparent; } }
 
 /* Models on the vehicle cards and in the pop-up */
 .vcard-mlist { display: grid; gap: 6px; margin: 2px 0 4px; }

@@ -288,6 +288,7 @@
       const it = items.find(i => i.name === n), listed = String((it && it.detail) || "").split(/,|\/|&| and /i).map(w => w.trim()).filter(w => w.length > 1 && w.length < 40);
       const list = saved && saved.length ? saved : listed.map(name => Object.assign({ name, n: "" }, MODEL_SPECS[name.toLowerCase()] || {}));
       return `<div class="fleet-grp"><label class="fleet-row"><span>${R.esc(n)}</span><input type="number" min="0" max="999" step="1" inputmode="numeric" data-fleet="${R.esc(key)}" value="${Number(fleet[key]) || ""}" placeholder="—"></label>
+        <div class="fm-head" aria-hidden="true"><span>Model</span><span>How many</span><span>Seats</span><span>Drive</span><span>Fuel</span><span>Good to know (optional)</span><span></span></div>
         <div class="fm-list" data-models="${R.esc(key)}">${list.map(modelRow).join("")}</div>
         <button type="button" class="btn small ghost" data-add-model="${R.esc(key)}">+ Add a model</button></div>`;
     }).join("");
@@ -521,11 +522,11 @@
   // Usual specs for Toyota models (filled in when a model is added; change them to match your cars).
   const MODEL_SPECS = R.MODEL_SPECS;
   const modelRow = m => `<div class="fm-row"><input class="fm-name" maxlength="40" placeholder="Model, e.g. Highlander" value="${R.esc(m.name || "")}" aria-label="Model">
-    <input class="fm-n" type="number" min="0" max="99" inputmode="numeric" placeholder="How many" value="${Number(m.n) || ""}" aria-label="How many you own">
+    <input class="fm-n" type="number" min="0" max="99" inputmode="numeric" placeholder="0" value="${Number(m.n) || ""}" aria-label="How many you own">
     <input class="fm-seats" type="number" min="0" max="15" inputmode="numeric" placeholder="Seats" value="${Number(m.seats) || ""}" aria-label="Seats">
     <input class="fm-drive" maxlength="24" placeholder="AWD, 4x4…" value="${R.esc(m.drive || "")}" aria-label="Drive">
     <input class="fm-fuel" maxlength="24" placeholder="Gas, Hybrid…" value="${R.esc(m.fuel || "")}" aria-label="Fuel">
-    <input class="fm-note" maxlength="100" placeholder="Good to know (optional), e.g. 3rd row, tow package" value="${R.esc(m.note || "")}" aria-label="Good to know">
+    <input class="fm-note" maxlength="100" placeholder="e.g. 3rd row, tow package" value="${R.esc(m.note || "")}" aria-label="Good to know">
     <button type="button" class="btn small ghost fm-x" aria-label="Remove this model">✕</button></div>`;
   // The group's count is the models added up, once any model has a number.
   function sumModels() {
