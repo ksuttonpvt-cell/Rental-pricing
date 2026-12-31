@@ -544,6 +544,18 @@ if (site && site.settings && site.settings.directPhone === undefined && String(s
     fs.writeFileSync(marker, new Date().toISOString());
   }
 }
+// One time: the $250 is a hold on the card, not a deposit charge (asked for by the owner). Only
+// those exact lines change; other wording staff wrote is kept.
+{
+  const marker = path.join(DATA_DIR, ".card-hold-1");
+  if (site && site.settings && !fs.existsSync(marker)) {
+    const swaps = [["rentalTerms", "The rental is paid in full up front, when it starts. A $250 refundable security deposit is also held on your credit card and released after the vehicle is returned.", "The rental is paid in full up front, when it starts. A $250 hold is also placed on your credit card (not a charge) and released after the vehicle is returned."], ["needs", "In the renter's name. The rental is paid in full up front, plus a $250 refundable deposit.", "In the renter's name. The rental is paid in full up front, plus a $250 hold on the card (not a charge)."]];
+    let n = 0;
+    for (const [k, from, to] of swaps) if (String(site.settings[k] || "").includes(from)) { site.settings[k] = site.settings[k].replace(from, to); n++; }
+    if (n) { site.version = (site.version || 0) + 1; fs.writeFileSync(FILES.site, JSON.stringify(site, null, 2)); console.log("The $250 now reads as a card hold, not a deposit."); }
+    fs.writeFileSync(marker, new Date().toISOString());
+  }
+}
 // One time: the service loaner late fee line is removed from the rental terms (asked for by the
 // owner). Only that line goes; the rest of the terms stay as staff saved them.
 {

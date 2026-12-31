@@ -12,7 +12,7 @@
     "Vehicles may only be driven in the United States. They have GPS and connected services.",
     "Rentals are shorter than 30 days. Return the vehicle by the due date and time.",
     "Late returns: there's a 2-hour grace period, then $25 for each day late.",
-    "The rental is paid in full up front, when it starts. A $250 refundable security deposit is also held on your credit card and released after the vehicle is returned.",
+    "The rental is paid in full up front, when it starts. A $250 hold is also placed on your credit card (not a charge) and released after the vehicle is returned.",
     "Return it with the same amount of fuel, or we refill it at the fuel price per gallon.",
     "No smoking or vaping: $350 cleaning fee.",
     "No pets (service animals welcome): $350 cleaning fee.",
@@ -25,7 +25,7 @@
 
   const DEFAULT_NEEDS = [
     "Driver's license | Valid and in the renter's name. Drivers 21 and older.",
-    "Credit card | In the renter's name. The rental is paid in full up front, plus a $250 refundable deposit.",
+    "Credit card | In the renter's name. The rental is paid in full up front, plus a $250 hold on the card (not a charge).",
     "Your auto insurance | Proof of your own auto insurance policy.",
     "Stay in the USA | Rentals are under 30 days and stay in the United States."
   ].join("\n");
@@ -114,9 +114,9 @@
     return { lines, total: round2(dailyFee + customTotal + dealer + tax + services) };
   }
   const hasFees = settings => !!(Number(settings.dailyRentalFee) || Number(settings.taxRate) || Number(settings.servicesFeeRate) || Number(settings.dealerFeeRate) || customFeesOf(settings).some(f => f.auto && !f.ask));
-  // How payment works, shown next to every total (owner's rule: full cost up front, refundable deposit).
+  // How payment works, shown next to every total (owner's rule: full cost up front, $250 card hold, not a charge).
   const DEPOSIT = 250;
-  const payNote = () => "Paid in full up front, plus a $250 refundable deposit.";
+  const payNote = () => "Paid in full up front, plus a $250 hold on your card (not a charge; released after you return it).";
   const fasterPickup = "Want a faster pickup? Ask us for a link to finish your paperwork before you come in.";
   const totalNote = settings => hasFees(settings) ? "with taxes and fees" : "before taxes and fees";
   // p.total is what the customer pays (with taxes and fees); p.rental is the rental before them.
@@ -381,7 +381,7 @@
       advisorLabel: "Your service advisor's name", next: "Next", back: "← Back",
       carTitle: "What would you like to drive?", perDay: "/day", special: "Special",
       datesTitle: "When do you need it?", pickUp: "Pick up", return: "Return", pickUpTime: "Pick-up time", returnTime: "Return time", anyTime: "Any time", closedDay: "Closed that day", modelTitle: "Which model would you like?", noPref: "No preference", nAvail: "{n} available", noneAvail: "None available", availNote: "Availability may not be up to date: a vehicle can show as available but already be out, before our list catches up. A vehicle is only held for you once we confirm your rental.", seats: "seats",
-      bookedUp: "Booked up right now", totalNote: "Estimated total with taxes and fees", payNote: "Paid in full up front, plus a $250 refundable deposit.", maxDays: "Rentals are {max} days at most, so we set the return date to fit.",
+      bookedUp: "Booked up right now", totalNote: "Estimated total with taxes and fees", payNote: "Paid in full up front, plus a $250 hold on your card (not a charge; released after you return it).", maxDays: "Rentals are {max} days at most, so we set the return date to fit.",
       rideTitle: "How are you getting to us?", rideShuttle: "I need a ride", rideOwn: "I have a ride",
       rideOwnSub: "I'll drive, or someone is bringing me", rideHere: "I'm already here", rideHereSub: "I'm at the dealership now",
       rideShuttleSub: "Free shuttle within {miles} miles. We'll call you to set it up.",
@@ -424,7 +424,7 @@
       advisorLabel: "Nombre de su asesor de servicio", next: "Siguiente", back: "← Atrás",
       carTitle: "¿Qué le gustaría manejar?", perDay: "/día", special: "Especial",
       datesTitle: "¿Cuándo lo necesita?", pickUp: "Recoger", return: "Devolver", pickUpTime: "Hora de recoger", returnTime: "Hora de devolver", anyTime: "Cualquier hora", closedDay: "Cerrado ese día", modelTitle: "¿Qué modelo prefiere?", noPref: "Sin preferencia", nAvail: "{n} disponibles", noneAvail: "Sin disponibilidad", availNote: "La disponibilidad puede no estar al día: un vehículo puede aparecer disponible y ya estar rentado antes de que se actualice nuestra lista. El vehículo se aparta solo cuando confirmamos su renta.", seats: "asientos",
-      bookedUp: "Agotado por ahora", totalNote: "Total estimado con impuestos y cargos", payNote: "Se paga completo por adelantado, más un depósito reembolsable de $250.", maxDays: "Las rentas son de {max} días como máximo, así que ajustamos la fecha de devolución.",
+      bookedUp: "Agotado por ahora", totalNote: "Total estimado con impuestos y cargos", payNote: "Se paga completo por adelantado, más una retención de $250 en su tarjeta (no es un cargo; se libera al devolver el vehículo).", maxDays: "Las rentas son de {max} días como máximo, así que ajustamos la fecha de devolución.",
       rideTitle: "¿Cómo llegará con nosotros?", rideShuttle: "Necesito transporte", rideOwn: "Tengo cómo llegar",
       rideOwnSub: "Voy manejando o alguien me lleva", rideHere: "Ya estoy aquí", rideHereSub: "Estoy en el concesionario",
       rideShuttleSub: "Transporte gratis dentro de {miles} millas. Le llamamos para coordinarlo.",
@@ -749,7 +749,7 @@
         if (show < rows.length) L.push(`+${rows.length - show} more option${rows.length - show === 1 ? "" : "s"}. Ask us for the full quote.`);
         L.push(combined && show === rows.length ? `All ${rows.length} together: ${fmt(sum)} ${fees}.` : `Prices are ${fees}.`);
       }
-      L.push(short ? `No mileage fee. Paid in full up front + $${DEPOSIT} refundable deposit.` : `No mileage fee. ${payNote()}`);
+      L.push(short ? `No mileage fee. Paid in full up front + $${DEPOSIT} card hold (not a charge).` : `No mileage fee. ${payNote()}`);
       L.push(level >= 1 ? `Questions? Reply here${tel ? ` or call ${tel}` : ""}.`
         : `Ready to rent or have a question? Reply here${tel ? ` or call ${tel}` : ""}. We can also text you a link to do the paperwork before you come in.`);
       return L.join("\n");
@@ -1179,7 +1179,7 @@
     const needs = needCards(st);
     if (needs.length) qa.push(["What do I need to rent?", needs.map(n => ({ b: n.title, t: n.text }))]);
     const age = rule(/\b\d{2} or older\b/i); if (age) qa.push(["How old do I have to be?", age]);
-    const dep = rule(/deposit/i); if (dep) qa.push(["Is there a deposit?", dep]);
+    const dep = rule(/deposit|\bhold\b/i); if (dep) qa.push(["Is there a deposit or hold?", dep]);
     const usa = rule(/United States/i); if (usa) qa.push(["Where can I drive it?", usa]);
     const tel = st.phone || st.directPhone;
     if (tel) qa.push(["How do I book?", `Price a vehicle on this page and send a request, or call us at ${tel}. We'll call you to confirm the vehicle and dates.`]);

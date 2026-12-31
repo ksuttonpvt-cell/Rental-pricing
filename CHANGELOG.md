@@ -2,6 +2,11 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 4.3.0 (Dec 31, 2026)
+- The $250 is now called a hold on the card, not a charge (released after the vehicle is returned),
+  instead of a "refundable deposit": next to every total, in what to bring, in the rental rules
+  (updated once on the live site; other wording kept), the FAQ, the kiosk and the brochure. Spanish too.
+
 ## 4.2.0 (Dec 31, 2026)
 - "Reservation only: no prices" switch for any partner page (Staff → Partners → the page). The page
   shows vehicles, models and availability but no prices, totals or discounts; the button says
