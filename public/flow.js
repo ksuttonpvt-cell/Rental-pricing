@@ -7,8 +7,8 @@
   const F = () => window.RentFlow;
   const es = () => window.SiteLang === "es";
   const t = (en, sp) => es() ? sp : en;
-  const STEPS = ["start", "vehicle", "when", "deals", "good", "details"];
-  const NAMES = { start: ["Start", "Inicio"], vehicle: ["Vehicle", "Vehículo"], when: ["When", "Cuándo"], deals: ["Deals", "Ofertas"], good: ["Good to know", "Bueno saber"], details: ["Your details", "Sus datos"] };
+  const STEPS = ["start", "vehicle", "when", "model", "deals", "good", "details"];
+  const NAMES = { start: ["Start", "Inicio"], vehicle: ["Vehicle", "Vehículo"], when: ["When", "Cuándo"], model: ["Model", "Modelo"], deals: ["Deals", "Ofertas"], good: ["Good to know", "Bueno saber"], details: ["Your details", "Sus datos"] };
   let dlg, cur = "start", ready = false, borrowed = [];
 
   function build() {
@@ -26,7 +26,8 @@
     $("flow-main").addEventListener("click", onClick);
     $("flow-main").addEventListener("change", onChange);
   }
-  const skip = s => (s === "deals" && !hasDeals());
+  const skip = s => (s === "deals" && !hasDeals()) || (s === "model" && !models().length);
+  function models() { const it = item(); return it ? R.modelsOf(R.settingsOf(F().est.view), it.name) : []; }
   const next = s => { let i = STEPS.indexOf(s) + 1; while (i < STEPS.length - 1 && skip(STEPS[i])) i++; return STEPS[Math.min(i, STEPS.length - 1)]; };
   const prev = s => { let i = STEPS.indexOf(s) - 1; while (i > 0 && skip(STEPS[i])) i--; return STEPS[Math.max(i, 0)]; };
   function hasDeals() { F().render(); return !$("est-deals").hidden && !!$("est-deals").textContent.trim(); }
@@ -65,7 +66,7 @@
     const it = item(); if (!it) return "";
     const d = F().days(), p = F().priceOf(it, d);
     const E = F().est, when = E.mode === "dates" && E.start ? ` · ${R.esc(R.whenOf(E.start, E.startTime))} → ${R.esc(R.whenOf(E.end, E.endTime))}` : "";
-    return `${R.esc(it.name)} · ${R.esc(R.lenName(d))}${when} · <b>${fmt(p.total)}</b>`;
+    return `${R.esc(E.model ? `${E.model} (${it.name})` : it.name)} · ${R.esc(R.lenName(d))}${when} · <b>${fmt(p.total)}</b>`;
   }
 
   function draw() {
@@ -112,6 +113,16 @@
         : `<div class="flow-len">${[[1, t("1 day", "1 día")], [3, t("3 days", "3 días")], [5, t("5 days", "5 días")], [7, t("1 week", "1 semana")], [14, t("2 weeks", "2 semanas")], [28, t("4 weeks", "4 semanas")]].map(([n, l]) => `<button type="button" class="flow-chip${R.cleanDays(E.days) === n ? " on" : ""}" data-len="${n}">${l}</button>`).join("")}</div>`}`;
       if (byDates) { F().fillTimes($("f-stime"), E.start, "startTime"); F().fillTimes($("f-etime"), E.end, "endTime"); }
       closedNote();
+    } else if (cur === "model") {
+      const it = item(), st = R.settingsOf(E.view), show = st.autoFull !== false, d = F().days(), from = F().start();
+      H(t("Which model would you like?", "¿Qué modelo prefiere?"), `${it.name} · ` + (E.mode === "dates" ? t("availability for your dates.", "disponibilidad para sus fechas.") : t(`availability for ${R.lenName(d)} from ${R.niceDate(from)}.`, `disponibilidad por ${d} días desde ${R.niceDate(from)}.`)));
+      main.innerHTML = `<div class="flow-boxes">${models().map(m => {
+        const left = show ? R.modelFree(st, it.name, m.name, from, d) : null, none = left !== null && left <= 0;
+        return `<button type="button" class="fbox fmodel${E.model === m.name ? " on" : ""}" data-model="${R.esc(m.name)}" data-no-tr><span class="fbox-ico" aria-hidden="true">🚙</span><span class="fbox-txt"><b>${R.esc(m.name)}</b><small>${R.esc(F().specLine(m))}${m.note ? ` · ${R.esc(m.note)}` : ""}</small>${F().availWord(left)}${none ? `<small>${t("You can still ask: we'll check, or offer the closest match.", "Aún puede pedirlo: revisamos u ofrecemos lo más parecido.")}</small>` : ""}</span><span class="fbox-go" aria-hidden="true">→</span></button>`;
+      }).join("")}
+        ${bigBox("nopref", "👍", t("No preference", "Sin preferencia"), t(`Any ${it.name}`, `Cualquier ${it.name}`), !E.model)}</div>
+        <p class="flow-avnote">${R.esc(F().AVAIL_NOTE())}</p>`;
+      $("flow-next").hidden = true;
     } else if (cur === "deals") {
       H(t("Any discounts?", "¿Algún descuento?"), t("Pick the one that saves you the most. Discounts don't combine.", "Elija el que más le ahorre. Los descuentos no se combinan."));
       main.innerHTML = ""; main.appendChild(borrow("est-deals")); $("est-deals").hidden = false;
@@ -122,6 +133,7 @@
       const facts = [
         R.hasFees(st) ? t("Taxes and fees are already in the total above. Nothing is added at the counter for them.", "Los impuestos y cargos ya están en el total. No se agregan en el mostrador.") : "",
         t("No mileage fee.", "Sin cargo por millaje."),
+        F().AVAIL_NOTE(),
         t(`Free shuttle within ${Number(st.shuttleMiles) || 15} miles: call us to arrange it.`, `Transporte gratis dentro de ${Number(st.shuttleMiles) || 15} millas: llámenos para coordinarlo.`),
         R.priceNoticeOf ? (R.priceNoticeOf(st, es() ? "es" : "en") || "") : "",
       ].filter(Boolean);
@@ -155,8 +167,10 @@
       if (k === "compare") { close(); F().openPrices("estimate"); setTimeout(() => { const v = $("est-veh"); if (v) v.click(); }, 350); return; }
       if (k === "dates") { if (E.mode !== "dates") { E.mode = "dates"; if (!E.start || E.start < F().todayIso()) E.start = F().addIso(F().todayIso(), 1); E.end = F().addIso(E.start, R.cleanDays(E.days)); F().fixDates(); } F().render(); draw(); return; }
       if (k === "days") { E.mode = "days"; F().render(); draw(); return; }
+      if (k === "nopref") { E.model = ""; F().render(); go(next("model")); return; }
     }
-    const v = e.target.closest("[data-veh]"); if (v && !v.disabled) { E.itemId = v.dataset.veh; F().render(); go("when"); return; }
+    const md = e.target.closest("[data-model]"); if (md) { E.model = md.dataset.model; F().render(); go(next("model")); return; }
+    const v = e.target.closest("[data-veh]"); if (v && !v.disabled) { if (E.itemId !== v.dataset.veh) E.model = ""; E.itemId = v.dataset.veh; F().render(); go("when"); return; }
     const l = e.target.closest("[data-len]"); if (l) { E.mode = "days"; E.days = Number(l.dataset.len); F().render(); draw(); }
   }
   function onChange(e) {

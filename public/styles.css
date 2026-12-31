@@ -1455,3 +1455,27 @@ html.decor-windy .decor-hang span { animation-duration: 1.4s; }
 
 /* Pick-up and return times under the dates */
 #est-dates-wrap, .flow-dates { grid-template-columns: 1fr 1fr; }
+
+/* Staff → Fleet: models in each group */
+.fleet-grp { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+.fm-list { display: grid; gap: 6px; margin: 8px 0; }
+.fm-row { display: grid; grid-template-columns: minmax(140px, 1.4fr) 90px 70px 100px 100px minmax(160px, 2fr) auto; gap: 6px; align-items: center; }
+.fm-row input { min-width: 0; }
+.fleet-row input[readonly] { background: var(--line); }
+@media (max-width: 900px) { .fm-row { grid-template-columns: 1fr 1fr 1fr; } .fm-note { grid-column: 1 / -2; } }
+
+/* Models on the vehicle cards and in the pop-up */
+.vcard-mlist { display: grid; gap: 6px; margin: 2px 0 4px; }
+.vcard-mh { margin: 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.m-chip { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; text-align: left; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.m-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
+.m-chip b { font-size: 15px; } .m-chip small { grid-column: 1; color: var(--muted); font-size: 12px; }
+.m-chip .m-av { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.m-av { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 3px 8px; white-space: nowrap; justify-self: start; }
+.m-av.ok { background: #e6f6ec; color: #13703b; } .m-av.none { background: #fde8e8; color: #b42318; }
+.vcard-mnote, .flow-avnote { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.flow-avnote { margin-top: 12px; font-size: 13px; }
+.fmodel .m-av { margin-top: 4px; }
+.m-chip { grid-template-columns: 1fr; gap: 2px; }
+.m-chip .m-av { grid-column: 1; grid-row: auto; margin-top: 3px; }
+.fleet-avnote { margin: 10px 0 0; font-size: 14px; color: var(--muted); }

@@ -931,6 +931,10 @@ function cleanSite(input, version) {
     businessName: str(s.businessName, 100), tagline: str(s.tagline, 120), phone: str(s.phone, 40),
     email: str(s.email, 120), address: str(s.address, 300), hours: str(s.hours, 400), closedDates: str(s.closedDates, 1000),
     // Fleet calendar: how many of each vehicle the store owns (by name), and whether the website says when one is fully reserved.
+    // Models in each vehicle group, with how many and what you get (Staff → Fleet → How many you own).
+    models: Object.fromEntries(Object.entries(s.models && typeof s.models === "object" ? s.models : {}).slice(0, 60).map(([k, list]) => [Rates.fleetKey(str(k, 80)),
+      (Array.isArray(list) ? list : []).slice(0, 12).map(m => ({ name: str(m && m.name, 40), n: Math.max(0, Math.min(99, Math.round(Number(m && m.n) || 0))),
+        seats: Math.max(0, Math.min(15, Math.round(Number(m && m.seats) || 0))), drive: str(m && m.drive, 24), fuel: str(m && m.fuel, 24), note: str(m && m.note, 100) })).filter(m => m.name)]).filter(([k, l]) => k && l.length)),
     fleet: Object.fromEntries(Object.entries(s.fleet && typeof s.fleet === "object" ? s.fleet : {}).slice(0, 60).map(([k, v]) => [Rates.fleetKey(str(k, 80)), Math.round(Number(v))]).filter(([k, v]) => k && v > 0 && v < 1000)),
     autoFull: s.autoFull !== false && s.autoFull !== "false",
     look: s.look === "classic" ? "classic" : "toyota",
@@ -948,7 +952,7 @@ function cleanSite(input, version) {
     fleetHolds: (Array.isArray(s.fleetHolds) ? s.fleetHolds : []).slice(0, 800).map(h => {
       const from = /^\d{4}-\d{2}-\d{2}$/.test(String(h && h.from)) ? h.from : "", to0 = /^\d{4}-\d{2}-\d{2}$/.test(String(h && h.to)) ? h.to : "";
       return { id: /^[a-z0-9]{4,16}$/.test(String(h && h.id)) ? h.id : crypto.randomBytes(5).toString("hex"), name: str(h && h.name, 80), n: Math.max(1, Math.min(999, Math.round(Number(h && h.n) || 1))),
-        from, to: to0 && to0 > from ? to0 : (from ? Rates.addDaysIso(from, 1) : ""), note: str(h && h.note, 100), ...(h && h.imp === true ? { imp: true } : {}) };
+        from, to: to0 && to0 > from ? to0 : (from ? Rates.addDaysIso(from, 1) : ""), note: str(h && h.note, 100), ...(h && h.imp === true ? { imp: true } : {}), ...(h && str(h.model, 40) ? { model: str(h.model, 40) } : {}) };
     }).filter(h => h.name && h.from && h.to >= Rates.addDaysIso(Rates.storeNow().iso, -30)),
     mapUrl: /^https:\/\//.test(str(s.mapUrl, 500)) ? str(s.mapUrl, 500) : "",
     weeklyDiscount: num(s.weeklyDiscount, 0, 100), fuelPerGallon: num(s.fuelPerGallon, 0, 1000),
@@ -1081,7 +1085,8 @@ const freeNow = () => Rates.freeToday(requests, Rates.settingsOf(site));
 const weather = require("./src/weather").createWeather();
 if (process.env.WEATHER !== "0") weather.start();
 function publicSite(s, forDesk) {
-  const a = availNow(), settings = Object.assign({}, s.settings, { fullDates: a.full, lastDates: a.last, trackedFleet: a.tracked, freeNow: freeNow(), busyDays: busyNow() });
+  const a = availNow(), settings = Object.assign({}, s.settings, { fullDates: a.full, lastDates: a.last, trackedFleet: a.tracked, freeNow: freeNow(), busyDays: busyNow(),
+    ...(s.settings && s.settings.models && Object.keys(s.settings.models).length ? { modelLeft: Rates.modelLeft(requests, Rates.settingsOf(s), Rates.storeNow().iso, 180) } : {}) });
   { const w = weather.current(); if (w && settings.decor !== "off" && settings.liveWeather !== false) settings.weatherNow = { kind: w.kind, windy: w.windy, mph: w.mph }; }
   settings.promos = Rates.promosOf(settings).filter(p => !["paused", "ended"].includes(Rates.promoState(p)));
   delete settings.fleetHolds; delete settings.dayMarks; // staff notes stay off the website; the result is in fullDates/lastDates

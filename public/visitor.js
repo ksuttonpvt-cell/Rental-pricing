@@ -22,7 +22,7 @@
   const QUICK = [[1, "1 day"], [2, "2 days"], [3, "3 days"], [7, "1 week"], [14, "2 weeks"], [21, "3 weeks"]];
   // promoSel: the special the visitor picked (undefined = the best one for their days, "" = none);
   // groupSel: their group discount (military, students...), "" = none.
-  const est = { view: null, itemId: "", mode: "days", days: 3, start: "", end: "", startTime: "", endTime: "", clamped: false, promoSel: undefined, groupSel: "" };
+  const est = { view: null, itemId: "", mode: "days", days: 3, start: "", end: "", startTime: "", endTime: "", model: "", clamped: false, promoSel: undefined, groupSel: "" };
   const estDays = () => est.mode === "dates" ? R.daysBetween(est.start, est.end) : R.cleanDays(est.days);
   // With dates picked, date pricing (holidays) applies from the pick-up day.
   const estStart = () => est.mode === "dates" ? est.start : R.daysStart(); // by days: from tomorrow
@@ -48,11 +48,27 @@
   const promoName = p => isEs() && p.nameEs ? p.nameEs : p.name;
   const promoText = p => isEs() && p.textEs ? p.textEs : p.text;
   const promoEnds = p => R.promoEnds(p, isEs() ? "es" : "en") || (isEs() ? "Por tiempo limitado" : "Limited time");
+  /* Models on a vehicle card (Staff → Fleet → How many you own): what you get, and how many are free today. */
+  const AVAIL_NOTE = () => isEs() ? "La disponibilidad cambia durante el día y no está garantizada: el vehículo se aparta solo cuando confirmamos su renta." : "Availability changes during the day and isn't guaranteed: a vehicle is only held for you once we confirm your rental.";
+  const specLine = m => [m.seats ? (isEs() ? `${m.seats} asientos` : `${m.seats} seats`) : "", m.drive, m.fuel].filter(Boolean).join(" · ");
+  function availWord(left) {
+    if (left === null || left === undefined) return "";
+    return left <= 0 ? `<span class="m-av none">${isEs() ? "Sin disponibilidad" : "None available"}</span>` : `<span class="m-av ok">${left} ${isEs() ? (left === 1 ? "disponible" : "disponibles") : "available"}</span>`;
+  }
+  function modelsHtml(st, it) {
+    const list = R.modelsOf(st, it.name); if (!list.length) return "";
+    const today = R.storeNow().iso, show = !PREVIEW_PAGE && st.autoFull !== false;
+    return `<div class="vcard-mlist"><p class="vcard-mh">${isEs() ? "Modelos en este grupo (hoy)" : "Models in this group (today)"}</p>${list.map(m => {
+      const left = show ? R.modelFree(st, it.name, m.name, today, 1) : null;
+      return `<button type="button" class="m-chip" data-item="${R.esc(it.id)}" data-model-pick="${R.esc(m.name)}" data-no-tr><b>${R.esc(m.name)}</b><small>${R.esc(specLine(m))}${m.note ? ` · ${R.esc(m.note)}` : ""}</small>${availWord(left)}</button>`;
+    }).join("")}</div>`;
+  }
   function estRows() {
     if (!est.view) return [];
     const f = R.findItem(est.view, est.itemId); if (!f) return [];
     const days = estDays();
-    return [{ n: 1, id: "est", item: f.item, section: f.section, model: "", days, mode: est.mode, start: est.start, end: est.end, ...(est.mode === "dates" ? { startTime: est.startTime, endTime: est.endTime } : {}), p: priceOf(f.item, days) }];
+    const ml = R.modelsOf(R.settingsOf(est.view), f.item.name), model = ml.some(m => m.name === est.model) ? est.model : "";
+    return [{ n: 1, id: "est", item: f.item, section: f.section, model, days, mode: est.mode, start: est.start, end: est.end, ...(est.mode === "dates" ? { startTime: est.startTime, endTime: est.endTime } : {}), p: priceOf(f.item, days) }];
   }
   /* "Specials and discounts" in the estimate: the visitor picks one (or a special plus a group discount
      when Staff allows both). Picking a package sets the rental to its length. */
@@ -545,7 +561,7 @@
               ${photo ? `<img class="vcard-photo" src="${R.esc(photo)}" alt="${R.esc(it.name)}" loading="lazy">` : ""}
               <div class="vcard-body">
                 <h3>${R.esc(it.name)}</h3>
-                ${it.detail ? `<p class="vcard-models">${R.esc(it.detail)}</p>` : ""}
+                ${modelsHtml(st, it) || (it.detail ? `<p class="vcard-models">${R.esc(it.detail)}</p>` : "")}
                 ${seasonTag}
                 <div class="vcard-prices">
                   <div>${promo || (season && season.pct < 0) ? `<s class="vcard-was money">${R.fmt(r.daily)}</s> ` : ""}<span class="vcard-day money">${R.fmt(pDay)}</span><span class="unit">/day</span></div>
@@ -556,7 +572,7 @@
               </div>
               ${booked ? `<div class="vcard-booked">${bookedHtml(st, "btn", it)}</div>` : `<button class="btn primary price-btn" data-quote="${R.esc(it.id)}">Price this</button>`}
             </article>`;
-          }).join("")}</div>${items.some(it => !R.isBookedUp(st, it) && R.dayStatus(st, it, R.storeNow().iso)) ? availKey() : ""}`;
+          }).join("")}</div>${items.some(it => R.modelsOf(st, it.name).length) ? `<p class="fleet-avnote">ⓘ ${R.esc(AVAIL_NOTE())}</p>` : ""}${items.some(it => !R.isBookedUp(st, it) && R.dayStatus(st, it, R.storeNow().iso)) ? availKey() : ""}`;
       }
       const heading = content && content.pricingTitle && sec === sections.find(x => (x.items || []).length) ? content.pricingTitle : sec.title;
       el.innerHTML = `<div class="section-head"><h2>${R.esc(heading)}</h2>${sec.note ? `<p>${R.esc(String(sec.note).split("{discount}").join(String(Number(st.weeklyDiscount) || 0)))}</p>` : ""}</div>${body}`;
@@ -574,6 +590,11 @@
     mount.querySelectorAll("[data-quote-from]").forEach(b => b.addEventListener("click", () => {
       builder.quoteDates(b.dataset.quoteFrom, b.dataset.from, R.addDaysIso(b.dataset.from, 3));
       $("estimate").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }));
+    // A model on a card: price that vehicle with that model as their choice, in the step-by-step pop-up.
+    mount.querySelectorAll("[data-model-pick]").forEach(b => b.addEventListener("click", () => {
+      est.itemId = b.dataset.item; est.model = b.dataset.modelPick; estRender();
+      if (window.Flow) window.Flow.open({ at: "when" }); else $("estimate").scrollIntoView({ block: "start" });
     }));
     mount.querySelectorAll("[data-card-quote]").forEach(card => card.addEventListener("click", e => {
       if (e.target.closest("a, button, input, select, summary")) return;
@@ -769,7 +790,7 @@
       const rows = builder.rows();
       const res = await fetch("/api/requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
         callback: true, name, phone, bestTime: $("cb-time").value, source: slug || "", company: $("cb-company").value, lang: window.SiteLang === "es" ? "es" : "en",
-        options: rows.map(r => ({ itemId: r.item.id, mode: r.mode, days: r.days, start: r.start, end: r.end, startTime: r.startTime || "", endTime: r.endTime || "", promoId: r.p.promo || "", groupId: r.p.group || "" })),
+        options: rows.map(r => ({ itemId: r.item.id, model: r.model || "", mode: r.mode, days: r.days, start: r.start, end: r.end, startTime: r.startTime || "", endTime: r.endTime || "", promoId: r.p.promo || "", groupId: r.p.group || "" })),
       }) });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "failed");
       out.className = "note-ok"; out.textContent = `Thanks, ${name.split(" ")[0]}! We'll call you${$("cb-time").value !== "anytime" ? " in the " + $("cb-time").value : " soon"}.`;
@@ -916,7 +937,7 @@
   // For the step-by-step request pop-up (flow.js) and the decorations (decor.js).
   window.RentFlow = {
     get site() { return site; }, est, slug, render: estRender, rows: estRows, days: estDays, start: estStart, priceOf, photo: it => photoFor(it),
-    fixDates, todayIso, addIso, fillTimes, step, svg, setKind, needDate, openPrices,
+    fixDates, todayIso, addIso, fillTimes, specLine, availWord, AVAIL_NOTE, step, svg, setKind, needDate, openPrices,
     prepForm(ready) { $("req-form").hidden = false; needDate(); step("form"); if (ready) $("r-ready").checked = true; else $("req-form").querySelector('input[value="quote"]').checked = true; setKind(); },
   };
   // The prices usually come inside the page (see server.js); otherwise ask the server for them.

@@ -281,7 +281,17 @@
     const imp = (st.fleetHolds || []).filter(h => h.imp);
     $("imp-last").textContent = imp.length ? `Last upload: ${imp.length} reservation${imp.length === 1 ? "" : "s"} counted (${imp[0].note || "uploaded file"}).` : "";
     // Fleet counts
-    $("fleet-form").innerHTML = names.map(n => `<label class="fleet-row"><span>${R.esc(n)}</span><input type="number" min="0" max="999" step="1" inputmode="numeric" data-fleet="${R.esc(R.fleetKey(n))}" value="${Number(fleet[R.fleetKey(n)]) || ""}" placeholder="—"></label>`).join("");
+    // Each group, and the models in it: how many of each and what you get (seats, drive, fuel).
+    const items = R.allItems(R.pageView(site, "")).map(x => x.item);
+    $("fleet-form").innerHTML = names.map(n => {
+      const key = R.fleetKey(n), saved = (st.models || {})[key];
+      const it = items.find(i => i.name === n), listed = String((it && it.detail) || "").split(/,|\/|&| and /i).map(w => w.trim()).filter(w => w.length > 1 && w.length < 40);
+      const list = saved && saved.length ? saved : listed.map(name => Object.assign({ name, n: "" }, MODEL_SPECS[name.toLowerCase()] || {}));
+      return `<div class="fleet-grp"><label class="fleet-row"><span>${R.esc(n)}</span><input type="number" min="0" max="999" step="1" inputmode="numeric" data-fleet="${R.esc(key)}" value="${Number(fleet[key]) || ""}" placeholder="—"></label>
+        <div class="fm-list" data-models="${R.esc(key)}">${list.map(modelRow).join("")}</div>
+        <button type="button" class="btn small ghost" data-add-model="${R.esc(key)}">+ Add a model</button></div>`;
+    }).join("");
+    sumModels();
     $("fleet-auto").checked = st.autoFull !== false;
     // Block-out form and list
     const keep = $("hold-name").value;
@@ -460,7 +470,7 @@
       // Open agreements: the car is out until it's checked in, even past its return date.
       if (open && (!to || to <= today)) { if (!to) noReturn++; else overdue++; to = R.addDaysIso(today, 1); }
       if (!to || to <= from) to = R.addDaysIso(from, 1);
-      const name = imp.map[keyOf(r[+vi])]; return name ? { name, from, to } : null;
+      const name = imp.map[keyOf(r[+vi])]; return name ? { name, from, to, model: modelOf(r[+vi]) || String(r[+vi] || "").trim().slice(0, 40) } : null;
     }).filter(h => h && h.to > today) : [];
     const bad = vi !== "" && fi !== "" ? rows.filter(r => !csvDate(r[+fi])).length : 0;
     $("imp-sum").textContent = vi === "" || fi === "" ? "Pick the vehicle and pick-up date columns."
@@ -493,7 +503,7 @@
     if (!imp || !imp.ready.length) return;
     const note = `Uploaded ${R.niceDate(R.storeNow().iso)} from ${imp.file}`.slice(0, 100);
     const kept = (R.settingsOf(site).fleetHolds || []).filter(h => !h.imp);
-    const added = imp.ready.slice(0, 800 - kept.length).map(h => ({ id: Math.random().toString(36).slice(2, 10), name: h.name, n: 1, from: h.from, to: h.to, note, imp: true }));
+    const added = imp.ready.slice(0, 800 - kept.length).map(h => ({ id: Math.random().toString(36).slice(2, 10), name: h.name, n: 1, from: h.from, to: h.to, note, imp: true, ...(h.model ? { model: h.model } : {}) }));
     try {
       await saveSite(Object.assign({}, site, { settings: Object.assign({}, site.settings, { fleetHolds: [...kept, ...added] }) }));
       say($("imp-out"), `Done. ${added.length} reservation${added.length === 1 ? "" : "s"} from the file are now counted.`, true);
@@ -508,9 +518,44 @@
     $("show-done").checked = false; document.querySelector('.sb-nav [data-tab="requests"]').click();
     setTimeout(() => { const c = document.querySelector(`#req-list [data-id="${CSS.escape(b.dataset.openReq)}"]`); if (c) { c.scrollIntoView({ block: "start", behavior: "smooth" }); c.classList.add("flash"); } }, 400);
   });
+  // Usual specs for Toyota models (filled in when a model is added; change them to match your cars).
+  const MODEL_SPECS = { corolla: { seats: 5, drive: "FWD", fuel: "Gas" }, camry: { seats: 5, drive: "FWD", fuel: "Hybrid" }, prius: { seats: 5, drive: "FWD", fuel: "Hybrid" },
+    "corolla cross": { seats: 5, drive: "AWD", fuel: "Gas" }, rav4: { seats: 5, drive: "AWD", fuel: "Gas" }, "c-hr": { seats: 5, drive: "FWD", fuel: "Gas" }, bz4x: { seats: 5, drive: "AWD", fuel: "Electric" },
+    tacoma: { seats: 5, drive: "4x4", fuel: "Gas" }, "4runner": { seats: 5, drive: "4x4", fuel: "Gas" }, highlander: { seats: 8, drive: "AWD", fuel: "Gas" }, "grand highlander": { seats: 8, drive: "AWD", fuel: "Gas" },
+    sienna: { seats: 8, drive: "AWD", fuel: "Hybrid" }, sequoia: { seats: 7, drive: "4x4", fuel: "Hybrid" }, tundra: { seats: 5, drive: "4x4", fuel: "Gas" } };
+  const modelRow = m => `<div class="fm-row"><input class="fm-name" maxlength="40" placeholder="Model, e.g. Highlander" value="${R.esc(m.name || "")}" aria-label="Model">
+    <input class="fm-n" type="number" min="0" max="99" inputmode="numeric" placeholder="How many" value="${Number(m.n) || ""}" aria-label="How many you own">
+    <input class="fm-seats" type="number" min="0" max="15" inputmode="numeric" placeholder="Seats" value="${Number(m.seats) || ""}" aria-label="Seats">
+    <input class="fm-drive" maxlength="24" placeholder="AWD, 4x4…" value="${R.esc(m.drive || "")}" aria-label="Drive">
+    <input class="fm-fuel" maxlength="24" placeholder="Gas, Hybrid…" value="${R.esc(m.fuel || "")}" aria-label="Fuel">
+    <input class="fm-note" maxlength="100" placeholder="Good to know (optional), e.g. 3rd row, tow package" value="${R.esc(m.note || "")}" aria-label="Good to know">
+    <button type="button" class="btn small ghost fm-x" aria-label="Remove this model">✕</button></div>`;
+  // The group's count is the models added up, once any model has a number.
+  function sumModels() {
+    document.querySelectorAll("#fleet-form .fleet-grp").forEach(g => {
+      const ns = [...g.querySelectorAll(".fm-n")].map(i => Math.round(Number(i.value)) || 0), sum = ns.reduce((a, b) => a + b, 0), inp = g.querySelector("[data-fleet]");
+      if (sum > 0) { inp.value = String(sum); inp.readOnly = true; inp.title = "Added up from the models below"; } else { inp.readOnly = false; inp.title = ""; }
+    });
+  }
+  $("fleet-form").addEventListener("input", e => { if (e.target.closest(".fm-row")) sumModels(); });
+  $("fleet-form").addEventListener("change", e => {
+    const nm = e.target.closest(".fm-name"); if (!nm) return;
+    const row = nm.closest(".fm-row"), sp = MODEL_SPECS[nm.value.trim().toLowerCase()]; if (!sp) return;
+    [["fm-seats", sp.seats], ["fm-drive", sp.drive], ["fm-fuel", sp.fuel]].forEach(([c, v]) => { const i = row.querySelector("." + c); if (!i.value) i.value = v; });
+  });
+  $("fleet-form").addEventListener("click", e => {
+    const add = e.target.closest("[data-add-model]"); if (add) { add.previousElementSibling.insertAdjacentHTML("beforeend", modelRow({})); add.previousElementSibling.lastElementChild.querySelector(".fm-name").focus(); return; }
+    const x = e.target.closest(".fm-x"); if (x) { x.closest(".fm-row").remove(); sumModels(); }
+  });
   $("fleet-save").addEventListener("click", async () => {
+    sumModels();
+    const models = {}; $("fleet-form").querySelectorAll("[data-models]").forEach(l => {
+      const list = [...l.querySelectorAll(".fm-row")].map(r => ({ name: r.querySelector(".fm-name").value.trim(), n: Math.round(Number(r.querySelector(".fm-n").value)) || 0,
+        seats: Math.round(Number(r.querySelector(".fm-seats").value)) || 0, drive: r.querySelector(".fm-drive").value.trim(), fuel: r.querySelector(".fm-fuel").value.trim(), note: r.querySelector(".fm-note").value.trim() })).filter(m => m.name);
+      if (list.length) models[l.dataset.models] = list;
+    });
     const fleet = {}; $("fleet-form").querySelectorAll("[data-fleet]").forEach(i => { const n = Math.round(Number(i.value)); if (n > 0) fleet[i.dataset.fleet] = n; });
-    try { await saveSite(Object.assign({}, site, { settings: Object.assign({}, site.settings, { fleet, autoFull: $("fleet-auto").checked }) })); say($("fleet-out"), "Saved.", true); drawCalendar(); }
+    try { await saveSite(Object.assign({}, site, { settings: Object.assign({}, site.settings, { fleet, models, autoFull: $("fleet-auto").checked }) })); say($("fleet-out"), "Saved.", true); drawCalendar(); }
     catch (err) { say($("fleet-out"), err.message); }
   });
   // Which vehicle a reservation holds (for the Calendar): the main price list's vehicles.

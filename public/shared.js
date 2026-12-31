@@ -986,6 +986,39 @@
   // { "compacts & sedans": { "2026-12-28": [request, ...] } } for the days from `from` (YYYY-MM-DD).
   // holds: vehicles blocked out by hand in the Calendar (booked in another system, in the shop...):
   // [{ name, n, from, to, note }], out from `from` up to (not including) `to`.
+  /* Models in each vehicle group (Staff → Fleet → "How many you own"): settings.models =
+     { "<group fleetKey>": [{ name: "Highlander", n: 3, seats: 8, drive: "AWD", fuel: "Hybrid", note: "" }] }. */
+  const modelKey = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const modelsOf = (st, groupName) => ((st && st.models) || {})[fleetKey(groupName)] || [];
+  // Which model a reservation or block-out holds ("" = not chosen: it counts against the group only).
+  const modelOfUse = (x, list) => { const m = modelKey(x.hold ? x.model : (x.resModel || (((x.options || [])[0] || {}).model) || "")); const hit = m && list.find(e => modelKey(e.name) === m || m.includes(modelKey(e.name))); return hit ? hit.name : ""; };
+  /* Cars left of each model, per day: the model's own count minus what's booked for that model, but
+     never more than the whole group has left. Only days with fewer than all of them free are listed. */
+  function modelLeft(requests, st, from, days, today = storeNow().iso) {
+    const fleet = fleetOf(st), marks = marksOf(st), use = fleetUse(requests, from, days, today, st && st.fleetHolds), out = {};
+    for (const [group, list] of Object.entries((st && st.models) || {})) {
+      if (!Array.isArray(list) || !list.length) continue;
+      const own = Number(fleet[group]) || list.reduce((s, m) => s + (Number(m.n) || 0), 0), row = {};
+      for (let i = 0, d = from; i < days; i++, d = addDaysIso(d, 1)) {
+        const booked = (use[group] || {})[d] || [], mark = (marks[group] || {})[d];
+        const groupLeft = mark === "full" ? 0 : Math.max(0, own - booked.length);
+        for (const m of list) {
+          const n = Number(m.n) || 0; if (!n) continue;
+          const left = Math.max(0, Math.min(n - booked.filter(x => modelOfUse(x, list) === m.name).length, groupLeft));
+          if (left < n) ((row[m.name] = row[m.name] || {})[d] = left);
+        }
+      }
+      if (Object.keys(row).length) out[group] = row;
+    }
+    return out;
+  }
+  // How many of a model are free for a whole rental (the fewest on any of its days).
+  function modelFree(st, groupName, model, start, nDays) {
+    const m = modelsOf(st, groupName).find(e => e.name === model); if (!m || !(Number(m.n) > 0)) return null;
+    const row = (((st && st.modelLeft) || {})[fleetKey(groupName)] || {})[model] || {};
+    let left = Number(m.n); for (let i = 0, d = start; i < Math.max(1, nDays); i++, d = addDaysIso(d, 1)) if (d in row) left = Math.min(left, row[d]);
+    return left;
+  }
   function fleetUse(requests, from, days, today = storeNow().iso, holds = []) {
     const to = addDaysIso(from, days), use = {};
     const add = (name, d, x) => ((use[name] = use[name] || {})[d] = use[name][d] || []).push(x);
@@ -998,7 +1031,7 @@
       const name = fleetKey(h.name), n = Math.max(1, Math.min(999, Math.round(Number(h.n) || 1)));
       if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(String(h.from || ""))) continue;
       const end = h.to && h.to > h.from ? h.to : addDaysIso(h.from, 1);
-      for (let d = h.from > from ? h.from : from, i = 0; d < end && d < to && i < 400; d = addDaysIso(d, 1), i++) for (let k = 0; k < n; k++) add(name, d, { hold: true, name: h.note || "Blocked out", id: h.id });
+      for (let d = h.from > from ? h.from : from, i = 0; d < end && d < to && i < 400; d = addDaysIso(d, 1), i++) for (let k = 0; k < n; k++) add(name, d, { hold: true, name: h.note || "Blocked out", id: h.id, model: h.model || "" });
     }
     return use;
   }
@@ -1160,7 +1193,7 @@
       if (!(navigator.sendBeacon && navigator.sendBeacon("/api/usage/step", body))) fetch("/api/usage/step", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
     } catch {}
   }
-  const api = { timeName, timeSlots, whenOf, HEARD, heardLabel, surgeOf, surgePct, busyShare, promoForAll, daysStart, seasonOn, priceNoticeOf, dealerUrlOf, DEALER_URL, groupsOf, groupDisc, promosFit, promoApplies, promosOf, promoState, promoDaily, promoDeal, promoEnds, promosOn, promoFor, freeToday, stampOf, bannerLinkOf, bannerHtml, eventOf, dateHours, marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, trackVisit, arrivalTags, marketingTag, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { modelKey, modelsOf, modelLeft, modelFree, timeName, timeSlots, whenOf, HEARD, heardLabel, surgeOf, surgePct, busyShare, promoForAll, daysStart, seasonOn, priceNoticeOf, dealerUrlOf, DEALER_URL, groupsOf, groupDisc, promosFit, promoApplies, promosOf, promoState, promoDaily, promoDeal, promoEnds, promosOn, promoFor, freeToday, stampOf, bannerLinkOf, bannerHtml, eventOf, dateHours, marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, trackVisit, arrivalTags, marketingTag, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);
