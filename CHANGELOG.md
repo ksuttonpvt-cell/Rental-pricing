@@ -2,6 +2,12 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 5.0.0 (Dec 31, 2026)
+- Staff → Vehicle codes: generate rental tags using the preferred short format (model + color
+  + 2-digit model year + last 4 VIN digits) or the original last-8 VIN format. Includes Corwin
+  model/color codes, Land Cruiser and Heritage Blue/Grayscape, custom codes, VIN validation
+  and one-tap copying. No VINs or inventory changes are saved.
+
 ## 4.3.1 (Dec 31, 2026)
 Bug fixes from a full review of today's updates:
 - Pick-up/return times said "Closed that day" everywhere if the store hours couldn't be read.

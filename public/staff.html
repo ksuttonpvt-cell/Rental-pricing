@@ -26,6 +26,7 @@
     <button type="button" role="tab" data-tab="quotes" aria-selected="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span>Quotes</span></button>
     <button type="button" role="tab" data-tab="requests" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H5l-1 4z"/></svg><span>Requests</span><span class="badge" id="req-badge" hidden></span></button>
     <button type="button" role="tab" data-tab="calendar" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Calendar</span></button>
+    <button type="button" role="tab" data-tab="vehiclecodes" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h9l7 7-9 9-7-7z"/><circle cx="8.5" cy="8.5" r="1"/><path d="m13 15 3-3"/></svg><span>Vehicle codes</span></button>
     <button type="button" role="tab" data-tab="pricecheck" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg><span>Price check</span></button>
     <button type="button" role="tab" data-tab="credit" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14h3M8 17h6"/></svg><span>Weekly credit</span></button>
     <button type="button" role="tab" data-tab="report" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg><span>Partner report</span></button>
@@ -234,6 +235,113 @@
     <div class="actions"><button class="btn small primary" type="button" id="fleet-save">Save</button><span id="fleet-out" role="status"></span></div>
     <h3 style="margin-top:22px">Coming up</h3>
     <div id="cal-list"></div>
+  </section>
+
+  <!-- Vehicle codes: a client-side tool for staff rental tags. -->
+  <section data-panel="vehiclecodes" class="panel" hidden>
+    <h2>Vehicle code generator</h2>
+    <p class="intro">Build a rental tag with the model, exterior color, model year and last 4 VIN digits. Use the original last-8 format for existing tags. This tool does not change fleet inventory or save VINs.</p>
+    <form id="vc-form" class="quote" autocomplete="off" novalidate>
+      <div>
+        <div class="field">
+          <label for="vc-format">Code format</label>
+          <select id="vc-format">
+            <option value="short">Short — year + last 4 VIN digits (preferred)</option>
+            <option value="original">Original — last 8 VIN characters</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="vc-model">Toyota model</label>
+          <select id="vc-model">
+            <option value="">Choose a model</option>
+            <option value="4R">4Runner — 4R</option>
+            <option value="4RH">4Runner Hybrid — 4RH</option>
+            <option value="TAC">Tacoma — TAC</option>
+            <option value="TACH">Tacoma Hybrid — TACH</option>
+            <option value="TUN">Tundra — TUN</option>
+            <option value="HIG">Highlander — HIG</option>
+            <option value="RAVH">RAV4 Hybrid — RAVH</option>
+            <option value="RAVP">RAV4 Plug-in Hybrid — RAVP</option>
+            <option value="COR">Corolla — COR</option>
+            <option value="CORH">Corolla Hybrid — CORH</option>
+            <option value="CC">Corolla Cross — CC</option>
+            <option value="CAMH">Camry Hybrid — CAMH</option>
+            <option value="SIEH">Sienna Hybrid — SIEH</option>
+            <option value="BZ">bZ — BZ</option>
+            <option value="BZW">bZ Woodland — BZW</option>
+            <option value="CHR">C-HR — CHR</option>
+            <option value="LCR">Land Cruiser — LCR</option>
+            <option value="PRIP">Prius Prime (previous fleet) — PRIP</option>
+            <option value="custom">Other model code…</option>
+          </select>
+        </div>
+        <div class="field" id="vc-model-custom-wrap" hidden>
+          <label for="vc-model-custom">Custom model code</label>
+          <input id="vc-model-custom" maxlength="8" autocapitalize="characters" spellcheck="false" placeholder="e.g. LCR">
+        </div>
+        <div class="field">
+          <label for="vc-color">Exterior color</label>
+          <select id="vc-color">
+            <option value="">Choose a color</option>
+            <option value="BK">Black — BK</option>
+            <option value="BP">Blueprint — BP</option>
+            <option value="CB">Cavalry Blue — CB</option>
+            <option value="EV">Everest — EV</option>
+            <option value="GG">Guardian Gray — GG</option>
+            <option value="HA">Halo — HA</option>
+            <option value="HB">Heritage Blue — HB</option>
+            <option value="HBGS">Heritage Blue / Grayscape — HBGS</option>
+            <option value="IC">Ice Cap — IC</option>
+            <option value="LR">Lunar Rock — LR</option>
+            <option value="MB">Midnight Black Metallic — MB</option>
+            <option value="MU">Mudbath — MU</option>
+            <option value="OC">Overcast — OC</option>
+            <option value="RA">Raven — RA</option>
+            <option value="RF">Ruby Flare Pearl — RF</option>
+            <option value="RFMB">Ruby Flare Pearl with Midnight — RFMB</option>
+            <option value="SS">Stepping Stone — SS</option>
+            <option value="SCBK">Storm Cloud with Black Roof — SCBK</option>
+            <option value="SRBK">Supersonic Red with Black Roof — SRBK</option>
+            <option value="TA">Tandoori — TA</option>
+            <option value="UG">Underground — UG</option>
+            <option value="WP">Wind Chill Pearl — WP</option>
+            <option value="WPMB">Wind Chill Pearl with Midnight — WPMB</option>
+            <option value="custom">Other color code…</option>
+          </select>
+        </div>
+        <div class="field" id="vc-color-custom-wrap" hidden>
+          <label for="vc-color-custom">Custom color code</label>
+          <input id="vc-color-custom" maxlength="8" autocapitalize="characters" spellcheck="false" placeholder="e.g. HBGS">
+        </div>
+        <div class="field">
+          <label for="vc-vin">VIN</label>
+          <input id="vc-vin" maxlength="26" autocapitalize="characters" spellcheck="false" placeholder="Enter 17 characters or the last 8">
+          <span class="hint">The last 8 includes the year and plant characters.</span>
+        </div>
+        <div class="field" id="vc-year-wrap">
+          <label for="vc-year">Model year <span class="hint">(auto from VIN)</span></label>
+          <input id="vc-year" maxlength="4" inputmode="numeric" placeholder="Auto from VIN" spellcheck="false">
+          <span class="hint">Uses the 2010–2039 model-year cycle. Enter a different year only for a vehicle from another cycle.</span>
+        </div>
+        <button class="btn ghost" type="button" id="vc-reset">Clear fields</button>
+      </div>
+      <div class="result">
+        <div class="total-box">
+          <div class="t-label">Rental tag</div>
+          <label for="vc-code" class="hint" style="color:inherit">Generated vehicle code</label>
+          <input id="vc-code" readonly placeholder="Your code appears here" style="font-family:var(--font-mono);font-weight:700;font-size:clamp(16px,2.5vw,24px);margin-top:8px;background:var(--surface);color:var(--ink)">
+        </div>
+        <ul class="summary">
+          <li><span>Model code</span><b id="vc-model-part">—</b></li>
+          <li><span>Color code</span><b id="vc-color-part">—</b></li>
+          <li id="vc-year-row"><span>Model year</span><b id="vc-year-part">—</b></li>
+          <li><span id="vc-vin-label">VIN (last 4)</span><b id="vc-vin-part">—</b></li>
+        </ul>
+        <div class="actions"><button class="btn primary" type="button" id="vc-copy" disabled>Copy vehicle code</button></div>
+        <span id="vc-status" role="status" aria-live="polite"></span>
+        <p id="vc-short-note" class="muted">Short tags can repeat. If another vehicle already has the same code, use the original format.</p>
+      </div>
+    </form>
   </section>
 
   <section data-panel="pricecheck" hidden>
@@ -779,6 +887,7 @@ DAILY_SUMMARY_AT=07:30</pre>
 <script src="/vendor/qrcode.js"></script>
 <script src="/shared.js"></script>
 <script src="/quote-builder.js"></script>
+<script src="/vehicle-codes.js"></script>
 <script src="/staff.js"></script>
 </body>
 </html>

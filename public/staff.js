@@ -20,6 +20,7 @@
 
   /* Login */
   function showLogin() {
+    if (window.VehicleCodes) window.VehicleCodes.reset();
     $("login-view").hidden = false; $("app-view").hidden = true; $("logout").hidden = true; $("who").textContent = "";
     ["sidebar", "mtop", "bnav"].forEach(id => $(id).hidden = true); document.body.classList.remove("in");
   }
