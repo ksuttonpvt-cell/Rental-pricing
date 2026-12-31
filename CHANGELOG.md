@@ -2,6 +2,15 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 4.1.0 (Dec 30, 2026)
+- Models in each vehicle group: Staff → Fleet calendar → "How many you own" lists each group's
+  models with how many you own, seats, drive, fuel and a "good to know" note (Toyota specs fill in
+  by themselves; the group's total adds itself up).
+- Website and kiosk show each model, what you get, and how many are available (today on the cards,
+  for their dates in the pop-up and on the kiosk). Customers can pick a model or "No preference";
+  the model they pick comes with the request. Logitrac uploads count against each car's model.
+- Note shown with availability: it changes during the day and isn't guaranteed until we confirm.
+
 ## 4.0.0 (Dec 30, 2026)
 - New front page: "What are you here for?" with two sides and a wall with arrows between them:
   "I'm here to rent a Toyota" (trip, hotel, ski trips, Sundance) and "I'm here for something else"
