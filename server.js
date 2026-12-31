@@ -986,6 +986,7 @@ function cleanSite(input, version) {
       .map(st => ({ at: Math.max(1, Math.min(100, Math.round(Number(st && st.at) || 0))), pct: Math.max(0, Math.min(100, Math.round(Number(st && st.pct) || 0))) })).filter(st => st.pct > 0) }))(s.surge),
     // Price notice on the website and kiosk (e.g. "prices may not be exact while we switch systems").
     priceNotice: str(s.priceNotice, 300), priceNoticeEs: str(s.priceNoticeEs, 360), priceNoticeOff: s.priceNoticeOff === true,
+    decor: s.decor === "off" ? "off" : "auto", snowDay: /^\d{4}-\d{2}-\d{2}$/.test(String(s.snowDay || "")) ? s.snowDay : "",
     priceNoticeUntil: /^\d{4}-\d{2}-\d{2}$/.test(str(s.priceNoticeUntil, 10)) ? str(s.priceNoticeUntil, 10) : "",
     promos: (Array.isArray(s.promos) ? s.promos : []).slice(0, 200).map(cleanPromo).filter(Boolean),
     groups: (Array.isArray(s.groups) ? s.groups : []).slice(0, 30).map(cleanGroup).filter(Boolean),

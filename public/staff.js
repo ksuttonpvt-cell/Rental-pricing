@@ -906,6 +906,8 @@
     const st = R.settingsOf(site);
     document.querySelectorAll("#biz-form [data-s]").forEach(el => el.value = el.dataset.s === "dealerUrl" ? R.dealerUrlOf(st) : st[el.dataset.s] ?? "");
     $("b-priceNoticeOn").checked = !st.priceNoticeOff;
+    $("b-decor").value = st.decor === "off" ? "off" : "auto";
+    $("b-snowToday").checked = !!st.snowDay && st.snowDay === R.storeNow().iso;
     $("cf-list").innerHTML = ""; (Array.isArray(st.customFees) ? st.customFees : []).forEach(cfRow);
   }
   // Custom fees editor (Business info): one row per fee.
@@ -943,6 +945,7 @@
     });
     settings.customFees = cfRead();
     settings.priceNoticeOff = !$("b-priceNoticeOn").checked;
+    settings.snowDay = $("b-snowToday").checked ? R.storeNow().iso : "";
     try {
       await saveSite(Object.assign({}, site, { settings }));
       // The Google code box: say so if what was pasted wasn't recognised (the site keeps only the code).

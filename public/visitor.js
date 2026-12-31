@@ -251,14 +251,22 @@
   }
   function renderWho(st) {
     const g = starterGroups();
-    const opts = [{ id: "trip", ico: "travel", label: "A trip or visit" }];
-    if (g.hotels.cats.length) opts.push({ id: "hotel", ico: "hotel", label: "Staying at a hotel" });
-    if (g.shops.cats.length) opts.push({ id: "shop", ico: "shop", label: "My car is in the shop" });
-    if (g.svc) opts.push({ id: "service", ico: "service", label: "Service at Corwin", href: `/${g.svc}` });
-    g.others.forEach(c => opts.push({ id: "cat-" + c.slug, ico: iconFor(c), label: c.label, href: `/${c.slug}` }));
-    $("starter-opts").innerHTML = opts.map(o => o.href
-      ? `<a class="starter-opt" href="${R.esc(o.href)}">${svg(o.ico)}<span>${R.esc(o.label)}</span></a>`
-      : `<button type="button" class="starter-opt" data-start="${o.id}" aria-expanded="false">${svg(o.ico)}<span>${R.esc(o.label)}</span></button>`).join("");
+    // Two sides with a wall between them: renting from us, or here for something else (shop, service).
+    const rent = [{ id: "trip", ico: "travel", label: "A trip or visit", sub: "Explore Colorado: cars, SUVs, trucks" }];
+    if (g.hotels.cats.length) rent.push({ id: "hotel", ico: "hotel", label: "Staying at a hotel", sub: "Your hotel's guest prices" });
+    const other = [];
+    if (g.shops.cats.length) other.push({ id: "shop", ico: "shop", label: "My car is in the shop", sub: "Body shop or repair shop prices" });
+    if (g.svc) other.push({ id: "service", ico: "service", label: "Service at Corwin", sub: "A rental while we service your car", href: `/${g.svc}` });
+    // Trips (ski, festivals...) go with renting; agents and businesses with "something else".
+    g.others.forEach(c => (/agent|business|corporate|insur/i.test(c.slug + " " + c.label) ? other : rent).push({ id: "cat-" + c.slug, ico: iconFor(c), label: c.label, sub: "", href: `/${c.slug}` }));
+    const box = o => { const inner = `<span class="sbox-ico">${svg(o.ico)}</span><span class="sbox-txt"><b>${R.esc(o.label)}</b>${o.sub ? `<small>${R.esc(o.sub)}</small>` : ""}</span><span class="sbox-go" aria-hidden="true">→</span>`;
+      return o.href ? `<a class="starter-opt sbox" href="${R.esc(o.href)}">${inner}</a>` : `<button type="button" class="starter-opt sbox" data-start="${o.id}" aria-expanded="false">${inner}</button>`; };
+    const side = (cls, title, list) => `<div class="split-side ${cls}"><p class="split-h">${title}</p><div class="split-boxes">${list.map(box).join("")}</div></div>`;
+    $("starter-opts").innerHTML = other.length
+      ? `<div class="split">${side("rent", "I'm here to rent a Toyota", rent)}
+          <div class="split-wall" aria-hidden="true"><span class="wall-arrow l">←</span><span class="wall-line"></span><span class="wall-arrow r">→</span></div>
+          ${side("else", "I'm here for something else", other)}</div>`
+      : `<div class="split one">${side("rent", "I'm here to rent a Toyota", rent)}</div>`;
     $("starter").hidden = false;
     $("who").hidden = true;
     // First visit to the main page: only the "where are you coming from" choice shows; prices come
@@ -284,7 +292,7 @@
   function showPicker(kind) {
     const g = starterGroups(), st = R.settingsOf(site);
     document.querySelectorAll("[data-start]").forEach(b => b.setAttribute("aria-expanded", String(b.dataset.start === kind)));
-    if (kind === "trip") { $("who").hidden = true; if (!openPrices("sections")) { const t = $("sections"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
+    if (kind === "trip") { $("who").hidden = true; if (!openPrices("sections")) { const t = $("sections"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); } if (window.Flow) setTimeout(() => window.Flow.open({}), 450); return; }
     const grp = kind === "hotel" ? g.hotels : g.shops;
     $("who-h").textContent = kind === "hotel" ? "Which hotel are you staying at?" : "Which shop has your car?";
     $("who-p").textContent = kind === "hotel" ? "Pick your hotel to see your prices. Some hotels have a special rate for their guests." : "Pick your body shop or repair shop to see your partner prices.";
@@ -653,6 +661,7 @@
     if (why) { out.className = "note-err"; out.textContent = closedMsg(d); } else if (/pick another pick-up date|Elija otra fecha/.test(out.textContent)) out.textContent = "";
   });
   function openForm(ready, focusId) {
+    if (window.Flow && !PREVIEW_PAGE && site && R.settingsOf(site).requestsOn !== false && !$("req-form").closest("#flow")) { window.Flow.open({ ready, at: focusId === "pm-proof" ? "details" : "" }); return; }
     $("req-form").hidden = false; needDate(); step("form");
     if (ready) $("r-ready").checked = true; else $("req-form").querySelector('input[value="quote"]').checked = true;
     setKind();
@@ -894,9 +903,15 @@
       return;
     }
   }
+  // For the step-by-step request pop-up (flow.js) and the decorations (decor.js).
+  window.RentFlow = {
+    get site() { return site; }, est, slug, render: estRender, rows: estRows, days: estDays, start: estStart, priceOf, photo: it => photoFor(it),
+    fixDates, todayIso, addIso, step, svg, setKind, needDate, openPrices,
+    prepForm(ready) { $("req-form").hidden = false; needDate(); step("form"); if (ready) $("r-ready").checked = true; else $("req-form").querySelector('input[value="quote"]').checked = true; setKind(); },
+  };
   // The prices usually come inside the page (see server.js); otherwise ask the server for them.
   const ready = () => document.documentElement.classList.add("ready");
   let embedded = null; try { const el = document.getElementById("site-data"); if (el) embedded = JSON.parse(el.textContent); } catch {}
-  (embedded ? Promise.resolve(embedded) : fetch("/api/site").then(r => r.json())).then(s => { site = s; render(); ready(); if (!document.documentElement.classList.contains("gate")) step("prices"); })
+  (embedded ? Promise.resolve(embedded) : fetch("/api/site").then(r => r.json())).then(s => { site = s; render(); ready(); if (window.Decor) window.Decor.start(R.settingsOf(site)); if (!document.documentElement.classList.contains("gate")) step("prices"); })
     .catch(() => { $("sections").innerHTML = `<div class="empty">Prices couldn't load. Please refresh the page.</div>`; ready(); });
 })();
