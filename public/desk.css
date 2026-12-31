@@ -260,3 +260,6 @@ html.decor-windy .decor-hang span { animation-duration: 1.4s; }
 .d-av { justify-self: start; font-size: 13px; font-weight: 800; border-radius: 999px; padding: 3px 10px; }
 .d-av.ok { background: #e6f6ec; color: #13703b; } .d-av.none { background: #fde8e8; color: #b42318; }
 .d-avnote { font-size: 14px; opacity: .75; margin: 8px 0 14px; }
+
+/* "Reservation only" partner kiosk: no prices */
+html.reserve-only .d-total, html.reserve-only .d-car span, html.reserve-only #d-welcome-notice { display: none !important; }

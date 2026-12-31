@@ -448,6 +448,7 @@
   /* ---------- start ---------- */
   fetch("/api/site?for=desk").then(r => r.json()).then(data => {
     site = data; st = R.settingsOf(site);
+    document.documentElement.classList.toggle("reserve-only", R.reserveOnly(site, slug)); // no prices on this page's kiosk
     if (window.Decor && !PREVIEW) window.Decor.start(st, { kiosk: true }); // holiday decorations and live weather (no "hide" button on the kiosk)
     if (PREVIEW) { const k = readDraft(); if (k) site.settings.kiosk = k; }
     K = R.kioskOf(site);

@@ -1482,3 +1482,12 @@ html.decor-windy .decor-hang span { animation-duration: 1.4s; }
 .m-chip { grid-template-columns: 1fr; gap: 2px; }
 .m-chip .m-av { grid-column: 1; grid-row: auto; margin-top: 3px; }
 .fleet-avnote { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+
+/* "Reservation only" pages: no prices anywhere */
+html.reserve-only .vcard-prices, html.reserve-only .vcard-est, html.reserve-only .vcard-promo, html.reserve-only .vcard-season,
+html.reserve-only #promo-bar, html.reserve-only #price-notice, html.reserve-only .total-box, html.reserve-only #est-deals,
+html.reserve-only #pm-box, html.reserve-only #est-season, html.reserve-only #est-promo, html.reserve-only #pm-fields,
+html.reserve-only .price, html.reserve-only .wk, html.reserve-only #est-text { display: none !important; }
+html.reserve-only #estimate > h2, html.reserve-only #estimate > .intro { display: none; }
+.flow-confirm { background: #fff4d6; color: #6b4a00; border-radius: 12px; padding: 10px 14px; font-weight: 600; margin: 0 0 12px; }
+html.reserve-only #veh-dlg .money, html.reserve-only #est-veh-cta { display: none !important; }

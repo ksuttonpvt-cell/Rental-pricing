@@ -26,7 +26,9 @@
     $("flow-main").addEventListener("click", onClick);
     $("flow-main").addEventListener("change", onChange);
   }
-  const skip = s => (s === "vehicle" && vehList().length === 1) || (s === "deals" && !hasDeals()) || (s === "model" && !models().length);
+  const RO = () => !!F().reserveOnly; // reservation-only page: no prices, no discounts
+  const CONFIRM = () => t("This is a reservation request. It isn't confirmed until we reach out to you by phone, text or email.", "Esta es una solicitud de reservación. No está confirmada hasta que le contactemos por teléfono, mensaje de texto o correo.");
+  const skip = s => (s === "vehicle" && vehList().length === 1) || (s === "deals" && (RO() || !hasDeals())) || (s === "model" && !models().length);
   // Vehicles to pick from: the regular ones, or (a body shop or repair shop page, whose price is one
   // "any vehicle" rate) whatever that page lists.
   function vehList() { const E = F().est, all = R.allItems(E.view || {}), reg = all.filter(x => x.section.kind !== "special"); return reg.length ? reg : all; }
@@ -68,6 +70,7 @@
   function totalLine() {
     const it = item(); if (!it) return "";
     const d = F().days(), p = F().priceOf(it, d);
+    if (RO()) { const E2 = F().est; return `${R.esc(E2.model ? `${E2.model} (${it.name})` : it.name)}${E2.mode === "dates" && E2.start ? ` · ${R.esc(R.whenOf(E2.start, E2.startTime))} → ${R.esc(R.whenOf(E2.end, E2.endTime))}` : ` · ${R.esc(R.lenName(d))}`}`; }
     const E = F().est, when = E.mode === "dates" && E.start ? ` · ${R.esc(R.whenOf(E.start, E.startTime))} → ${R.esc(R.whenOf(E.end, E.endTime))}` : "";
     return `${R.esc(E.model ? `${E.model} (${it.name})` : it.name)} · ${R.esc(R.lenName(d))}${when} · <b>${fmt(p.total)}</b>`;
   }
@@ -83,7 +86,13 @@
     $("flow-total").innerHTML = cur === "start" ? "" : totalLine();
     const H = (h, p) => { $("flow-h").textContent = h; $("flow-p").textContent = p || ""; $("flow-p").hidden = !p; };
 
-    if (cur === "start") {
+    if (cur === "start" && RO()) {
+      H(t("Request a reservation", "Pida una reservación"), CONFIRM());
+      main.innerHTML = `<div class="flow-boxes">
+        ${bigBox("ready", "📋", t("Request a reservation", "Pedir una reservación"), t("Pick a vehicle and dates; we'll reach out to confirm", "Elija vehículo y fechas; le contactamos para confirmar"))}
+        ${bigBox("look", "👀", t("Let me look around first", "Primero quiero ver"), t("See our vehicles and models", "Vea nuestros vehículos y modelos"))}
+      </div>`;
+    } else if (cur === "start") {
       H(t("Are you ready to rent?", "¿Listo para rentar?"), t("Pick what fits. You can change your mind at any step.", "Elija lo que le quede. Puede cambiar en cualquier paso."));
       main.innerHTML = `<div class="flow-boxes">
         ${bigBox("ready", "✅", t("Yes, I'm ready to rent", "Sí, estoy listo para rentar"), t("Pick a vehicle and dates, and we'll call to confirm", "Elija vehículo y fechas, y le llamamos para confirmar"))}
@@ -92,14 +101,14 @@
         ${bigBox("compare", "⚖️", t("Compare prices", "Comparar precios"), t("See every vehicle side by side, and how we compare", "Vea todos los vehículos lado a lado"))}
       </div>`;
     } else if (cur === "vehicle") {
-      H(t("Which vehicle?", "¿Qué vehículo?"), t(`Prices for ${R.lenName(F().days())}, taxes and fees included. You can change the length next.`, `Precios por ${F().days()} días, con impuestos y cargos. Puede cambiar los días en el siguiente paso.`));
+      H(t("Which vehicle?", "¿Qué vehículo?"), RO() ? "" : t(`Prices for ${R.lenName(F().days())}, taxes and fees included. You can change the length next.`, `Precios por ${F().days()} días, con impuestos y cargos. Puede cambiar los días en el siguiente paso.`));
       const st = R.settingsOf(E.view), from = F().start();
       main.innerHTML = `<div class="flow-veh">${vehList().map(({ item: it }) => {
         const full = R.isBookedUp(st, it, from), d = F().days(), p = F().priceOf(it, d), photo = F().photo(it);
         return `<button type="button" class="fveh${it.id === E.itemId ? " on" : ""}" data-veh="${R.esc(it.id)}"${full ? " disabled" : ""}>
           ${photo ? `<img src="${R.esc(photo)}" alt="" loading="lazy">` : `<span class="fveh-ph" aria-hidden="true">🚙</span>`}
           <b>${R.esc(it.name)}</b>${it.detail ? `<small>${R.esc(it.detail)}</small>` : ""}
-          <span class="fveh-p money" data-no-tr>${full ? t("Booked up", "Agotado") : `${fmt(R.round2(p.total / d))}${t("/day", "/día")}`}</span></button>`;
+          <span class="fveh-p money" data-no-tr>${full ? t("Booked up", "Agotado") : RO() ? "" : `${fmt(R.round2(p.total / d))}${t("/day", "/día")}`}</span></button>`;
       }).join("")}</div>`;
     } else if (cur === "when") {
       H(t("When do you need it?", "¿Cuándo lo necesita?"), t("Not sure yet? That's fine: pick about how long, and we'll sort out the dates when we call.", "¿No está seguro? Está bien: elija cuántos días y vemos las fechas cuando le llamemos."));
@@ -130,24 +139,26 @@
       H(t("Any discounts?", "¿Algún descuento?"), t("Pick the one that saves you the most. Discounts don't combine.", "Elija el que más le ahorre. Los descuentos no se combinan."));
       main.innerHTML = ""; main.appendChild(borrow("est-deals")); $("est-deals").hidden = false;
     } else if (cur === "good") {
-      H(t("Good to know before you send", "Bueno saber antes de enviar"), t("No surprises: here's everything in your price, and what to bring.", "Sin sorpresas: esto es todo lo que incluye su precio y qué traer."));
+      H(t("Good to know before you send", "Bueno saber antes de enviar"), RO() ? t("How it works, and what to bring.", "Cómo funciona y qué traer.") : t("No surprises: here's everything in your price, and what to bring.", "Sin sorpresas: esto es todo lo que incluye su precio y qué traer."));
       const st = R.settingsOf(E.view), it = item(), d = F().days(), p = it ? F().priceOf(it, d) : null;
-      const lines = p ? [...p.lines, ...p.feeLines].map(([l, a]) => `<li><span>${R.esc(l)}</span><span>${fmt(a)}</span></li>`).join("") + `<li class="combined"><span>${t("Total", "Total")}</span><span class="amt">${fmt(p.total)}</span></li>` : "";
+      const lines = p && !RO() ? [...p.lines, ...p.feeLines].map(([l, a]) => `<li><span>${R.esc(l)}</span><span>${fmt(a)}</span></li>`).join("") + `<li class="combined"><span>${t("Total", "Total")}</span><span class="amt">${fmt(p.total)}</span></li>` : "";
       const facts = [
-        R.hasFees(st) ? t("Taxes and fees are already in the total above. Nothing is added at the counter for them.", "Los impuestos y cargos ya están en el total. No se agregan en el mostrador.") : "",
-        t("No mileage fee.", "Sin cargo por millaje."),
+        RO() ? CONFIRM() : "",
+        R.hasFees(st) && !RO() ? t("Taxes and fees are already in the total above. Nothing is added at the counter for them.", "Los impuestos y cargos ya están en el total. No se agregan en el mostrador.") : "",
+        RO() ? "" : t("No mileage fee.", "Sin cargo por millaje."),
         F().AVAIL_NOTE(),
         t(`Free shuttle within ${Number(st.shuttleMiles) || 15} miles: call us to arrange it.`, `Transporte gratis dentro de ${Number(st.shuttleMiles) || 15} millas: llámenos para coordinarlo.`),
-        R.priceNoticeOf ? (R.priceNoticeOf(st, es() ? "es" : "en") || "") : "",
+        R.priceNoticeOf && !RO() ? (R.priceNoticeOf(st, es() ? "es" : "en") || "") : "",
       ].filter(Boolean);
       const needs = R.needCards ? R.needCards(st) : [];
       main.innerHTML = `${lines ? `<ul class="summary money flow-brk" data-no-tr>${lines}</ul>` : ""}
         <ul class="flow-facts">${facts.map(f => `<li>${R.esc(f)}</li>`).join("")}</ul>
         ${needs.length ? `<h3 class="flow-sub">${t("What to bring", "Qué traer")}</h3><ul class="flow-facts">${needs.map(n => `<li><b>${R.esc(n.title)}</b>${n.text ? ` · ${R.esc(n.text)}` : ""}</li>`).join("")}</ul>` : ""}`;
     } else if (cur === "details") {
-      H(ready ? t("Almost done: how do we reach you?", "Casi listo: ¿cómo le contactamos?") : t("Where should we send your quote?", "¿A dónde le enviamos la cotización?"), "");
+      H(RO() ? t("Almost done: how do we reach you to confirm?", "Casi listo: ¿cómo le contactamos para confirmar?") : ready ? t("Almost done: how do we reach you?", "Casi listo: ¿cómo le contactamos?") : t("Where should we send your quote?", "¿A dónde le enviamos la cotización?"), "");
       main.innerHTML = ""; main.appendChild(borrow("req-form"));
-      F().prepForm(ready);
+      F().prepForm(ready || RO());
+      if (RO()) { $("r-send").textContent = t("Send my reservation request", "Enviar mi solicitud de reservación"); main.insertAdjacentHTML("afterbegin", `<p class="flow-confirm">${R.esc(CONFIRM())}</p>`); }
       setTimeout(() => { const n = $("r-name"); if (n && !n.value) n.focus(); }, 60);
     }
   }

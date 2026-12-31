@@ -49,7 +49,7 @@
   const promoText = p => isEs() && p.textEs ? p.textEs : p.text;
   const promoEnds = p => R.promoEnds(p, isEs() ? "es" : "en") || (isEs() ? "Por tiempo limitado" : "Limited time");
   /* Models on a vehicle card (Staff → Fleet → How many you own): what you get, and how many are free today. */
-  const AVAIL_NOTE = () => isEs() ? "La disponibilidad cambia durante el día y no está garantizada: el vehículo se aparta solo cuando confirmamos su renta." : "Availability changes during the day and isn't guaranteed: a vehicle is only held for you once we confirm your rental.";
+  const AVAIL_NOTE = () => isEs() ? "La disponibilidad puede no estar al día: un vehículo puede aparecer disponible y ya estar rentado antes de que se actualice nuestra lista. El vehículo se aparta solo cuando confirmamos su renta." : "Availability may not be up to date: a vehicle can show as available but already be out, before our list catches up. A vehicle is only held for you once we confirm your rental.";
   const specLine = m => [m.seats ? (isEs() ? `${m.seats} asientos` : `${m.seats} seats`) : "", m.drive, m.fuel].filter(Boolean).join(" · ");
   function availWord(left) {
     if (left === null || left === undefined) return "";
@@ -141,7 +141,7 @@
     if (!r) { $("est-veh-name").textContent = "Pick a vehicle"; $("q-total").textContent = "–"; return; }
     const st = R.settingsOf(est.view), daily = R.rates(r.item, st).daily;
     $("est-veh-name").textContent = r.item.name;
-    $("est-veh-sub").textContent = [r.item.detail, `${R.fmt(daily)}/day`].filter(Boolean).join(" · ");
+    $("est-veh-sub").textContent = [r.item.detail, R.reserveOnly(site, slug) ? "" : `${R.fmt(daily)}/day`].filter(Boolean).join(" · ");
     $("q-total-label").textContent = `Your total · ${R.lenName(r.days)}`;
     $("q-total").textContent = R.fmt(r.p.total);
     $("q-sub").textContent = `${R.fmt(R.round2(r.p.total / r.days))}/day ${R.hasFees(st) ? "with taxes and fees" : ""} · No mileage fee`;
@@ -536,7 +536,7 @@
             ${it.detail ? `<p>${R.esc(it.detail)}</p>` : ""}
             <div class="price"><span class="big money">${R.fmt(r.daily)}</span><span class="unit">per day</span></div>
             <span class="wk money">${r.week === null ? "Daily rate only" : R.fmt(r.week) + " for 7 days"}</span>
-            ${booked ? bookedHtml(st, "btn small", it) : `<button class="btn small primary price-btn" data-quote="${R.esc(it.id)}">Price this</button>`}
+            ${booked ? bookedHtml(st, "btn small", it) : `<button class="btn small primary price-btn" data-quote="${R.esc(it.id)}">${R.reserveOnly(site, slug) ? (isEs() ? "Pedir reservación" : "Request a reservation") : "Price this"}</button>`}
           </article>`;
         }).join("")}</div>`;
       } else {
@@ -570,7 +570,7 @@
                 <p class="vcard-est money">3 days: <b>${R.fmt(three)}</b> ${R.hasFees(st) ? "with taxes and fees" : ""}</p>
                 ${booked ? "" : availStrip(st, it, R.eventOf(content))}
               </div>
-              ${booked ? `<div class="vcard-booked">${bookedHtml(st, "btn", it)}</div>` : `<button class="btn primary price-btn" data-quote="${R.esc(it.id)}">Price this</button>`}
+              ${booked ? `<div class="vcard-booked">${bookedHtml(st, "btn", it)}</div>` : `<button class="btn primary price-btn" data-quote="${R.esc(it.id)}">${R.reserveOnly(site, slug) ? (isEs() ? "Pedir reservación" : "Request a reservation") : "Price this"}</button>`}
             </article>`;
           }).join("")}</div>${items.some(it => R.modelsOf(st, it.name, it.detail || "").some(m => Number(m.n) > 0)) ? `<p class="fleet-avnote">ⓘ ${R.esc(AVAIL_NOTE())}</p>` : ""}${items.some(it => !R.isBookedUp(st, it) && R.dayStatus(st, it, R.storeNow().iso)) ? availKey() : ""}`;
       }
@@ -602,6 +602,7 @@
     }));
     mount.querySelectorAll("[data-quote]").forEach(b => b.addEventListener("click", () => {
       builder.quote(b.dataset.quote);
+      if (R.reserveOnly(site, slug) && window.Flow) { window.Flow.open({ ready: true, at: "when" }); return; } // reservation-only page: straight to reserving
       $("estimate").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     }));
 
@@ -663,6 +664,8 @@
       $("req-form").innerHTML = `<h3 style="font-size:20px;margin-bottom:4px">Ready to book?</h3><p class="muted" style="margin:0;font-size:14px">${(st.directPhone || st.phone) ? `Call us at <a href="${R.esc(telHref(st.directPhone || st.phone))}">${R.esc(st.directPhone || st.phone)}</a> and mention these options.` : "Contact us and mention these options."}</p>`;
     }
     builder.setEvent(R.eventOf(content));
+    // Reservation-only page: no prices anywhere, buttons say "Reserve".
+    document.documentElement.classList.toggle("reserve-only", R.reserveOnly(site, slug));
     builder.setSite(view);
     if (!partner) renderWho(st);
   }
@@ -886,7 +889,7 @@
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "failed");
       out.className = "note-ok"; step("sent");
-      out.textContent = $("r-ready").checked ? "Got it, you're ready to rent. We'll reach out soon to confirm, and we can send you a link to finish your paperwork before you come in." : "Request sent. We'll be in touch soon.";
+      out.textContent = R.reserveOnly(site, slug) ? (isEs() ? "Listo: recibimos su solicitud de reservación. No está confirmada hasta que le contactemos por teléfono, mensaje de texto o correo." : "Got it: your reservation request is in. It isn't confirmed until we reach out to you by phone, text or email.") : $("r-ready").checked ? "Got it, you're ready to rent. We'll reach out soon to confirm, and we can send you a link to finish your paperwork before you come in." : "Request sent. We'll be in touch soon.";
       if (match) out.textContent += " We'll check the lower price and confirm the match with you.";
       // Sent after hours: say when we'll be back, so nobody waits by the phone tonight.
       const on = R.openNow(R.settingsOf(site));
@@ -936,6 +939,7 @@
   }
   // For the step-by-step request pop-up (flow.js) and the decorations (decor.js).
   window.RentFlow = {
+    get reserveOnly() { return !!site && R.reserveOnly(site, slug); },
     get site() { return site; }, est, slug, render: estRender, rows: estRows, days: estDays, start: estStart, priceOf, photo: it => photoFor(it),
     fixDates, todayIso, addIso, fillTimes, specLine, availWord, AVAIL_NOTE, step, svg, setKind, needDate, openPrices,
     prepForm(ready) { $("req-form").hidden = false; needDate(); step("form"); if (ready) $("r-ready").checked = true; else $("req-form").querySelector('input[value="quote"]').checked = true; setKind(); },

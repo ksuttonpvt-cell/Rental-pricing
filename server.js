@@ -1035,6 +1035,8 @@ function cleanSite(input, version) {
     alsoMainSpecials: !!p.alsoMainSpecials, alsoRegular: !!p.alsoRegular,
     // Only at Corwin: kept off the public website; shown on the dealership kiosk and to staff.
     ...(p.dealerOnly ? { dealerOnly: true } : {}),
+    // Reservation only: the page shows vehicles and availability but no prices; customers just reserve.
+    ...(p.reserveOnly ? { reserveOnly: true } : {}),
     sections: cleanSections(p.sections), _locations: Array.isArray(p.locations) ? p.locations : [],
     content: p.content ? cleanContent(p.content) : undefined,
     design: cleanDesign(p.design),
@@ -1409,7 +1411,8 @@ async function handle(req, res) {
       requests.unshift({
         id: crypto.randomBytes(6).toString("hex"), createdAt: now, status: "new",
         name, phone, email, message: str(b.message, 1000), source,
-        ...(Rates.heardLabel(str(b.heard, 20)) ? { heard: str(b.heard, 20) } : {}), // "How did you hear about us?" (optional)
+        ...(Rates.heardLabel(str(b.heard, 20)) ? { heard: str(b.heard, 20) } : {}),
+        ...(Rates.reserveOnly(site, source) ? { reserveOnly: true } : {}), // sent from a "Reservation only" page (no prices shown) // "How did you hear about us?" (optional)
         ready: b.ready === true, ...(match ? { match } : {}),
         ...(callback ? { callback: true, bestTime: ["morning", "afternoon", "evening"].includes(b.bestTime) ? b.bestTime : "anytime" } : {}),
         ...(!desk && b.lang === "es" ? { lang: "es" } : {}), // sent from the Spanish website: call back in Spanish
