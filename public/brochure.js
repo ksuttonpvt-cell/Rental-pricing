@@ -8,7 +8,7 @@
   const parts = location.pathname.toLowerCase().split("/").filter(Boolean);
   const slug = parts.length === 2 ? parts[0] : "";
 
-  const MAIN_WHY = ["No mileage fee", "Free shuttle within 15 miles (call us to arrange)", "Reliable late-model Toyota vehicles", "Great for trips, visits, business travel, or while your car is in the shop", "Pickup at the Corwin Toyota Boulder service drive"];
+  const MAIN_WHY = ["No mileage fee", "Free courtesy shuttle within 15 miles (call ahead; pickup times vary)", "Reliable late-model Toyota vehicles", "Great for trips, visits, business travel, or while your car is in the shop", "Pickup at the Corwin Toyota Boulder service drive"];
   const MAIN_STEPS = ["Scan the code to see your price", "Send a request or give us a call", "We confirm your Toyota and get you on the road"];
 
   function qrSvg(text) {

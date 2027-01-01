@@ -40,7 +40,7 @@ module.exports = function seo(Rates) {
     const s = st(site), name = nameOf(site), p = slug ? Rates.partnerOf(site, slug) : null;
     const pr = lowPrice(site, slug), from = pr ? ` desde ${Rates.fmt(pr.low)}/día` : "";
     const miles = Number(s.shuttleMiles) || 0;
-    const shuttle = miles ? ` y transporte gratis dentro de ${miles} millas (llame para coordinarlo)` : "";
+    const shuttle = miles ? ` y transporte de cortesía gratis dentro de ${miles} millas (llame para coordinarlo)` : "";
     let title, desc;
     if (!p) {
       title = `Renta de autos Toyota en Boulder, CO | ${name}`;
@@ -70,7 +70,7 @@ module.exports = function seo(Rates) {
     const s = st(site), name = nameOf(site), p = slug ? Rates.partnerOf(site, slug) : null;
     const pr = lowPrice(site, slug), from = pr ? ` from ${Rates.fmt(pr.low)}/day` : "";
     const miles = Number(s.shuttleMiles) || 0;
-    const shuttle = miles ? ` and a free shuttle within ${miles} miles (call to arrange)` : "";
+    const shuttle = miles ? ` and a free courtesy shuttle within ${miles} miles (call to arrange)` : "";
     let title, desc;
     if (!p) {
       title = `Toyota Car Rentals in Boulder, CO | ${name}`;

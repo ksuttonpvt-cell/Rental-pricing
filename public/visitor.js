@@ -505,7 +505,7 @@
     if (st.phone) { $("top-phone").hidden = false; $("top-phone").textContent = st.phone; $("top-phone").href = telHref(st.phone); }
     if (st.phone) { $("mbar-call").hidden = false; $("mbar-call").href = telHref(st.phone); $("mbar-call").textContent = "Call"; }
     const chips = [];
-    if (st.shuttleOn !== false && st.shuttleUrl) chips.push(Number(st.shuttleMiles) ? `Free shuttle within ${Number(st.shuttleMiles)} mi` : "Free shuttle");
+    if (st.shuttleOn !== false && st.shuttleUrl) chips.push(Number(st.shuttleMiles) ? `Free courtesy shuttle within ${Number(st.shuttleMiles)} mi` : "Free courtesy shuttle");
     if (R.hasFees(st)) chips.push("Taxes & fees shown up front");
     if (st.roadsidePhone) chips.push("24-hour roadside assistance");
     chips.push("Late-model Toyotas");
@@ -627,7 +627,7 @@
     }, 150);
     if (st.shuttleOn !== false && /^https:\/\//.test(st.shuttleUrl || "")) {
       const miles = Number(st.shuttleMiles);
-      $("shuttle-note").textContent = `Our free shuttle can bring you to pick it up${miles ? ` if you're within ${miles} miles` : ""}.`;
+      $("shuttle-note").textContent = R.shuttleNote(miles || 15, isEs() ? "es" : "en"); $("shuttle-note").setAttribute("data-no-tr", "");
       $("shuttle-link").href = st.shuttleUrl; $("shuttle-box").hidden = false;
       $("r-shuttle-wrap").hidden = false;
       $("r-shuttle-text").textContent = `I'd like the free shuttle ride to pick it up${miles ? ` (within ${miles} miles)` : ""}`;
@@ -637,8 +637,10 @@
       // Shuttle switched off: the same spot becomes a way to call the dealership about a ride.
       const tel = st.directPhone || st.phone;
       const miles = Number(st.shuttleMiles) || 15;
-      $("shuttle-note").textContent = `We offer a free shuttle within ${miles} miles. Call us to arrange it. When we're busy it can take a little longer, so call ahead.`;
-      $("est-ride").innerHTML = `Need a ride? Free shuttle within ${miles} miles. <a href="${R.esc(telHref(tel))}">Call ${R.esc(tel)}</a> to arrange it. When we're busy it can take a little longer.`;
+      $("shuttle-note").textContent = R.shuttleNote(miles, isEs() ? "es" : "en"); $("shuttle-note").setAttribute("data-no-tr", "");
+      $("est-ride").setAttribute("data-no-tr", "");
+      $("est-ride").innerHTML = isEs() ? `¿Necesita transporte? Transporte de cortesía gratis dentro de ${miles} millas: <a href="${R.esc(telHref(tel))}">llame al ${R.esc(tel)}</a> para coordinarlo. Como es una cortesía, la recogida puede tardar; considere tiempo extra.`
+        : `Need a ride? Free courtesy shuttle within ${miles} miles: <a href="${R.esc(telHref(tel))}">call ${R.esc(tel)}</a> to arrange it. Because it's a courtesy, pickup can take a while, so plan extra time.`;
       $("est-ride").hidden = false;
     }
     renderNeedsAndFaq(st);
@@ -732,7 +734,7 @@
     $("cmp-us").textContent = st.businessName ? st.businessName.replace(/ Boulder$/, "") : "Us";
     $("pm-rivals").innerHTML = [...R.RIVALS.map(r => r.name), "Other"].map(n => `<button type="button" class="cmp2-co" data-co="${R.esc(n)}" aria-pressed="false">${R.esc(n)}</button>`).join("");
     const miles = Number(st.shuttleMiles) || 0;
-    $("cmp-incl").innerHTML = ["No mileage fee", R.hasFees(st) ? "Taxes and fees included" : "", miles ? `Free shuttle within ${miles} miles (call)` : ""]
+    $("cmp-incl").innerHTML = ["No mileage fee", R.hasFees(st) ? "Taxes and fees included" : "", miles ? `Free courtesy shuttle within ${miles} miles (call; times vary)` : ""]
       .filter(Boolean).map(x => `<li>${R.esc(x)}</li>`).join("");
     $("pm-company").innerHTML = `<option value="">Pick one…</option>` + R.RIVALS.map(r => `<option>${R.esc(r.name)}</option>`).join("") + `<option value="other">Another company</option>`;
     renderCompare();

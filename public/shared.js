@@ -275,7 +275,7 @@
     headline: "Keep Your Customers Moving",
     sub: "Partner Rental Program for Body Shops & Repair Shops",
     photo: "/img/shops.jpg",
-    benefits: ["Special partner pricing for repair and body shop referrals", "No mileage fee", "Free shuttle within 15 miles (call us to arrange)", "Reliable late-model Toyota vehicles", "Easy customer referral process", "Pickup at Corwin Toyota Boulder service drive"],
+    benefits: ["Special partner pricing for repair and body shop referrals", "No mileage fee", "Free courtesy shuttle within 15 miles (call ahead; pickup times vary)", "Reliable late-model Toyota vehicles", "Easy customer referral process", "Pickup at Corwin Toyota Boulder service drive"],
     stepsTitle: "How it works",
     steps: ["Refer your customer", "Customer contacts Corwin Toyota Boulder", "We confirm availability and help get them moving"],
     whyTitle: "", why: [], pricingTitle: "Partner pricing"
@@ -288,7 +288,7 @@
       headline: "Give Your Guests More Freedom to Explore",
       sub: "Rental options for hotel guests visiting Boulder and beyond.",
       photo: "/img/hotels.jpg",
-      benefits: ["No mileage fee", "Free shuttle within 15 miles (call us to arrange)", "Reliable late-model Toyota vehicles", "Great for visitors, families, and business travelers", "Pickup at Corwin Toyota Boulder service drive", "Easy guest referral process"],
+      benefits: ["No mileage fee", "Free courtesy shuttle within 15 miles (call ahead; pickup times vary)", "Reliable late-model Toyota vehicles", "Great for visitors, families, and business travelers", "Pickup at Corwin Toyota Boulder service drive", "Easy guest referral process"],
       stepsTitle: "Guest referral: how it works",
       steps: ["Guest contacts Corwin Toyota Boulder", "We confirm availability and arrange pickup when applicable", "Guest calls us to arrange a free shuttle pickup within 15 miles, or comes to the dealership", "Guest enjoys their Toyota rental"],
       whyTitle: "", why: [], pricingTitle: "Leisure Rental Pricing"
@@ -298,11 +298,11 @@
       headline: "A Trusted Local Rental Option for Your Clients",
       sub: "Help travelers explore Colorado in a late-model Toyota.",
       photo: "/img/travel-agents.jpg",
-      benefits: ["No mileage fee", "Free shuttle within 15 miles (call us to arrange)", "Reliable late-model Toyota vehicles", "Great for family vacations, business trips, and Colorado adventures", "Local Boulder dealership support", "Easy rental inquiry process"],
+      benefits: ["No mileage fee", "Free courtesy shuttle within 15 miles (call ahead; pickup times vary)", "Reliable late-model Toyota vehicles", "Great for family vacations, business trips, and Colorado adventures", "Local Boulder dealership support", "Easy rental inquiry process"],
       stepsTitle: "",
       steps: [],
       whyTitle: "Why refer Corwin Toyota Boulder?",
-      why: ["Local, trusted rental option", "Variety of Toyota vehicle choices", "Convenient for travelers visiting Boulder and nearby destinations", "Free shuttle within 15 miles (call us to arrange)"],
+      why: ["Local, trusted rental option", "Variety of Toyota vehicle choices", "Convenient for travelers visiting Boulder and nearby destinations", "Free courtesy shuttle within 15 miles (call ahead; pickup times vary)"],
       pricingTitle: "Leisure Rental Rates"
     },
     "ski-trips": {
@@ -310,7 +310,7 @@
       headline: "Ski Trips Start in Boulder",
       sub: "Toyota SUVs and trucks for I-70, the mountains and everywhere in between.",
       photo: "/img/4runner.jpg",
-      benefits: ["No mileage fee, so drive to any resort", "SUVs and trucks with room for the whole crew and your gear", "Taxes and fees shown up front", "Reliable late-model Toyota vehicles", "Free shuttle within 15 miles (call us to arrange)", "Local Boulder dealership support"],
+      benefits: ["No mileage fee, so drive to any resort", "SUVs and trucks with room for the whole crew and your gear", "Taxes and fees shown up front", "Reliable late-model Toyota vehicles", "Free courtesy shuttle within 15 miles (call ahead; pickup times vary)", "Local Boulder dealership support"],
       stepsTitle: "Plan your trip",
       steps: ["Pick a vehicle and your dates below", "Send your request. We call or text you to confirm", "Pick up in Boulder and head for the mountains"],
       whyTitle: "", why: [], pricingTitle: "Mountain trip rental prices"
@@ -321,7 +321,7 @@
       headline: "Your Ride for Sundance in Boulder",
       sub: "The festival comes to Boulder January 21–31, 2027. Rent a Toyota from Corwin Toyota Boulder, priced below for the festival dates. Reserve early: rentals will go fast.",
       photo: "/img/flatirons.jpg", from: "2027-01-21", to: "2027-01-31",
-      benefits: ["No mileage fee: get between screenings, your hotel, Denver and the mountains", "All-wheel drive SUVs and 4x4 trucks for January snow", "Free shuttle within 15 miles (call us to arrange)", "Taxes and fees shown up front", "Reliable late-model Toyota vehicles"],
+      benefits: ["No mileage fee: get between screenings, your hotel, Denver and the mountains", "All-wheel drive SUVs and 4x4 trucks for January snow", "Free courtesy shuttle within 15 miles (call ahead; pickup times vary)", "Taxes and fees shown up front", "Reliable late-model Toyota vehicles"],
       stepsTitle: "How to reserve for the festival",
       steps: ["Pick a vehicle below. It's already priced for January 21–31", "Coming for part of the festival? Change the dates", "Send your request. We call or text you to confirm"],
       whyTitle: "Good to know",
@@ -374,7 +374,7 @@
       welcomeTitle: "Rent a Toyota", welcomeSub: "See your price in a few taps, then we'll call you to confirm.",
       getPrice: "Get a price", askQuestion: "Ask a question", call: "Call us: {phone}",
       brochureBtn: "Take our brochure on your phone", brochureTitle: "Take our brochure with you", brochureSub: "Point your phone camera at the code. You'll get our prices, photos and phone number.",
-      perkMiles: "No mileage fee", perkShuttle: "Free shuttle within {miles} miles (we call to arrange it)", perkTaxes: "Prices include taxes and fees",
+      perkMiles: "No mileage fee", perkShuttle: "Free courtesy shuttle within {miles} miles (pickup times vary)", perkTaxes: "Prices include taxes and fees",
       reasonTitle: "What brings you in today?", leisure: "Leisure", leisureSub: "A trip, a visit, or just need a car",
       service: "Service rental", serviceSub: "My vehicle is being serviced or repaired",
       fromPrice: "From {price}/day", priceLeisure: "Leisure prices", priceService: "Service rental prices",
@@ -384,9 +384,9 @@
       bookedUp: "Booked up right now", totalNote: "Estimated total with taxes and fees", payNote: "Paid in full up front, plus a $250 hold on your card (not a charge; released after you return it).", maxDays: "Rentals are {max} days at most, so we set the return date to fit.",
       rideTitle: "How are you getting to us?", rideShuttle: "I need a ride", rideOwn: "I have a ride",
       rideOwnSub: "I'll drive, or someone is bringing me", rideHere: "I'm already here", rideHereSub: "I'm at the dealership now",
-      rideShuttleSub: "Free shuttle within {miles} miles. We'll call you to set it up.",
+      rideShuttleSub: "Free courtesy shuttle within {miles} miles. We'll call you to set it up.",
       pickupLabel: "Where should we pick you up? (hotel or address)",
-      shuttleWarn: "We'll call you to arrange the ride. When we're busy it can take a little longer, so plan a little extra time.",
+      shuttleWarn: "The shuttle is a free courtesy, so pickup depends on driver availability and can take a while. We'll call you to arrange it; please plan extra time.",
       matchTitle: "Found a lower price somewhere else?", matchNo: "No", matchYes: "Yes, I have a lower price",
       matchCompany: "Which company?", other: "Other", otherPh: "Company name",
       matchTotal: "Their total, with taxes and fees", matchProof: "Photo or screenshot of their price (optional)",
@@ -409,7 +409,7 @@
       doneTextRent: "We'll call you{phone} to confirm your {car} for {dates}.",
       doneTextInfo: "We'll call you{phone} with answers soon.",
       doneTextRentEmail: "We'll email you to confirm your {car} for {dates}.", doneTextInfoEmail: "We'll email you with answers soon.",
-      doneShuttle: " We'll set up your shuttle ride on that call. When we're busy it can take a little longer.",
+      doneShuttle: " We'll set up your courtesy shuttle on that call. Pickup depends on driver availability and can take a while.",
       doneMatch: " We'll check the lower price you found and confirm the match.",
       startOver: "Start over", resetIn: "This screen clears itself in {s} seconds for the next guest.",
     },
@@ -417,7 +417,7 @@
       welcomeTitle: "Renta un Toyota", welcomeSub: "Vea su precio en unos toques y le llamamos para confirmar.",
       getPrice: "Ver precio", askQuestion: "Hacer una pregunta", call: "Llámenos: {phone}",
       brochureBtn: "Llévese nuestro folleto en su teléfono", brochureTitle: "Llévese nuestro folleto", brochureSub: "Apunte la cámara de su teléfono al código. Verá nuestros precios, fotos y teléfono.",
-      perkMiles: "Sin cargo por millaje", perkShuttle: "Transporte gratis dentro de {miles} millas (lo coordinamos por teléfono)", perkTaxes: "Precios con impuestos y cargos incluidos",
+      perkMiles: "Sin cargo por millaje", perkShuttle: "Transporte de cortesía gratis dentro de {miles} millas (el tiempo de recogida varía)", perkTaxes: "Precios con impuestos y cargos incluidos",
       reasonTitle: "¿Qué le trae hoy?", leisure: "Paseo o viaje", leisureSub: "Un viaje, una visita o solo necesita un auto",
       service: "Renta por servicio", serviceSub: "Mi vehículo está en servicio o reparación",
       fromPrice: "Desde {price}/día", priceLeisure: "Precios de paseo", priceService: "Precios de renta por servicio",
@@ -427,9 +427,9 @@
       bookedUp: "Agotado por ahora", totalNote: "Total estimado con impuestos y cargos", payNote: "Se paga completo por adelantado, más una retención de $250 en su tarjeta (no es un cargo; se libera al devolver el vehículo).", maxDays: "Las rentas son de {max} días como máximo, así que ajustamos la fecha de devolución.",
       rideTitle: "¿Cómo llegará con nosotros?", rideShuttle: "Necesito transporte", rideOwn: "Tengo cómo llegar",
       rideOwnSub: "Voy manejando o alguien me lleva", rideHere: "Ya estoy aquí", rideHereSub: "Estoy en el concesionario",
-      rideShuttleSub: "Transporte gratis dentro de {miles} millas. Le llamamos para coordinarlo.",
+      rideShuttleSub: "Transporte de cortesía gratis dentro de {miles} millas. Le llamamos para coordinarlo.",
       pickupLabel: "¿Dónde lo recogemos? (hotel o dirección)",
-      shuttleWarn: "Le llamaremos para coordinar el transporte. Cuando estamos ocupados puede tardar un poco más, así que considere tiempo extra.",
+      shuttleWarn: "El transporte es una cortesía gratuita, así que la recogida depende de que haya un conductor disponible y puede tardar. Le llamaremos para coordinarlo; considere tiempo extra.",
       matchTitle: "¿Encontró un precio más bajo en otro lugar?", matchNo: "No", matchYes: "Sí, tengo un precio más bajo",
       matchCompany: "¿Qué compañía?", other: "Otra", otherPh: "Nombre de la compañía",
       matchTotal: "Su total, con impuestos y cargos", matchProof: "Foto o captura de pantalla de su precio (opcional)",
@@ -452,7 +452,7 @@
       doneTextRent: "Le llamaremos{phone} para confirmar su {car} para {dates}.",
       doneTextInfo: "Le llamaremos{phone} pronto con respuestas.",
       doneTextRentEmail: "Le enviaremos un correo para confirmar su {car} para {dates}.", doneTextInfoEmail: "Le enviaremos un correo pronto con respuestas.",
-      doneShuttle: " Coordinaremos su transporte en esa llamada. Cuando estamos ocupados puede tardar un poco más.",
+      doneShuttle: " Coordinaremos su transporte de cortesía en esa llamada. La recogida depende de que haya un conductor disponible y puede tardar.",
       doneMatch: " Revisaremos el precio más bajo que encontró y le confirmaremos.",
       startOver: "Empezar de nuevo", resetIn: "Esta pantalla se borra sola en {s} segundos para el siguiente cliente.",
     },
@@ -811,8 +811,8 @@
     else L.push(`  • Ready to rent? Reply to this email${tel ? ` or call ${tel}` : ""}.`);
     L.push(`  • ${fasterPickup}`);
     if (st.priceMatchNote) L.push("  • Found a lower price somewhere else? Send it to us and we'll match it.");
-    if (st.shuttleUrl && st.shuttleOn !== false) L.push(`  • Need a ride? Request a free shuttle${Number(st.shuttleMiles) ? ` (within ${Number(st.shuttleMiles)} miles)` : ""}: ${st.shuttleUrl}`);
-    else if (Number(st.shuttleMiles) && tel) L.push(`  • Need a ride? Free shuttle within ${Number(st.shuttleMiles)} miles. Call ${tel} to arrange it.`);
+    if (st.shuttleUrl && st.shuttleOn !== false) L.push(`  • Need a ride? Request a free courtesy shuttle${Number(st.shuttleMiles) ? ` (within ${Number(st.shuttleMiles)} miles)` : ""}: ${st.shuttleUrl} (pickup times vary, so plan extra time)`);
+    else if (Number(st.shuttleMiles) && tel) L.push(`  • Need a ride? Free courtesy shuttle within ${Number(st.shuttleMiles)} miles. Call ${tel} to arrange it (pickup times vary, so plan extra time).`);
 
     // How longer rentals are priced, only when it matters.
     const long = rows.some(r => r.days >= 7) || opt.compare;
@@ -990,6 +990,10 @@
   /* Models in each vehicle group (Staff → Fleet → "How many you own"): settings.models =
      { "<group fleetKey>": [{ name: "Highlander", n: 3, seats: 8, drive: "AWD", fuel: "Hybrid", note: "" }] }. */
   const modelKey = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  // The free shuttle is a courtesy (owner): pickup depends on a driver being free and can take a while.
+  const shuttleNote = (miles, lang) => lang === "es"
+    ? `Transporte de cortesía gratis dentro de ${miles} millas. Como es un servicio de cortesía, la recogida depende de que haya un conductor disponible y puede tardar, así que llame con anticipación y considere tiempo extra.`
+    : `Free courtesy shuttle within ${miles} miles. Because it's a courtesy service, pickup depends on driver availability and can take a while, so call ahead and plan extra time.`;
   // "Reservation only" pages (Staff → Partners → a page): no prices shown, customers just reserve a vehicle.
   const reserveOnly = (site, slug) => { const p = slug ? partnerOf(site, slug) : null, c = p && (p.kind === "location" ? p.category : p); return !!(c && c.reserveOnly); };
   // Usual specs for Toyota models (used until the owner fills in their own in Staff).
@@ -1194,7 +1198,7 @@
     qa.push(["How do weekly and longer rentals work?", `A 7-day rental gets the weekly rate${disc ? ` (${disc}% off seven daily charges unless a special weekly price is listed)` : ""}. Longer rentals pay the weekly rate for each full week and the daily rate for extra days, never more than one more week. Rentals are shorter than 30 days.`]);
     const fuel = Number(st.fuelPerGallon);
     if (fuel) qa.push(["Is there a fuel charge?", `Only if the vehicle comes back with less fuel than it left with. We refill it at ${fmt(fuel)} per gallon.`]);
-    if (st.shuttleOn !== false && /^https:\/\//.test(st.shuttleUrl || "")) qa.push(["Can you pick me up?", `Yes. Our free shuttle can bring you to pick up your rental${Number(st.shuttleMiles) ? ` if you're within ${Number(st.shuttleMiles)} miles` : ""}.`, { href: st.shuttleUrl, label: "Request a free shuttle" }]);
+    if (st.shuttleOn !== false && /^https:\/\//.test(st.shuttleUrl || "")) qa.push(["Can you pick me up?", `Yes. Our free courtesy shuttle can bring you to pick up your rental${Number(st.shuttleMiles) ? ` if you're within ${Number(st.shuttleMiles)} miles` : ""}. Because it's a courtesy, pickup depends on driver availability and can take a while, so plan extra time.`, { href: st.shuttleUrl, label: "Request a free shuttle" }]);
     if (st.roadsidePhone) qa.push(["What if I break down?", `Call Toyota 24-hour roadside assistance at ${st.roadsidePhone}. Towing is covered up to 25 miles.`]);
     if (rules.length) qa.push(["All rental rules", rules]);
     return qa;
@@ -1208,7 +1212,7 @@
       if (!(navigator.sendBeacon && navigator.sendBeacon("/api/usage/step", body))) fetch("/api/usage/step", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
     } catch {}
   }
-  const api = { reserveOnly, MODEL_SPECS, modelKey, modelsOf, modelLeft, modelFree, timeName, timeSlots, whenOf, HEARD, heardLabel, surgeOf, surgePct, busyShare, promoForAll, daysStart, seasonOn, priceNoticeOf, dealerUrlOf, DEALER_URL, groupsOf, groupDisc, promosFit, promoApplies, promosOf, promoState, promoDaily, promoDeal, promoEnds, promosOn, promoFor, freeToday, stampOf, bannerLinkOf, bannerHtml, eventOf, dateHours, marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, trackVisit, arrivalTags, marketingTag, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
+  const api = { shuttleNote, reserveOnly, MODEL_SPECS, modelKey, modelsOf, modelLeft, modelFree, timeName, timeSlots, whenOf, HEARD, heardLabel, surgeOf, surgePct, busyShare, promoForAll, daysStart, seasonOn, priceNoticeOf, dealerUrlOf, DEALER_URL, groupsOf, groupDisc, promosFit, promoApplies, promosOf, promoState, promoDaily, promoDeal, promoEnds, promosOn, promoFor, freeToday, stampOf, bannerLinkOf, bannerHtml, eventOf, dateHours, marksOf, webDay, ratesTitle, fleetOf, availability, dayStatus, fleetKey, resItemOf, resDays, fleetUse, fullDates, fullFor, hoursSpec, dayHours, closedDatesOf, closedOn, storeNow, openNow, STORE_TZ, bgUrl, faqItems, trackStep, trackVisit, arrivalTags, marketingTag, bookedUntil, seasonsOf, upcomingSeasons, localToday, addDaysIso, LOST_REASONS, reviewsOf, earlierRequests, isBookedUp, bannerOf, buildText, SMS_MAX, DEPOSIT, payNote, fasterPickup, trackTaps, FEE_KINDS, customFeesOf, feeAmount, feeLabel, DESK_WORDS, DESK_GROUPS, DEFAULT_KIOSK, kioskOf, servicePageOf, STAGES, STAGE_NAMES, groupOf, refOf, stageOf, reached, requestRef, partnerReport, RIVALS, round2, fmt, plural, lenName, esc, settingsOf, rates, priceFor, allItems, findItem, partnerOf, sourceLabel, pageContent, categoryContent, photoUrl, itemPhoto, PHOTO_LIBRARY, DEFAULT_DESIGN, ACCENTS, designOf, PAGE_CONTENT, pageSections, allSections, pageView, staffView,parseDate, isoDate, niceDate, daysBetween, cleanDays, COMPARE, optionLabel, howItWorks, buildEmail, hoursLines, needCards, termLines, totalNote, hasFees, feesFor, MAX_DAYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Rates = api;
 })(typeof window !== "undefined" ? window : globalThis);

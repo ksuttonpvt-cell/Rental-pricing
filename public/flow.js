@@ -146,7 +146,7 @@
         R.hasFees(st) && !RO() ? t("Taxes and fees are already in the total above. Nothing is added at the counter for them.", "Los impuestos y cargos ya están en el total. No se agregan en el mostrador.") : "",
         RO() ? "" : t("No mileage fee.", "Sin cargo por millaje."),
         F().AVAIL_NOTE(),
-        t(`Free shuttle within ${Number(st.shuttleMiles) || 15} miles: call us to arrange it.`, `Transporte gratis dentro de ${Number(st.shuttleMiles) || 15} millas: llámenos para coordinarlo.`),
+        R.shuttleNote(Number(st.shuttleMiles) || 15, es() ? "es" : "en"),
         R.priceNoticeOf && !RO() ? (R.priceNoticeOf(st, es() ? "es" : "en") || "") : "",
       ].filter(Boolean);
       const needs = R.needCards ? R.needCards(st) : [];
