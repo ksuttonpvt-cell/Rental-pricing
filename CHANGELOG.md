@@ -2,6 +2,12 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 5.2.0 (Jan 1, 2027)
+- The shuttle is now called a free courtesy shuttle everywhere, with a reminder that pickup depends
+  on driver availability and can take a while, so customers should call ahead and plan extra time:
+  on the estimate, in the pop-up's "Good to know", the FAQ, quote text, kiosk (welcome, getting-here
+  and thank-you screens), brochure and search text. Spanish too.
+
 ## 5.1.0 (Dec 31, 2026)
 - Staff → Vehicle codes → Decode: read the model, exterior color, year and VIN ending from
   short and original rental tags. Shows multiple interpretations instead of guessing when a
@@ -12,12 +18,6 @@ Newest first. First number: big updates · second: small updates · last: bug fi
   + 2-digit model year + last 4 VIN digits) or the original last-8 VIN format. Includes Corwin
   model/color codes, Land Cruiser and Heritage Blue/Grayscape, custom codes, VIN validation
   and one-tap copying. No VINs or inventory changes are saved.
-
-## 4.4.0 (Jan 1, 2027)
-- The shuttle is now called a free courtesy shuttle everywhere, with a reminder that pickup depends
-  on driver availability and can take a while, so customers should call ahead and plan extra time:
-  on the estimate, in the pop-up's "Good to know", the FAQ, quote text, kiosk (welcome, getting-here
-  and thank-you screens), brochure and search text. Spanish too.
 
 ## 4.3.1 (Dec 31, 2026)
 Bug fixes from a full review of today's updates:
