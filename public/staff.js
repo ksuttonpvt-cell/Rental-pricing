@@ -422,7 +422,7 @@
   }
   const groups = () => R.allItems(R.pageView(site, "")).map(x => x.item);
   // Logitrac unit numbers start with the model: 4REVT5… = 4Runner, TACMUT… = Tacoma, CCCBTV… = Corolla Cross.
-  const UNIT_MODELS = [[/^4R/, "4Runner"], [/^TAC/, "Tacoma"], [/^TUN/, "Tundra"], [/^GRH|^GHL|^GHI/, "Grand Highlander"], [/^HIG/, "Highlander"],
+  const UNIT_MODELS = [[/^4R/, "4Runner"], [/^ANT/, "4Runner"], [/^TAC/, "Tacoma"], [/^TUN/, "Tundra"], [/^GRH|^GHL|^GHI/, "Grand Highlander"], [/^HIG/, "Highlander"],
     [/^SIE/, "Sienna"], [/^SEQ/, "Sequoia"], [/^RAV/, "RAV4"], [/^CCC|^COC/, "Corolla Cross"], [/^COR/, "Corolla"], [/^CAM/, "Camry"],
     [/^PRI/, "Prius"], [/^CHR/, "C-HR"], [/^BZ/, "bZ4X"], [/^VEN/, "Venza"], [/^CRN|^CRW/, "Crown"], [/^LC|^LAN/, "Land Cruiser"]];
   const modelOf = v => { const u = String(v || "").toUpperCase().replace(/\s+/g, ""); if (!/^[0-9A-Z]{8,20}$/.test(u) || !/\d{3}/.test(u)) return ""; /* unit numbers end in digits */ const m = UNIT_MODELS.find(([re]) => re.test(u)); return m ? m[1] : ""; };

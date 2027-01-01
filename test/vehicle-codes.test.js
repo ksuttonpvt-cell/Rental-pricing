@@ -15,6 +15,19 @@ test("preferred short format matches Land Cruiser and derives the 2026/27 year f
   assert.equal(makeVehicleCode("LCR", "HBGS", "JTEABFAJ2VK091417", "original").code, "LCRHBGSVK091417");
 });
 
+test("the new 4Runner model code ANT makes and decodes tags", () => {
+  assert.equal(makeVehicleCode("ANT", "EV", "JTEVA5BR0T5133095").code, "ANTEV263095");
+  assert.equal(makeVehicleCode("ANT", "EV", "JTEVA5BR0T5133095", "original").code, "ANTEVT5133095");
+  const found = decodeVehicleCode("ANTEV263095", { models: { ANT: "4Runner (new)", "4R": "4Runner" }, colors: { EV: "Everest" } });
+  assert.ok(found.some(m => m.model === "ANT" && m.color === "EV"), JSON.stringify(found));
+});
+
+test("the Inked color IK works with the new 4Runner", () => {
+  assert.equal(makeVehicleCode("ANT", "IK", "JTEVA5BR0T5133095").code, "ANTIK263095");
+  const found = decodeVehicleCode("ANTIK263095", { models: { ANT: "4Runner (new)", "4R": "4Runner" }, colors: { IK: "Inked", IC: "Ice Cap" } });
+  assert.ok(found.some(m => m.model === "ANT" && m.color === "IK" && m.year === 2026), JSON.stringify(found));
+});
+
 test("accepts VIN suffixes, custom codes, lowercase and pasted spaces", () => {
   assert.equal(makeVehicleCode(" 4rh ", " ev ", " t5 056395 ", "original").code, "4RHEVT5056395");
   assert.equal(makeVehicleCode("CUST", "X1", "VK091417").code, "CUSTX1271417");

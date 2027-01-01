@@ -2,6 +2,10 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 5.3.0 (Jan 1, 2027)
+- Staff → Vehicle codes: new 4Runner model code ANT and the Inked color (IK), for making and
+  decoding tags (e.g. ANTIK263095). Logitrac uploads and Dealerware also read ANT… units as 4Runners.
+
 ## 5.2.0 (Jan 1, 2027)
 - The shuttle is now called a free courtesy shuttle everywhere, with a reminder that pickup depends
   on driver availability and can take a while, so customers should call ahead and plan extra time:

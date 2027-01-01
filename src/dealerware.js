@@ -46,7 +46,7 @@ function shapeOf(value, prefix = "", out = {}, depth = 0, personal = false) {
    the out / back dates, found by field names. Personal fields are never read. */
 const DATE_RX = /^(\d{4}-\d{2}-\d{2})|^(\d{1,2})\/(\d{1,2})\/(\d{4})/;
 const isoDay = v => { const m = DATE_RX.exec(String(v || "")); if (!m) return ""; return m[1] || `${m[4]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`; };
-const UNIT_CODES = [["4R", "4Runner"], ["TAC", "Tacoma"], ["TUN", "Tundra"], ["GRH", "Grand Highlander"], ["HIG", "Highlander"], ["SIE", "Sienna"], ["SEQ", "Sequoia"],
+const UNIT_CODES = [["4R", "4Runner"], ["ANT", "4Runner"], ["TAC", "Tacoma"], ["TUN", "Tundra"], ["GRH", "Grand Highlander"], ["HIG", "Highlander"], ["SIE", "Sienna"], ["SEQ", "Sequoia"],
   ["RAV", "RAV4"], ["CCC", "Corolla Cross"], ["COR", "Corolla"], ["CAM", "Camry"], ["PRI", "Prius"], ["CHR", "C-HR"], ["BZ", "bZ4X"], ["VEN", "Venza"], ["CRN", "Crown"], ["LC", "Land Cruiser"]];
 function flat(value, prefix = "", out = [], depth = 0, personal = false) {
   if (out.length > 400 || depth > 8 || value === null || value === undefined) return out;
