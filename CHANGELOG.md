@@ -2,6 +2,11 @@
 
 Newest first. First number: big updates · second: small updates · last: bug fixes.
 
+## 5.4.0 (Jan 1, 2027)
+- Staff → Vehicle codes: Toyota's 2026–2027 models and colors added (14 models, 26 colors), e.g.
+  Grand Highlander GH, Sequoia SEQ, Tundra Hybrid TUNH, Crown Signia CRS, Celestial Silver CS,
+  Supersonic Red SR, Honeycomb HC, Hot Honey HH, Trail Dust TD. Both lists are now sorted by name.
+
 ## 5.3.0 (Jan 1, 2027)
 - Staff → Vehicle codes: new 4Runner model code ANT and the Inked color (IK), for making and
   decoding tags (e.g. ANTIK263095). Logitrac uploads and Dealerware also read ANT… units as 4Runners.
